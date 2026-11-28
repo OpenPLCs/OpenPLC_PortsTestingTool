@@ -125,17 +125,17 @@ func TestRetiredRelayRatioIsDroppedNotRefused(t *testing.T) {
 	}
 
 	cfg := useTempStageCfg(t)
-	saved := `{"user":{"duration":"once","items":{"relay.cycle":{"params":{"ch":"1","count":"1:5","ratio":"1:30"}}}}}`
+	saved := `{"func":{"duration":"once","items":{"relay.cycle":{"params":{"ch":"1","count":"1:5","ratio":"1:30"}}}}}`
 	if err := os.WriteFile(cfg, []byte(saved), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	p := loadStageCfgs().User.Items["relay.cycle"].Params
+	p := loadStageCfgs().Func.Items["relay.cycle"].Params
 	if _, kept := p["ratio"]; kept || p["count"] != "1:5" {
 		t.Errorf("configuration after load: %v", p)
 	}
 	s := New()
 	c := stageCfg{Duration: "once", Items: map[string]itemCfg{"relay.cycle": {Params: map[string]string{"ch": "1", "ratio": "1:30"}}}}
-	if out := postCfg(t, s.Handler(), map[string]any{"stage": "user", "cfg": c}); out["error"] != nil {
+	if out := postCfg(t, s.Handler(), map[string]any{"stage": "func", "cfg": c}); out["error"] != nil {
 		t.Errorf("a configuration with the old ratio was refused: %v", out["error"])
 	}
 }

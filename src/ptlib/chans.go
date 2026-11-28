@@ -228,7 +228,7 @@ func (e *Engine) fillChans(j *job, o ptreport.Outcome, reason string) ptreport.O
 // (marked unwired), and closes the relays a DI runs through for the walk
 // (decision 135). The returned stop opens them again.
 func (e *Engine) rewireDin(ctx context.Context, j *job) (func(), ptreport.Outcome, string) {
-	w := e.wiring()
+	w := e.wiringOf(j)
 	var steps []ptplan.Step
 	var rys []int
 	drop := map[int]bool{}

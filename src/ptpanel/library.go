@@ -321,12 +321,12 @@ func (s *Server) newEngine(b *ptboard.Board, port string, caps ptproto.Caps, pla
 			s.mu.Unlock()
 			return simboard.Cut(rw, p, ms)
 		}
-		// R&D's loop-back harness (decision 191).
-		eng.SelfWire = func() func() {
+		// The loop-back harness (decisions 191, 197).
+		eng.SelfWire = func(digital, analog bool) func() {
 			s.mu.Lock()
 			rw := s.ctrlRW
 			s.mu.Unlock()
-			return simboard.SelfLink(rw)
+			return simboard.SelfLink(rw, digital, analog)
 		}
 	}
 	eng.Reconnect = func(ctx context.Context) (*ptboard.Board, error) {
@@ -444,11 +444,9 @@ func (s *Server) handleLibStart(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"error": m("lib.err.none_ticked")})
 		return
 	}
-	if body.Stage == string(ptitems.RD) {
-		if err := ptlib.CheckPeers(true, body.Items); err != nil {
-			writeJSON(w, 200, map[string]any{"error": pickMsg(err, byID)})
-			return
-		}
+	if err := ptlib.CheckPeers(items, body.Items); err != nil {
+		writeJSON(w, 200, map[string]any{"error": pickMsg(err, byID)})
+		return
 	}
 	if err := ptlib.Check(items, plan, caps, body.Items); err != nil {
 		writeJSON(w, 200, map[string]any{"error": pickMsg(err, byID)})

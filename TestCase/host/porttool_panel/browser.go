@@ -120,6 +120,14 @@ const helperJS = `(() => {
     if (a === 'false') { return false; }
     throw new Error('Not a checkbox or radio button');
   };
+  // Click checks this: a redraw between press and release sends the click to a
+  // common ancestor instead, and the button never sees it.
+  document.addEventListener('click', ev => {
+    const a = window.__t4arm;
+    if (!a || a.hit) { return; }
+    const els = q(a.steps);
+    a.hit = els.length === 1 && els[0].contains(ev.target);
+  }, true);
   const frame = () => new Promise(r => requestAnimationFrame(() => r()));
   const ops = {
     text: e => e.innerText,
@@ -643,12 +651,29 @@ func (l *Loc) Box() *Box {
 	return &Box{v.K("x").N(), v.K("y").N(), v.K("width").N(), v.K("height").N()}
 }
 
+// Click presses and releases on the element and retries when the click did not
+// reach it (the page redrew in between); a page that navigated away counts as reached.
 func (l *Loc) Click() {
-	v := l.action("clickpoint", nil)
-	x, y := v.K("x").N(), v.K("y").N()
-	l.p.MouseMove(x, y, 1, false)
-	l.p.MouseDown()
-	l.p.MouseUp()
+	end := time.Now().Add(defaultTimeout)
+	for tries := 1; ; tries++ {
+		v := l.action("clickpoint", nil)
+		x, y := v.K("x").N(), v.K("y").N()
+		l.p.Eval("s => { window.__t4arm = {steps: s, hit: false}; }", l.steps)
+		l.p.MouseMove(x, y, 1, false)
+		l.p.MouseDown()
+		l.p.MouseUp()
+		r, _, err := l.p.eval("() => { const a = window.__t4arm; window.__t4arm = null; return !a || a.hit; }", nil)
+		if err != nil || r.B() {
+			if tries > 1 {
+				Warn(fmt.Sprintf("NOTE  click on %s reached it on try %d", l, tries))
+			}
+			return
+		}
+		if time.Now().After(end) {
+			throw("click on %s never reached it (%d tries)", l, tries)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func (l *Loc) SetChecked(on bool) {

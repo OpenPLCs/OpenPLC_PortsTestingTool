@@ -266,19 +266,16 @@ function relayCard(port) {
   hd.appendChild(el("span", "sp"));
   // Who reports the load's cycles: a person in R&D, the reference DI in the fixture tests (decisions 130, 133).
   if (cfg) {
-    hd.appendChild(el("span", "hint", T(cfgSrcKey(v))));
-    // Functional / user-level: the reference board's DI counts, or an outside instrument watches (decision 188).
-    if (cfgSrcKey(v) === "cfg.src_both") {
-      const sel = el("select"); sel.dataset.cfgpeer = RELAY_ID; sel.disabled = locked;
-      sel.title = T("cfg.method");
-      for (const pe of ["ref", "ext"]) { const o = el("option", null, T(pe === "ext" ? "lib.peer.ext" : "lib.peer.ref")); o.value = pe; o.selected = cfgPeer(v, it) === pe; sel.appendChild(o); }
-      sel.onchange = () => cfgChange(v, c => { (c.items[RELAY_ID] = c.items[RELAY_ID] || {}).peer = sel.value; return ""; });
-      hd.appendChild(sel);
-    }
+    // Functional / user-level: the board's own or the reference board's DI counts, or an outside instrument watches (decisions 196, 197).
+    hd.appendChild(cfgMethodHead(v, "relay", locked));
   } else {
     hd.appendChild(libPill(it)); // a sub-test's card shows no result (decision 125)
   }
   card.appendChild(hd);
+  if (cfg && cfgMethod(v, "relay") === "self") {
+    const n = el("div", "hint", T("cfg.relay_loop")); n.dataset.relayloop = "1";
+    card.appendChild(n);
+  }
 
   const body = el("div", "rlbody");
   const opts = el("div", "rlopts");
@@ -356,7 +353,7 @@ function relayCard(port) {
   body.appendChild(tbl);
 
   // R&D's criterion follows the wiring (decision 191).
-  if (!cfg) { body.appendChild(el("div", "hint", T(RELAY_CRIT[wireOf("relay")]))); }
+  if (!cfg) { body.appendChild(expl(el("div", "hint", T(RELAY_CRIT[wireOf("relay")])))); }
   const foot = el("div", "rlfoot");
   const copy = el("button", null, T("relay.copy")); copy.dataset.relaycopy = "1"; copy.disabled = locked;
   copy.onclick = () => {
@@ -377,8 +374,8 @@ function relayCard(port) {
       start.onclick = () => {
         relayStartErr = relayWhyNot(v);
         if (relayStartErr) { renderRight(); return; }
-        // The relays are judged through DO and DI: those first (decision 191).
-        if (!confirm(T("relay.confirm_dio"))) { return; }
+        // Loop-back judges the relays through this board's DO and DI: those first (decision 191).
+        if (wireOf("relay") === "self" && !confirm(T("relay.confirm_dio"))) { return; }
         libStartOnly([RELAY_ID]);
       };
     }
@@ -398,6 +395,7 @@ function relayCard(port) {
   if (st.detail && !cfg) { body.appendChild(el("div", "hint mono", T("lib.res.detail", { detail: st.detail }))); }
   card.appendChild(body);
   if (cfg) { card.appendChild(cfgItemInfo(v, it)); } // what, criterion, how it runs here (C.3.6 layer 3)
+  infoButton(card, hd, RELAY_ID);
   relayRefresh(card, v);
   return card;
 }

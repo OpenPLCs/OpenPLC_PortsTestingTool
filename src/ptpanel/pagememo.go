@@ -180,8 +180,8 @@ func memoCellBad(section, key, v string, all map[string]string, caps ptproto.Cap
 			if v == "0" || v == "1" {
 				return nil
 			}
-		case "type": // the big screen or R&D, whichever was chosen last (decision 190)
-			if v == "line" || v == "rd" {
+		case "type": // the big screen, R&D or the USB companion, whichever was chosen last (decision 190)
+			if v == "line" || v == "rd" || v == "usb" {
 				return nil
 			}
 		}

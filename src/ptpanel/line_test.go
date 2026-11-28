@@ -58,6 +58,13 @@ func lineOnSim(t *testing.T, fail *atomic.Bool) (*Stations, *lineStation) {
 	return st, x
 }
 
+// pressStart waits for the wired tile and presses Start (decision 193).
+func pressStart(t *testing.T, x *lineStation) {
+	t.Helper()
+	waitState(t, x, lnReady, 30*time.Second)
+	x.act <- "start"
+}
+
 func waitState(t *testing.T, x *lineStation, want string, within time.Duration) lineTile {
 	t.Helper()
 	end := time.Now().Add(within)
@@ -78,6 +85,13 @@ func waitState(t *testing.T, x *lineStation, want string, within time.Duration) 
 func TestLineRunsThroughAging(t *testing.T) {
 	var fail atomic.Bool
 	_, x := lineOnSim(t, &fail)
+	// Wired, ① waits for the person (decision 193).
+	waitState(t, x, lnReady, 30*time.Second)
+	time.Sleep(2 * time.Second)
+	if v := x.view(); v.State != lnReady || v.Step != 0 {
+		t.Fatalf("without Start the station went on to %q step %d", v.State, v.Step)
+	}
+	x.act <- "start"
 	v := waitState(t, x, lnBlocked, 90*time.Second)
 	if v.Step != 5 {
 		t.Fatalf("blocked at step %d (why %v), want 5", v.Step, v.Why)
@@ -92,6 +106,26 @@ func TestLineRunsThroughAging(t *testing.T) {
 	}
 }
 
+// A board with saved progress also waits for Start, then resumes at the first
+// step not passed (decision 193).
+func TestLineWithProgressWaitsForStart(t *testing.T) {
+	var fail atomic.Bool
+	_, x := lineOnSim(t, &fail)
+	waitState(t, x, lnReady, 30*time.Second)
+	x.set(func(t *lineTile) { t.Passed[1], t.Passed[2], t.Passed[3] = true, true, true })
+	x.enter(lnWire, msg{})
+	waitState(t, x, lnReady, 30*time.Second)
+	time.Sleep(2 * time.Second)
+	if v := x.view(); v.State != lnReady || v.Step != 0 {
+		t.Fatalf("with progress and no Start the station went on to %q step %d", v.State, v.Step)
+	}
+	x.act <- "start"
+	v := waitState(t, x, lnBlocked, 60*time.Second)
+	if v.Step != 5 || v.Results[1] != "" {
+		t.Fatalf("after Start: step %d results %v; want ①-③ skipped, ④ passed, blocked at 5", v.Step, v.Results)
+	}
+}
+
 // A task that cannot pass: ③ fails with the board's first failure record.
 func TestLineAgingFailureFailsStepThree(t *testing.T) {
 	var fail atomic.Bool
@@ -100,6 +134,7 @@ func TestLineAgingFailureFailsStepThree(t *testing.T) {
 	t.Cleanup(func() { agingSpec[3] = old })
 	agingSpec[3].Step = "sdram-stress" // rtc.read judged by the SDRAM sweep's fields: never holds
 	agingSpec[3].Target, agingSpec[3].Args = "rtc.read", ""
+	pressStart(t, x)
 	v := waitState(t, x, lnFail, 90*time.Second)
 	if v.Step != 3 || v.Results[3] != "FAIL" || v.Why.Key != "line.why.age_failed" {
 		t.Fatalf("failed at step %d with %v, why %v; want ③ FAIL from the board's record", v.Step, v.Results, v.Why)
@@ -113,6 +148,7 @@ func TestLineFailContinueRestart(t *testing.T) {
 	var fail atomic.Bool
 	fail.Store(true)
 	_, x := lineOnSim(t, &fail)
+	pressStart(t, x)
 	v := waitState(t, x, lnFail, 60*time.Second)
 	if v.Step != 1 || v.Results[1] != "FAIL" {
 		t.Fatalf("failed at step %d with %v, want step 1 FAIL", v.Step, v.Results)
@@ -121,9 +157,15 @@ func TestLineFailContinueRestart(t *testing.T) {
 	x.act <- "continue"
 	time.Sleep(300 * time.Millisecond)
 	waitState(t, x, lnFail, 30*time.Second)
-	// Fixed, restart goes from ① through aging to the user step.
+	// Fixed, restart clears the progress and waits for Start again; then ①
+	// through aging to the user step.
 	fail.Store(false)
 	x.act <- "restart"
+	v = waitState(t, x, lnReady, 30*time.Second)
+	if len(v.Passed) != 0 || len(v.Results) != 0 || v.Step != 0 || v.LED {
+		t.Fatalf("after restart: passed %v results %v step %d led %v; want all cleared", v.Passed, v.Results, v.Step, v.LED)
+	}
+	x.act <- "start"
 	v = waitState(t, x, lnBlocked, 60*time.Second)
 	if v.Step != 5 {
 		t.Fatalf("after restart blocked at step %d, want 5", v.Step)
@@ -133,6 +175,7 @@ func TestLineFailContinueRestart(t *testing.T) {
 func TestLinePauseAndRemove(t *testing.T) {
 	var fail atomic.Bool
 	_, x := lineOnSim(t, &fail)
+	pressStart(t, x)
 	waitState(t, x, lnBlocked, 90*time.Second)
 	x.act <- "pause"
 	time.Sleep(300 * time.Millisecond)
@@ -143,6 +186,27 @@ func TestLinePauseAndRemove(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	if v := x.view(); v.State != lnEmpty || v.Paused {
 		t.Fatalf("after remove: state %q paused %v, want empty and not paused", v.State, v.Paused)
+	}
+}
+
+// Start over from "aging task written": the board's task is cleared and the
+// tile waits for Start (decision 193).
+func TestLineRestartFromAgingHandOff(t *testing.T) {
+	var fail atomic.Bool
+	_, x := lineOnSim(t, &fail)
+	agingSecs = func(stageCfgs) int { return 600 }
+	pressStart(t, x)
+	waitState(t, x, lnAgeGo, 60*time.Second)
+	if a, err := x.readAging(); err != nil || a.State == "none" {
+		t.Fatalf("no aging task on the board after ②: %+v %v", a, err)
+	}
+	x.act <- "restart"
+	v := waitState(t, x, lnReady, 30*time.Second)
+	if len(v.Passed) != 0 || v.Step != 0 {
+		t.Fatalf("after restart: passed %v step %d; want cleared", v.Passed, v.Step)
+	}
+	if a, err := x.readAging(); err != nil || a.State != "none" {
+		t.Fatalf("after restart the board still holds %+v (%v)", a, err)
 	}
 }
 

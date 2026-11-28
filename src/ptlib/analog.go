@@ -193,22 +193,21 @@ type refSide struct {
 // non-empty outcome ends the item.
 func (e *Engine) openRef(j *job, cal AnalogCal) (refSide, ptreport.Outcome, string, string) {
 	var r refSide
-	if e.Runner != nil {
-		if run := e.Runner(); run != nil {
-			r.b = run.Ref
-		}
+	if run := e.refRunner(j); run != nil {
+		r.b = run.Ref
 	}
 	if r.b == nil {
 		return r, ptreport.OutcomeError, ReasonNoRef, ""
 	}
 	// The registration says which reference channel is wired here (decision 135).
-	if r.ch = e.wiring().RefFor(AnalogChannel(j.item)); r.ch == "" {
+	if r.ch = e.wiringOf(j).RefFor(AnalogChannel(j.item)); r.ch == "" {
 		return r, ptreport.OutcomeError, ReasonRefUnwired, AnalogChannel(j.item)
 	}
-	if e.RefAnalog == nil {
+	refAnalog := e.refAnalogOf(j)
+	if refAnalog == nil {
 		return r, ptreport.OutcomeError, ReasonRefCal, "no calibration source"
 	}
-	c, err := e.RefAnalog(r.ch)
+	c, err := refAnalog(r.ch)
 	if err != nil {
 		return r, ptreport.OutcomeError, ReasonRefCal, err.Error()
 	}
@@ -282,7 +281,7 @@ func (e *Engine) runAnalog(ctx context.Context, j *job) (ptreport.Outcome, strin
 		ev, unsubRef := rs.b.Subscribe(256)
 		defer unsubRef()
 		rs.ev = ev
-		p := e.wiring().Params
+		p := e.wiringOf(j).Params
 		start := fmt.Sprintf("pt.start ain ch=%s period=%d", rs.ch[2:], p.AIPeriod)
 		if j.item.Port == "ain" {
 			start = "pt.start aout ch=" + rs.ch[2:] + " mv=" + rs.ch[2:] + ":0 period=500"
@@ -361,7 +360,7 @@ func (e *Engine) runAnalog(ctx context.Context, j *job) (ptreport.Outcome, strin
 		}
 		switch {
 		case via && j.item.Port == "aout":
-			raw, err := averageRaw(ctx, rs.ev, rs.ch[2:], e.wiring().Params.AIFrames)
+			raw, err := averageRaw(ctx, rs.ev, rs.ch[2:], e.wiringOf(j).Params.AIFrames)
 			if err != nil {
 				return frameOutcome(ctx, err), "", "reference board: " + err.Error()
 			}

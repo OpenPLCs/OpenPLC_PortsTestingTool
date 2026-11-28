@@ -167,7 +167,7 @@ func (t *test) all() bool {
 // toOven runs ① ② (flashing first when the board needs it) to the hand-off.
 func (t *test) toOven() bool {
 	e := t.e
-	tl, ok := e.Until(3*time.Minute, func(tl lineenv.Tile) bool {
+	tl, ok := e.UntilPressingStart(3*time.Minute, func(tl lineenv.Tile) bool {
 		return tl.State == "needflash" || tl.State == "agego" || tl.State == "fail" || tl.State == "blocked"
 	})
 	if ok && tl.State == "needflash" {
@@ -175,7 +175,7 @@ func (t *test) toOven() bool {
 			return fail("the flash button: %v", err)
 		}
 	}
-	tl, ok = e.Until(15*time.Minute, func(tl lineenv.Tile) bool {
+	tl, ok = e.UntilPressingStart(15*time.Minute, func(tl lineenv.Tile) bool {
 		return tl.State == "agego" || tl.State == "fail" || tl.State == "blocked"
 	})
 	if !ok || tl.State != "agego" || tl.FW != e.Want {
@@ -199,7 +199,7 @@ func (t *test) backShort() (lineenv.Tile, bool) {
 		return lineenv.Tile{}, fail("the remove button: %v", err)
 	}
 	t.e.Until(10*time.Second, func(tl lineenv.Tile) bool { return tl.State == "empty" })
-	tl, ok := t.e.Until(30*time.Second, func(tl lineenv.Tile) bool {
+	tl, ok := t.e.UntilPressingStart(30*time.Second, func(tl lineenv.Tile) bool {
 		return tl.State == "short" || tl.State == "fail" || tl.State == "blocked"
 	})
 	if !ok || tl.State != "short" || tl.Why.Key != "line.why.age_short" {
@@ -339,7 +339,7 @@ func (t *test) keepsTime() bool {
 func (t *test) pluggedWhileRunning() bool {
 	lineenv.Action("Plug the RS232 cable back into the board. Leave the power on.")
 	connectFailed := false
-	tl, ok := t.e.Until(personWait, func(tl lineenv.Tile) bool {
+	tl, ok := t.e.UntilPressingStart(personWait, func(tl lineenv.Tile) bool {
 		connectFailed = connectFailed || tl.Why.Key == "line.why.connect_failed"
 		return tl.State == "short" || tl.State == "fail" || tl.State == "blocked"
 	})
@@ -390,7 +390,7 @@ func (t *test) runsToEnd() bool {
 
 func (t *test) stepThree() bool {
 	lineenv.Action("Aging is done. Plug the RS232 cable back into the board.")
-	tl, ok := t.e.Until(personWait, func(tl lineenv.Tile) bool {
+	tl, ok := t.e.UntilPressingStart(personWait, func(tl lineenv.Tile) bool {
 		return tl.State == "blocked" || tl.State == "fail" || tl.State == "short"
 	})
 	if !ok || tl.State != "blocked" || !tl.Passed["3"] || !tl.Passed["4"] || tl.Step != 5 {
@@ -418,9 +418,12 @@ func (t *test) cancel() bool {
 		if e.Act("restart") != nil {
 			return fail("the restart button")
 		}
-		// The press is queued: wait for step 1 to start before judging.
-		if tl, ok := e.Until(time.Minute, func(tl lineenv.Tile) bool { return tl.Step == 1 }); !ok {
-			return fail("restart did not go back to step 1 (%s)", tl)
+		// Start over waits for Start (decision 193).
+		if tl, ok := e.Until(time.Minute, func(tl lineenv.Tile) bool { return tl.State == "ready" }); !ok {
+			return fail("restart did not go back to waiting for Start (%s)", tl)
+		}
+		if e.Act("start") != nil {
+			return fail("the Start button")
 		}
 	}
 	if tl, ok := e.Until(15*time.Minute, func(tl lineenv.Tile) bool {
@@ -485,7 +488,7 @@ func (t *test) failCode() bool {
 	if err := e.Start(); err != nil {
 		return fail("PortTool did not start again: %v", err)
 	}
-	tl, ok := e.Until(time.Minute, func(tl lineenv.Tile) bool {
+	tl, ok := e.UntilPressingStart(time.Minute, func(tl lineenv.Tile) bool {
 		return tl.State == "fail" || tl.State == "short" || tl.State == "blocked" || tl.State == "done"
 	})
 	if !ok || tl.State != "fail" || tl.Step != 3 || tl.Why.Key != "line.why.age_failed" || !tl.LED {

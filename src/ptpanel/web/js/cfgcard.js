@@ -8,12 +8,10 @@ function cfgPortCard(port) {
   const its = itemsOf(v, p);
   const card = el("div", "item anacard cfgcard"); card.dataset.cfgcard = p;
 
-  // Test method: the reference board, an outside instrument, or per item (decisions 129, 187, 188).
   const hd = el("div", "ih");
   hd.appendChild(el("b", null, port.label));
   hd.appendChild(el("span", "sp"));
-  const src = el("span", "hint", T(cfgSrcKey(v))); src.dataset.cfgsrc = p;
-  hd.appendChild(src);
+  hd.appendChild(cfgMethodHead(v, p, false));
   card.appendChild(hd);
   // Reference board set to unused: say what each item uses instead (PORTTOOL-FLOW.md C.3.6 「标准机「不用」」).
   for (const it of its) { const n = cfgSubstNote(v, it); if (n) { card.appendChild(n); } }
@@ -56,7 +54,7 @@ function cfgPortCard(port) {
       tbl.appendChild(tr);
     }
     card.appendChild(tbl);
-    card.appendChild(el("div", "hint", T("cfg.range_shared")));
+    card.appendChild(expl(el("div", "hint", T("cfg.range_shared"))));
   }
 
   // The port's other items (DI / DO, AO with a load): one row each, its parameters.
@@ -69,8 +67,7 @@ function cfgPortCard(port) {
     for (const it of rest) {
       const tr = el("tr"); tr.dataset.item = it.id;
       tr.appendChild(el("td")).appendChild(cfgOnBox(v, it));
-      const nm = tr.appendChild(el("td", null, it.name));
-      if (cfgSrcKey(v) === "cfg.src_both") { nm.appendChild(el("span", "hint", " · " + T(cfgPeer(v, it) === "ext" ? "lib.peer.ext" : "lib.peer.ref"))).dataset.cfgmethod = it.id; }
+      tr.appendChild(el("td", null, it.name));
       tr.appendChild(el("td")).appendChild((it.params || []).length ? cfgParamEditor(v, it) : el("span", "hint", "-"));
       tbl.appendChild(tr);
     }
@@ -79,9 +76,10 @@ function cfgPortCard(port) {
   // Each item's description, criteria and how it runs (PORTTOOL-FLOW.md C.3.6 layer 3).
   const info = el("div", "cfginfos");
   // AI / AO readings and outputs: one short note, method and criterion only (decision 139).
-  if (reads.length) { info.appendChild(cfgAnaNote(p, reads[0])); }
+  if (reads.length) { info.appendChild(expl(cfgAnaNote(p, reads[0]))); }
   for (const it of its.filter(x => !anaIsCal(x) && !reads.includes(x))) { info.appendChild(cfgItemInfo(v, it)); }
-  card.appendChild(info);
+  card.appendChild(explIfAll(info));
+  infoButton(card, hd, "port:" + p);
   return card;
 }
 
@@ -94,8 +92,24 @@ function cfgAnaNote(port, it) {
   return box;
 }
 
-// The card's test-method line: aging the reference board, functional / user-level per item (decision 188).
-const cfgSrcKey = v => v === "aging" ? "cfg.src_fixed" : "cfg.src_both";
+// The card header's test method (decisions 196, 197): a drop-down on DI / DO /
+// AI / AO / relay in the functional and user-level tests, a fixed line in aging.
+function cfgMethodHead(v, port, locked) {
+  if (!cfgHasMethod(v, port)) {
+    const s = el("span", "hint", T("cfg.src_fixed")); s.dataset.cfgsrc = port;
+    return s;
+  }
+  const lb = el("label", "hint", T("cfg.method") + " ");
+  const sel = el("select"); sel.dataset.cfgmethod = port; sel.disabled = locked;
+  const keys = { self: "lib.peer.self", ref: "lib.peer.ref", ext: "lib.peer.ext" };
+  for (const pe of cfgMethods(port)) {
+    const k = keys[pe];
+    const o = el("option", null, T(k)); o.value = pe; o.selected = cfgMethod(v, port) === pe; sel.appendChild(o);
+  }
+  sel.onchange = () => cfgSetMethod(v, port, sel.value);
+  lb.appendChild(sel);
+  return lb;
+}
 
 function cfgOnBox(v, it) {
   const cb = el("input"); cb.type = "checkbox"; cb.dataset.pick = it.id;

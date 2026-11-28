@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +47,119 @@ type stageCfg struct {
 	Duration string             `json:"duration,omitempty"`
 	PortsOff map[string]bool    `json:"ports_off,omitempty"`
 	Items    map[string]itemCfg `json:"items,omitempty"`
+	// TempMax is aging's on-board temperature limit, °C; nil reads as
+	// agingTempDefault (decision 193). Only the aging configuration has it.
+	TempMax *int `json:"temp_max,omitempty"`
+	// RelayS is aging's 「继电器间隔」: seconds before the next relay closes;
+	// nil reads as agingRelayDefault (PORTTOOL-FLOW.md C.3.9). Aging only.
+	RelayS *int `json:"relay_s,omitempty"`
+	// Methods is each DI / AI / DO / relay port's test method in the functional
+	// and user-level configurations, ref or ext; missing reads as the default
+	// (stageCfg.method, decision 196).
+	Methods map[string]ptitems.Peer `json:"methods,omitempty"`
+}
+
+// methodPorts are the ports whose functional / user-level card picks a test
+// method: the loop-back harness, the reference board or an outside instrument
+// (decisions 196, 197).
+var methodPorts = map[string]bool{"din": true, "ain": true, "dout": true, "aout": true, "relay": true}
+
+// methodOK says a port offers a method: AO has no outside instrument.
+func methodOK(port string, p ptitems.Peer) bool {
+	switch p {
+	case ptitems.PeerSelf, ptitems.PeerRef:
+		return true
+	case ptitems.PeerExt:
+		return port != "aout"
+	}
+	return false
+}
+
+// method is a port's test method: the loop-back harness when any port of its
+// harness group is on it (decision 197), else the saved one, else the
+// reference board, or an outside instrument while the board is set to unused.
+// Aging and the other ports have no choice (same rule as cfgMethod in web/js/stagecfg.js).
+func (c stageCfg) method(st ptitems.Stage, port string, refUnused bool) ptitems.Peer {
+	if st == ptitems.Aging || !methodPorts[port] {
+		return ptitems.PeerRef
+	}
+	for o, p := range c.Methods {
+		if p == ptitems.PeerSelf && ptitems.HarnessGroup(o) == ptitems.HarnessGroup(port) {
+			return ptitems.PeerSelf
+		}
+	}
+	if p := c.Methods[port]; methodOK(port, p) {
+		return p
+	}
+	if refUnused && methodOK(port, ptitems.PeerExt) {
+		return ptitems.PeerExt
+	}
+	return ptitems.PeerRef
+}
+
+// inMethod says whether an item belongs to its port's chosen test method; the
+// other method's items are neither shown nor run, their ticks kept (decision 196).
+func (c stageCfg) inMethod(st ptitems.Stage, it ptitems.Item, refUnused bool) bool {
+	if st == ptitems.Aging || !methodPorts[it.Port] {
+		return true
+	}
+	switch c.method(st, it.Port, refUnused) {
+	case ptitems.PeerSelf:
+		return it.Offers(ptitems.PeerSelf)
+	case ptitems.PeerExt:
+		return onlyExt(it) || (it.Offers(ptitems.PeerExt) && it.Offers(ptitems.PeerRef)) // relay cycles: the method is its peer
+	}
+	return !onlyExt(it)
+}
+
+// Aging's temperature limit: default 60 °C; at most 100 °C, the top of the
+// LM50B's specified range. See HARDWARE-FACTS.md "LM50".
+const (
+	agingTempDefault = 60
+	agingTempMax     = 100
+)
+
+// Aging's relay interval, seconds: default 10; relays wear out (C.3.9).
+const (
+	agingRelayDefault = 10
+	agingRelayMax     = 3600 // same as AGE_RELAY_MAX in web/js/flows.js
+)
+
+// fillAging gives aging its temperature limit and relay interval, the default
+// when the file has none or one it cannot hold, and drops retired items; the
+// other configurations have neither.
+func (c *stageCfg) fillAging(st ptitems.Stage) {
+	if st != ptitems.Aging {
+		c.TempMax, c.RelayS = nil, nil
+		return
+	}
+	if t := c.TempMax; t == nil || *t < 1 || *t > agingTempMax {
+		d := agingTempDefault
+		c.TempMax = &d
+	}
+	if r := c.RelayS; r == nil || *r < 1 || *r > agingRelayMax {
+		d := agingRelayDefault
+		c.RelayS = &d
+	}
+	for _, k := range agingRetired {
+		delete(c.PortsOff, k)
+	}
+}
+
+// agingRelay is the configuration's relay interval in seconds.
+func (c stageCfg) agingRelay() int {
+	if c.RelayS == nil {
+		return agingRelayDefault
+	}
+	return *c.RelayS
+}
+
+// agingTemp is the configuration's temperature limit in °C.
+func (c stageCfg) agingTemp() int {
+	if c.TempMax == nil {
+		return agingTempDefault
+	}
+	return *c.TempMax
 }
 
 // stageCfgs is porttool_stagecfg.json.
@@ -72,11 +187,33 @@ var durations = map[string]time.Duration{
 
 // stageDurations are what each sub-test's time picker offers, hours as bare
 // numbers (decision 125; PORTTOOL-FLOW.md C.3.6 「三种配置」). The functional
-// test runs once only (decision 139).
+// test runs once only (decision 139); aging is typed in (agingDurSecs).
 var stageDurations = map[ptitems.Stage][]string{
-	ptitems.Func:  {"once"},
-	ptitems.Aging: {"1", "2", "4", "8"},
-	ptitems.User:  {"once", "10m", "30m", "1"},
+	ptitems.Func: {"once"},
+	ptitems.User: {"once", "10m", "30m", "1"},
+}
+
+// agingMaxSecs keeps the firmware's elapsed_ms (uint32 ms) from wrapping.
+const agingMaxSecs = 1000 * 3600
+
+var agingDurRe = regexp.MustCompile(`^([1-9][0-9]{0,6})(m?)$`)
+
+// agingDurSecs is a typed-in aging time in seconds: "<n>" hours or "<n>m"
+// minutes, a whole number above 0 (decision 193); 0 when it is not one.
+func agingDurSecs(d string) int {
+	mm := agingDurRe.FindStringSubmatch(d)
+	if mm == nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(mm[1])
+	secs := n * 3600
+	if mm[2] == "m" {
+		secs = n * 60
+	}
+	if secs > agingMaxSecs {
+		return 0
+	}
+	return secs
 }
 
 var cfgDurations = map[string]time.Duration{
@@ -85,6 +222,9 @@ var cfgDurations = map[string]time.Duration{
 }
 
 func durationOffered(st ptitems.Stage, d string) bool {
+	if st == ptitems.Aging {
+		return agingDurSecs(d) > 0
+	}
 	for _, x := range stageDurations[st] {
 		if x == d {
 			return true
@@ -150,6 +290,7 @@ func loadStageCfgs() stageCfgs {
 		if !durationOffered(st, c.Duration) {
 			c.Duration = d
 		}
+		c.fillAging(st)
 		// A file saved before an item or a parameter was retired still loads
 		// (ptitems.RetiredItem, ptitems.Retired).
 		for id, ic := range c.Items {
@@ -160,7 +301,19 @@ func loadStageCfgs() stageCfgs {
 			ptitems.DropRetired(id, ic.Params)
 		}
 	}
+	f.userFollowsFunc()
 	return f
+}
+
+// userFollowsFunc makes the user-level configuration the functional one with
+// its own duration: ticks, test methods, peers, parameters and test points
+// are not set apart (decision 203).
+func (f *stageCfgs) userFollowsFunc() {
+	d := f.User.Duration
+	b, _ := json.Marshal(f.Func)
+	f.User = stageCfg{}
+	_ = json.Unmarshal(b, &f.User)
+	f.User.Duration = d
 }
 
 // cfgRanges is a saved range set with the decision-134 default for every
@@ -205,6 +358,7 @@ func (f *stageCfgs) setRanges(set calstore.Ranges) *msg {
 func saveStageCfgs(f stageCfgs) error {
 	stageCfgMu.Lock()
 	defer stageCfgMu.Unlock()
+	f.User = stageCfg{Duration: f.User.Duration} // the rest follows the functional one (decision 203)
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err
@@ -221,7 +375,8 @@ func (c stageCfg) on(st ptitems.Stage, it ptitems.Item, refUnused bool) bool {
 	}
 	// The reference board is only one test method: unused, what needs it starts
 	// unticked instead of greying the step (decision 188).
-	if refUnused && st != ptitems.Aging && fixedRef(it) && !it.Offers(ptitems.PeerExt) {
+	if refUnused && st != ptitems.Aging && fixedRef(it) && !it.Offers(ptitems.PeerExt) &&
+		c.method(st, it.Port, refUnused) != ptitems.PeerSelf {
 		return false
 	}
 	if defaultOff(it) {
@@ -244,14 +399,10 @@ func (c stageCfg) on(st ptitems.Stage, it ptitems.Item, refUnused bool) bool {
 // (decision 135).
 func (c stageCfg) peer(st ptitems.Stage, it ptitems.Item, refUnused, refConnected bool) ptitems.Peer {
 	if fixedRef(it) {
-		// Functional / user-level: the reference board or an outside instrument,
-		// the latter by default while the board is unused (decision 188).
-		if st != ptitems.Aging && it.Offers(ptitems.PeerExt) {
-			if p := c.Items[it.ID].Peer; p == ptitems.PeerRef || p == ptitems.PeerExt {
-				return p
-			}
-			if refUnused {
-				return ptitems.PeerExt
+		// Functional / user-level: the port's test method (decisions 196, 197).
+		if st != ptitems.Aging && methodPorts[it.Port] {
+			if m := c.method(st, it.Port, refUnused); it.Offers(m) {
+				return m
 			}
 		}
 		for _, p := range it.Peers {
@@ -335,8 +486,22 @@ func catalogueItem(id string) (ptitems.Item, bool) {
 // check refuses what a configuration cannot hold. Values are checked against
 // the board's limits when a board is connected (hasCaps).
 func (c stageCfg) check(st ptitems.Stage, caps ptproto.Caps, hasCaps bool) *msg {
+	if st == ptitems.Aging && !durationOffered(st, c.Duration) {
+		return ref(m("go.stagecfg.bad_aging"))
+	}
+	if t := c.TempMax; t != nil && (st != ptitems.Aging || *t < 1 || *t > agingTempMax) {
+		return ref(m("go.stagecfg.bad_temp", "max", agingTempMax))
+	}
+	if r := c.RelayS; r != nil && (st != ptitems.Aging || *r < 1 || *r > agingRelayMax) {
+		return ref(m("go.stagecfg.bad_relay", "max", agingRelayMax))
+	}
 	if !durationOffered(st, c.Duration) {
 		return ref(m("go.stagecfg.bad_duration", "duration", c.Duration))
+	}
+	for port, p := range c.Methods {
+		if st == ptitems.Aging || !methodPorts[port] || !methodOK(port, p) {
+			return ref(m("go.stagecfg.bad_method", "port", port, "method", string(p)))
+		}
 	}
 	for p := range c.PortsOff {
 		known := false
@@ -453,7 +618,7 @@ func (c stageCfg) picks(st ptitems.Stage, caps ptproto.Caps, refUnused, refConne
 	_, items := ptitems.ForCaps(caps)
 	var out []ItemPick
 	for _, it := range items {
-		if !it.In(st) || c.PortsOff[it.Port] || !c.on(st, it, refUnused) {
+		if !it.In(st) || c.PortsOff[it.Port] || !c.inMethod(st, it, refUnused) || !c.on(st, it, refUnused) {
 			continue
 		}
 		p := ItemPick{Item: it, Peer: c.peer(st, it, refUnused, refConnected), Params: c.Items[it.ID].Params, Points: c.Items[it.ID].Points}
@@ -528,6 +693,9 @@ func (s *Server) handleStageCfg(w http.ResponseWriter, r *http.Request) {
 			caps, hasCaps := s.caps, s.board != nil
 			s.mu.Unlock()
 			c := *body.Cfg
+			if body.Stage == ptitems.User {
+				c = stageCfg{Duration: c.Duration} // only its duration is its own (decision 203)
+			}
 			if c.Duration == "" {
 				c.Duration = cfgStages[body.Stage]
 			}

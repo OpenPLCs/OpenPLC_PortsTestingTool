@@ -32,7 +32,7 @@ const (
 	// against set values (decisions 187, 191).
 	PeerExt Peer = "ext"
 	// PeerSelf is the loop-back harness: the board under test is its own
-	// reference board; R&D only (decision 191).
+	// reference board (decisions 191, 197).
 	PeerSelf Peer = "self"
 )
 
@@ -202,8 +202,9 @@ func Choices(id, k string) []string {
 
 // retiredParams are parameters an item no longer takes. Saved configurations
 // and page memories may still carry them, so they are dropped on read rather
-// than refused: 按时长 splits each cycle half and half, no ratio (decision 123).
-var retiredParams = map[string]map[string]bool{"relay.cycle": {"ratio": true}}
+// than refused: 按时长 splits each cycle half and half, no ratio (decision 123);
+// DO under load holds its outputs on, so it has no period.
+var retiredParams = map[string]map[string]bool{"relay.cycle": {"ratio": true}, "dout.load": {"period": true}}
 
 // renamedParams are retired parameters whose value moves to new ones on read:
 // the AO load's shared "ma" fills both channels' targets.
@@ -284,8 +285,8 @@ func (it Item) RDPeers() []Peer {
 	return out
 }
 
-// ConfigPeers are the peers a configuration offers: the loop-back harness is
-// R&D's alone (decisions 135, 191).
+// ConfigPeers are the peers a configuration offers an item: the loop-back
+// harness is picked per harness group as the port's test method instead (decision 197).
 func (it Item) ConfigPeers() []Peer {
 	var out []Peer
 	for _, p := range it.Peers {
@@ -335,6 +336,19 @@ func (it Item) In(st Stage) bool {
 		}
 	}
 	return false
+}
+
+// HarnessGroup is the loop-back harness a port sits on: DO1-6 through the
+// relays to DI1-6 and DO7 / DO8 straight ("digital"), AO -> AI ("analog");
+// "" for a port on none. A group runs on the harness as a whole (decision 197).
+func HarnessGroup(port string) string {
+	switch port {
+	case "din", "dout", "relay":
+		return "digital"
+	case "ain", "aout":
+		return "analog"
+	}
+	return ""
 }
 
 // PortInfo is how a port is named on screen.
@@ -464,7 +478,7 @@ func analog(port, readID, calID string, ch int) []Item {
 // Catalogue is every item, in the order cards are shown.
 var Catalogue = func() []Item {
 	none, pc, hum, ext := []Peer{PeerNone}, []Peer{PeerPC}, []Peer{PeerHuman}, []Peer{PeerExt}
-	loop := []Peer{PeerRef, PeerHuman, PeerSelf} // R&D may also loop the board onto itself (decision 191)
+	loop := []Peer{PeerRef, PeerHuman, PeerSelf} // or the loop-back harness (decisions 191, 197)
 	items := []Item{
 		once(item("eth", "link", 0, []Target{run("eth.link")}, all3, pc, "eth-link")),
 		// Download, upload, then the mirror run: each direction's rate on its own (decision 151).
@@ -514,7 +528,7 @@ var Catalogue = func() []Item {
 		// The reference DI the registration wires to each DO, direct or through a
 		// relay (decisions 133, 135, ptlib/chain.go), or a person's multimeter in R&D.
 		// drop_max's default is left to the plan so the limit has one source (ptlib.DropDefault).
-		human(onRef(excl(limit(params(item("dout", "load", 0, []Target{session("dout", "mode", "hold", "duty", "255")}, all3, loop, "high-side-drop"), "ch", "period"), ParamDropMax, ""), "dout.mode"),
+		human(onRef(excl(limit(params(item("dout", "load", 0, []Target{session("dout", "mode", "hold", "duty", "255")}, all3, loop, "high-side-drop"), "ch"), ParamDropMax, ""), "dout.mode"),
 			session("din", "mode", "level")), AnswerNumber),
 		// Toggles are counted by a person; PWM is checked on a scope.
 		human(excl(params(item("dout", "blink", 0, []Target{session("dout", "mode", "blink", "duty", "255")}, rdOnly, hum, "dout-blink", "dout-blink-seen"), "period"), "dout.mode"), AnswerNumber),

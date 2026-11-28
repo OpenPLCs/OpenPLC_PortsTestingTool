@@ -7,13 +7,17 @@
 
 const NUMS = "①②③④⑤";
 const STEP_KEY = { 1: "line.step.1", 2: "line.step.2", 3: "line.step.3", 4: "line.step.4", 5: "line.step.5" };
-const STATE_KEY = { empty: "line.st.empty", needflash: "line.st.needflash", flashing: "line.st.flashing", wire: "line.st.wire",
+const STATE_KEY = { empty: "line.st.empty", needflash: "line.st.needflash", flashing: "line.st.flashing", wire: "line.st.wire", ready: "line.st.ready",
   run: "line.st.run", fail: "line.st.fail", blocked: "line.st.blocked", done: "line.st.done_long", agego: "line.st.agego",
   short: "line.st.short", back: "line.st.back", cancel: "line.st.cancel" };
-const STATE_CLS = { needflash: "wait", flashing: "run", wire: "wait", run: "run", fail: "fail", blocked: "wait", done: "done",
+const STATE_CLS = { needflash: "wait", flashing: "run", wire: "wait", ready: "wait", run: "run", fail: "fail", blocked: "wait", done: "done",
   agego: "wait", short: "wait", back: "run", cancel: "fail" };
 // Steps a person acts in: ② (unplug, carry to the oven) and the wiring.
 const MANUAL = { 2: true };
+// Preparation states: flashing and wiring, Start included (decision 193).
+const PREP = ["needflash", "flashing", "wire", "ready"];
+// States with a board the tile can start over from (decision 193).
+const HAS_BOARD = s => !["empty", "needflash", "flashing"].includes(s);
 const STEP_OF_ID = { functional: 1, aging: 2, aging_check: 3, safety: 4, user: 5 };
 
 let tiles = [], now = Date.now();
@@ -78,12 +82,15 @@ function renderSide() {
 function stepTitle(t) {
   if (t.state === "done") { return T("line.st.done"); }
   if (t.state === "needflash" || t.state === "flashing") { return T("line.prep.flash"); }
-  if (t.state === "wire") { return T("line.prep.wire"); }
+  if (t.state === "wire" || t.state === "ready") { return T("line.prep.wire"); }
   return t.step ? T(STEP_KEY[t.step]) : "";
 }
+// startOver asks, then sends the board back to "wired, press Start" (decision 193).
+function startOver(n) { if (confirm(T("line.confirm.restart", { n }))) { act(n, "restart"); } }
 function tileMenu(btn, t) {
   const items = [];
   if (t.state !== "empty" && t.state !== "done") { items.push([t.paused ? T("line.btn.resume") : T("line.btn.pause"), () => act(t.n, t.paused ? "resume" : "pause")]); }
+  if (HAS_BOARD(t.state)) { items.push([T("line.btn.restart"), () => startOver(t.n)]); }
   if (t.state !== "empty") { items.push([T("line.btn.remove_board"), () => { if (confirm(T("line.confirm.remove_board", { n: t.n }))) { act(t.n, "remove"); } }]); }
   items.push([T("line.btn.settings"), () => gearModal(t.n, refreshSlow)]);
   if (t.state === "empty" && t.n !== 1) { items.push([T("line.btn.delete"), () => removeStation(t.n)]); }
@@ -102,7 +109,7 @@ async function removeStation(n) {
 function stopClick(f) { return e => { e.stopPropagation(); f(); }; }
 function chainOf(t) {
   const ch = el("div", "chain");
-  const prepDone = !["needflash", "flashing", "wire"].includes(t.state);
+  const prepDone = !PREP.includes(t.state);
   add(ch, el("span", prepDone ? "ok" : "man", T("line.prep")));
   for (let i = 1; i <= 5; i++) {
     const r = (t.results || {})[i], passed = (t.passed || {})[i];
@@ -153,9 +160,14 @@ function tileOf(t) {
     b.disabled = !t.want; b.onclick = stopClick(() => act(t.n, "flash"));
     acts.appendChild(b);
   }
+  if (t.state === "ready") {
+    const s = el("button", "act", T("line.btn.start"));
+    s.onclick = stopClick(() => act(t.n, "start"));
+    acts.appendChild(s);
+  }
   if (t.state === "fail" || t.state === "blocked") {
     const c = el("button", "act", T("line.btn.continue")), r = el("button", "act", T("line.btn.restart"));
-    c.onclick = stopClick(() => act(t.n, "continue")); r.onclick = stopClick(() => act(t.n, "restart"));
+    c.onclick = stopClick(() => act(t.n, "continue")); r.onclick = stopClick(() => startOver(t.n));
     add(acts, c, r);
   }
   if (t.state === "short") {
@@ -275,12 +287,12 @@ const TABS = ["line.tab.flash", "line.tab.wire", "line.step.1", "line.step.2", "
 function tabOf(t) {
   if (t.state === "done") { return 7; }
   if (t.state === "needflash" || t.state === "flashing") { return 0; }
-  if (t.state === "wire") { return 1; }
+  if (t.state === "wire" || t.state === "ready") { return 1; }
   return t.step ? t.step + 1 : 0;
 }
 function tabMark(t, i) {
   if (i === 0) { return ["needflash", "flashing"].includes(t.state) ? "cur" : "ok"; }
-  if (i === 1) { return t.state === "wire" ? "cur" : ["needflash", "flashing"].includes(t.state) ? "" : "ok"; }
+  if (i === 1) { return t.state === "wire" || t.state === "ready" ? "cur" : ["needflash", "flashing"].includes(t.state) ? "" : "ok"; }
   if (i === 7) { return t.state === "done" ? "ok" : ""; }
   const s = i - 1, r = (t.results || {})[s];
   if ((t.passed || {})[s]) { return "ok"; }
@@ -299,7 +311,7 @@ async function loadBoard(t) {
 }
 function statusLine(t, i) {
   const m = tabMark(t, i), d = el("div", "row");
-  const waiting = ["needflash", "wire", "agego", "short", "blocked"].includes(t.state);
+  const waiting = ["needflash", "wire", "ready", "agego", "short", "blocked"].includes(t.state);
   const [k, c] = m === "ok" ? ["line.bst.ok", "ok"] : m === "bad" ? ["line.bst.bad", "bad"] : m === "cur" ? (waiting ? ["line.bst.wait", "blue"] : ["line.bst.run", "run"]) : ["line.bst.later", "off"];
   add(d, el("span", "pill " + c, T(k)));
   if (m === "cur") { add(d, el("span", "time", T("line.bst.took", { t: fmt(since(t.step_at)) }))); }
@@ -444,7 +456,35 @@ function renderTemplates() {
       const u = await api("/api/templates", { act: "use", id: tplEdit });
       tpls = u.list ? u : tpls; closeModal(); refresh();
     };
-    add(l1, el("b", null, T("line.tpl.name")), nm, el("span", "hint", "v" + (cur.ver || "")), el("span", "sp"), sv, use);
+    // Export / import (decision 194): one file with the version, the criteria plan and the AI / AO ranges.
+    const ex = el("button", null, T("line.tpl.export")), im = el("button", null, T("line.tpl.import"));
+    ex.onclick = async () => {
+      const j = await api("/api/templates", { act: "save", id: tplEdit, name: nm.value === T("line.tpl.default") ? "default" : nm.value });
+      if (j.error) { alert(j.error); return; }
+      tpls = j.list ? j : tpls;
+      const r = await fetch("/api/templates/export?id=" + encodeURIComponent(tplEdit));
+      if (!r.ok) { alert(localize(await r.json()).error); renderTemplates(); return; }
+      const c = (tpls.list || []).find(x => x.id === tplEdit) || {};
+      const a = el("a"); a.href = URL.createObjectURL(await r.blob());
+      a.download = "porttool-template-" + tplName(c) + "-v" + c.ver + ".json";
+      document.body.appendChild(a); a.click(); a.remove();
+      renderTemplates();
+    };
+    im.onclick = () => {
+      const pick = el("input"); pick.type = "file"; pick.accept = ".json,application/json";
+      pick.onchange = async () => {
+        const file = pick.files[0];
+        if (!file || !confirm(T("line.tpl.import_confirm"))) { return; }
+        const j = await api("/api/templates/import", { data: await file.text(), suffix: T("line.tpl.import_suffix"), default_name: T("line.tpl.default") });
+        if (j.list) { tpls = j; }
+        if (j.error) { alert(j.error); renderTemplates(); return; }
+        tplEdit = j.id;
+        alert((j.done || []).join("\n"));
+        renderTemplates();
+      };
+      pick.click();
+    };
+    add(l1, el("b", null, T("line.tpl.name")), nm, el("span", "hint", "v" + (cur.ver || "")), el("span", "sp"), ex, im, sv, use);
     const fr = el("iframe", "tplframe"); fr.src = "/st/1/?embed=template";
     add(right, l1, fr);
     add(wrap, list, right); box.appendChild(wrap);
@@ -509,7 +549,7 @@ function leftGrip() {
 async function boot() {
   document.title = T("line.title");
   const memo = await api("/api/memo"), ui = memo.ui || {};
-  if (ui.type === "rd") { location.href = "/st/1/"; return; }
+  if (ui.type === "rd" || ui.type === "usb") { location.href = TYPE_PAGES[ui.type]; return; }   // gear.js
   if (ui.leftw) { document.documentElement.style.setProperty("--leftw", ui.leftw + "px"); }
   leftGrip();
   $("#lnmodal").onclick = e => { if (e.target.id === "lnmodal") { closeModal(); refresh(); } };

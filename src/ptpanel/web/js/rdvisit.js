@@ -91,10 +91,15 @@ function rdRefsOf(port) {
   return dioRefs(port);
 }
 
+// Typed values still on their way; rdEnd waits for them so the end judges the latest.
+let rdRefsSent = Promise.resolve();
+
 // One typed value to the running session; quiet when none runs.
 async function rdRef(port, block, ch, value, quiet) {
   if (!rdLive(port)) { return; }
-  const j = await api("/api/lib/live", { id: RD_SESSION[port].id, op: "ref", block, ch, value: String(value ?? "") });
+  const req = api("/api/lib/live", { id: RD_SESSION[port].id, op: "ref", block, ch, value: String(value ?? "") });
+  rdRefsSent = Promise.all([rdRefsSent, req.catch(() => {})]);
+  const j = await req;
   if (j.error && !quiet) { showMessage(j.error, true); }
   if (!quiet) { libRefresh(); }
 }
@@ -121,6 +126,7 @@ async function rdEnd(port) {
   const ticked = rdTickedOf(port);
   const tested = Object.values(ticked).some(l => l.length);
   if (tested) { rdTouch(); }
+  await rdRefsSent;
   await api("/api/lib/live", { id: RD_SESSION[port].id, op: "end", ticked });
   if (port === "dout") { rdDoBlock = ""; }
   for (let i = 0; i < 25 && (rdState(port) || {}).running; i++) {

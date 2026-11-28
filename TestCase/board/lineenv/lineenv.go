@@ -220,6 +220,20 @@ func (e *Env) Until(limit time.Duration, done func(Tile) bool) (Tile, bool) {
 	return t, false
 }
 
+// UntilPressingStart is Until that presses Start whenever the wired tile waits
+// for it (decision 193).
+func (e *Env) UntilPressingStart(limit time.Duration, done func(Tile) bool) (Tile, bool) {
+	return e.Until(limit, func(t Tile) bool {
+		if done(t) {
+			return true
+		}
+		if t.State == "ready" {
+			_ = e.Act("start")
+		}
+		return false
+	})
+}
+
 // Show prints the tile when it changed since the last print.
 func (e *Env) Show(t Tile) {
 	if s := t.String(); s != e.last {

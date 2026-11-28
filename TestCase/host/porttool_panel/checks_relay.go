@@ -59,15 +59,24 @@ func checkRelayRd(p *Page) {
 		"101 shows the red note in R&D too")
 	p.L(`#itemcards [data-relayseg="order"] label:has(input[value="par"])`).Click()
 	p.Wait(200)
-	// Start first asks to make sure DI and DO are good (decision 191); a native
-	// confirm box would block the page, so it is answered here and its text kept.
-	p.Eval("() => { window.__asked = []; window.confirm = m => { window.__asked.push(m); return true; }; }")
+	// Only loop-back wiring asks to make sure DI and DO are good first (decision 191);
+	// a native confirm box would block the page, so it is answered here and its text kept.
+	p.Eval("() => { window.__asked = []; window.confirm = m => { window.__asked.push(m); return false; }; }")
 	defer p.Eval("() => { delete window.confirm; }")
+	p.L(`select[data-wire="dio"]`).Select("self")
+	p.Wait(200)
+	p.L(`#itemcards .relaycard [data-startitem="relay.cycle"]`).Click()
+	p.Wait(200)
+	asked := p.Eval("window.__asked || []").Strings()
+	check(len(asked) == 1 && strings.Contains(asked[0], "先确认 DI、DO 是好的") && !p.Eval("libData.running").Truthy(),
+		"with loop-back wiring Start first asks to make sure DI and DO are good (decision 191)", show(asked))
+	p.L(`select[data-wire="dio"]`).Select("human")
+	p.Wait(200)
+	p.Eval("() => { window.__asked = []; }")
 	start = p.L(`#itemcards .relaycard [data-startitem="relay.cycle"]`)
 	start.Click()
-	asked := p.Eval("window.__asked || []").Strings()
-	check(len(asked) == 1 && strings.Contains(asked[0], "先确认 DI、DO 是好的"),
-		"Start first asks to make sure DI and DO are good (decision 191)", show(asked))
+	asked = p.Eval("window.__asked || []").Strings()
+	check(len(asked) == 0, "by hand Start does not ask about DI and DO", show(asked))
 	if try(func() { p.WaitFunc("() => libData.running", nil, 10000) }) == nil {
 		check(true, "with 101 cycles Start still runs")
 	} else {

@@ -118,6 +118,23 @@ func check(e *lineenv.Env) int {
 	uid := t.UID
 	fmt.Printf("PASS  flashed and recognised: board %s, firmware %s\n", uid, t.FW)
 
+	// Wired, ① waits for Start (decision 193).
+	t, ok = e.Until(time.Minute, func(t lineenv.Tile) bool { return t.State != "wire" })
+	if !ok || t.State != "ready" {
+		fmt.Printf("FAIL  the wired tile did not stop at Start (%s %v)\n", t, t.Why.Args)
+		return 1
+	}
+	time.Sleep(5 * time.Second)
+	if t, _ = e.Tile(); t.State != "ready" || t.Step != 0 {
+		fmt.Printf("FAIL  step 1 began without Start (%s)\n", t)
+		return 1
+	}
+	fmt.Println("PASS  wired; the tile waits for Start")
+	if err := e.Act("start"); err != nil {
+		fmt.Println("FAIL  the Start button:", err)
+		return 1
+	}
+
 	// ① and ② run by themselves and stop at "unplug, off to the oven".
 	t, ok = e.Until(15*time.Minute, func(t lineenv.Tile) bool {
 		return t.State == "agego" || t.State == "fail" || t.State == "blocked"

@@ -120,11 +120,11 @@ func checkStageConfigs(p *Page) {
 	Section("stage configurations")
 	p.L("#clear").Click()
 	openSub(p, "user")
-	p.L(lport("temp")).Click()
+	// Step ⑤'s own setting is its time; the relay checks below run by it (decision 203).
+	p.L(`#itemcards select[data-userdur]`).Select("1")
 	p.Wait(300)
-	// The template window has no time for step ⑤ (C.3.10); the configuration
-	// still takes one, and the relay checks below run by it.
-	p.Eval("() => cfgSetDuration('user', '1')")
+	openSub(p, "func")
+	p.L(lport("temp")).Click()
 	p.Wait(300)
 	box := p.L(`.lport input[data-cfgport="temp"]`)
 	if check(box.Count() == 1, "a configuration page has a tick per port") {
@@ -133,6 +133,12 @@ func checkStageConfigs(p *Page) {
 		check(!p.L(`.lport input[data-cfgport="temp"]`).Checked(), "unticking a port sticks")
 		check(p.L(`#itemcards [data-portoff="temp"]`).Count() == 1 && p.L("#itemcards .item").Count() == 0,
 			"and layer 3 says the port is not ticked instead of showing its cards")
+		openSub(p, "user")
+		p.L(lport("temp")).Click()
+		p.Wait(300)
+		check(!p.L(`.lport input[data-cfgport="temp"]`).Checked() && p.L(`.lport input[data-cfgport="temp"]`).Disabled(),
+			"step ⑤ shows the port unticked as in ①, and cannot change it (decision 203)")
+		openSub(p, "func")
 	}
 	p.L(lport("can")).Click()
 	p.Wait(300)
@@ -203,25 +209,83 @@ func checkStageConfigs(p *Page) {
 		!p.Eval("excludes('func', {id: 'a', exclusive: 'g', once: true}, {id: 'b', exclusive: 'g'})").Truthy(),
 		"the page's exclusivity rule: same group and same once-ness")
 
-	// Decision 135: with the reference board set to unused there is no self-loop;
-	// a card that needed it says it cannot run in the fixture tests.
+	// Decision 196: DI's test method switched to an outside instrument shows the
+	// set-level item and hides read-each-input; switching back restores it.
+	p.L(lport("din")).Click()
+	p.Wait(300)
+	p.L(`#itemcards select[data-cfgmethod="din"]`).Select("ext")
+	_ = try(func() {
+		p.WaitFunc("() => !!document.querySelector('#itemcards input[data-pick=\"din.expect\"]')", nil, 3000)
+	})
+	check(p.L(`#itemcards input[data-pick="din.expect"]`).Count() == 1 && p.L(`#itemcards input[data-pick="din.level"]`).Count() == 0,
+		"DI on the outside instrument shows DI against set levels and hides read-each-input (decision 196)")
+	p.L(`#itemcards select[data-cfgmethod="din"]`).Select("ref")
+	_ = try(func() {
+		p.WaitFunc("() => !!document.querySelector('#itemcards input[data-pick=\"din.level\"]')", nil, 3000)
+	})
+	check(p.L(`#itemcards input[data-pick="din.level"]`).Checked() && p.L(`#itemcards input[data-pick="din.expect"]`).Count() == 0,
+		"and back on the reference board read-each-input returns, still ticked")
+	p.Eval("() => cfgChange('func', c => { delete c.methods; return ''; })") // back to the default rule
+
+	// Decision 197: the loop-back harness takes the whole group. DO on it puts DI
+	// and the relays on it too; the relay card says DI and DO must work first.
+	methodOf := func(port string) string {
+		return p.Eval("pt => cfgMethod('func', pt)", port).S()
+	}
+	p.L(lport("dout")).Click()
+	p.Wait(300)
+	p.L(`#itemcards select[data-cfgmethod="dout"]`).Select("self")
+	_ = try(func() { p.WaitFunc("() => cfgMethod('func', 'relay') === 'self'", nil, 3000) })
+	check(methodOf("din") == "self" && methodOf("relay") == "self" && methodOf("ain") == "ref",
+		"DO on the harness puts DI and the relays on it, AI stays on the reference board (decision 197)",
+		methodOf("din")+" "+methodOf("relay")+" "+methodOf("ain"))
+	check(strings.Contains(p.L(`#itemcards [data-cfginfo="dout.load"]`).TextContent(), "本板 DI1–8"),
+		"DO under load on the harness: its criteria read this board's DI")
+	p.L(lport("relay")).Click()
+	p.Wait(300)
+	check(p.L(`#itemcards [data-relayloop]`).Count() == 1, "the relay card on the harness says DI and DO must work first (decision 197)")
+	p.L(`#itemcards select[data-cfgmethod="relay"]`).Select("ref")
+	_ = try(func() { p.WaitFunc("() => cfgMethod('func', 'din') === 'ref'", nil, 3000) })
+	check(methodOf("din") == "ref" && methodOf("dout") == "ref", "the relays off the harness take DI and DO off it too",
+		methodOf("din")+" "+methodOf("dout"))
+	p.L(lport("aout")).Click()
+	p.Wait(300)
+	aoOpts := p.Eval("() => [...document.querySelectorAll('#itemcards select[data-cfgmethod=\"aout\"] option')].map(o => o.value).join(',')").S()
+	check(aoOpts == "self,ref", "AO offers the harness and the reference board, no outside instrument (decision 197)", aoOpts)
+	p.Eval("() => cfgChange('func', c => { delete c.methods; return ''; })")
+
+	// Decision 196: with the reference board set to unused the DI / AI / DO /
+	// relay test method defaults to an outside instrument.
 	flip := "async u => { await api('/api/stagecfg', {ref_unused: u}); stageCfgs = null; await loadStageCfgs(); renderShell(); }"
 	p.Eval(flip, true)
 	p.L(lport("din")).Click()
 	p.Wait(300)
-	check(p.L(`#itemcards [data-subst="din.level"]`).Count() == 1 && p.L(`#itemcards [data-cfgnoauto="din.level"]`).Count() == 1,
-		"with the reference board unused, the DI card says there is no self-loop and it cannot run (decision 135)")
-	// Decision 188: the board is one test method; unused, what needs it starts
-	// unticked, the step stays tickable, outside-instrument items are offered.
-	check(!p.L(`#itemcards input[data-pick="din.level"]`).Checked() && p.L(`#itemcards input[data-pick="din.expect"]`).Count() == 1 &&
-		strings.Contains(p.L(`#itemcards [data-cfgmethod="din.expect"]`).Text(), "外部仪器"),
-		"with the board unused, DI read-each-input starts unticked and DI against set levels is offered as an outside instrument")
+	check(p.L(`#itemcards select[data-cfgmethod="din"]`).Value() == "ext" && p.L(`#itemcards input[data-pick="din.expect"]`).Count() == 1 &&
+		p.L(`#itemcards input[data-pick="din.level"]`).Count() == 0,
+		"with the board unused, DI defaults to the outside instrument: only DI against set levels is offered")
 	step1 := p.Eval("() => fetch('/api/full').then(r => r.json()).then(j => JSON.stringify((j.steps || []).find(x => x.step === 2) || {}))").S()
 	check(strings.Contains(step1, `"available":true`), "and step ① can still run", step1)
 	p.L(lport("relay")).Click()
 	p.Wait(300)
-	check(p.L(`#itemcards select[data-cfgpeer="relay.cycle"]`).Value() == "ext", "relays default to the outside instrument")
+	check(p.L(`#itemcards select[data-cfgmethod="relay"]`).Value() == "ext", "relays default to the outside instrument")
+	// Picked back by hand, the card says it cannot run without the reference board.
 	p.L(lport("din")).Click()
+	p.Wait(300)
+	p.L(`#itemcards select[data-cfgmethod="din"]`).Select("ref")
+	_ = try(func() {
+		p.WaitFunc("() => !!document.querySelector('#itemcards [data-subst=\"din.level\"]')", nil, 3000)
+	})
+	check(p.L(`#itemcards [data-subst="din.level"]`).Count() == 1 && p.L(`#itemcards [data-cfgnoauto="din.level"]`).Count() == 1 &&
+		!p.L(`#itemcards input[data-pick="din.level"]`).Checked(),
+		"DI put on the reference board while it is unused: read-each-input starts unticked and says it cannot run (decisions 135, 188)")
+	// On the harness it needs no reference board: read-each-input ticked again (decision 197).
+	p.L(`#itemcards select[data-cfgmethod="din"]`).Select("self")
+	_ = try(func() {
+		p.WaitFunc("() => !!document.querySelector('#itemcards input[data-pick=\"din.level\"]:checked')", nil, 3000)
+	})
+	check(p.L(`#itemcards input[data-pick="din.level"]`).Checked() && p.L(`#itemcards [data-subst="din.level"]`).Count() == 0,
+		"DI on the harness while the reference board is unused: read-each-input is ticked and runs (decision 197)")
+	p.Eval("() => cfgChange('func', c => { delete c.methods; return ''; })")
 	p.Wait(300)
 	p.Eval(flip, false)
 	p.Wait(200)
@@ -263,15 +327,22 @@ func checkRelayConfigs(p *Page) {
 			stage+": the relay card has six rows, no Start and no run column")
 		check(relayCell(p, 1, "count").Value() == "" && relayCell(p, 1, "count").Attr("placeholder") == "必填",
 			stage+": the total count starts empty and says it is required")
-		checkRelayAll(p, stage)
 	}
+	check(p.L(`#itemcards [data-relaytick="1"]`).Disabled() && relayCell(p, 1, "count").Disabled(),
+		"user: the relay card only shows ①'s settings (decision 203)")
+	openSub(p, "func")
+	p.L(lport("relay")).Click()
+	p.Wait(300)
+	checkRelayAll(p, "func")
 	// User-level is set to 1 h above: with a duration the relays run by it and
-	// only the count is typed, so they cannot overrun (decision 123).
+	// only the count is typed, so they cannot overrun (decision 123). The count
+	// is ①'s (decision 203).
+	p.L(`#itemcards [data-relaytick="1"]`).Check()
+	p.Wait(400)
+	relayFill(p, 1, "count", "2")
 	openSub(p, "user")
 	p.L(lport("relay")).Click()
 	p.Wait(300)
-	p.L(`#itemcards [data-relaytick="1"]`).Check()
-	p.Wait(400)
 	by := p.L("#itemcards [data-relaybytest]")
 	byText := ""
 	if by.Count() > 0 {
@@ -280,17 +351,16 @@ func checkRelayConfigs(p *Page) {
 	check(by.Count() == 1 && strings.Contains(by.Text(), "1 小时") && p.L(`#itemcards [data-relayseg="by"]`).Count() == 0 &&
 		relayCell(p, 1, "closeS").Count() == 0 && relayCell(p, 1, "minutes").Count() == 0,
 		"user-level 1 h: the relays run by the test's time, only the count is typed", byText)
-	relayFill(p, 1, "count", "2")
 	derived := p.L(`#itemcards [data-relayderived="1"]`).Text()
 	check(strings.Contains(derived, "900.0"), "2 cycles in 1 h: 900 s closed and 900 s open each", derived)
 	check(p.L("#itemcards [data-relayover]").Count() == 0, "and there is no over-time note any more")
+	openSub(p, "func")
+	p.L(lport("relay")).Click()
+	p.Wait(300)
 	relayFill(p, 1, "count", "")
 	p.L(`#itemcards [data-relaytick="1"]`).Uncheck()
 	p.Wait(400)
-	openSub(p, "user")
-	p.L(lport("relay")).Click()
-	p.Wait(300)
-	// Back on the user-level page: 101 shows the note, and it is only a note.
+	// 101 shows the note, and it is only a note.
 	warn := p.L(`#itemcards [data-relaywarn="1"]`)
 	check(!warn.Visible(), "no note while the count is empty")
 	relayFill(p, 1, "count", "101")
@@ -303,8 +373,8 @@ func checkRelayConfigs(p *Page) {
 		p.Eval("(() => { const d = document.createElement('div'); d.style.color = 'var(--err)';"+
 			" document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; })()").S(),
 		"and the note is in the error red")
-	check(p.Eval("cfgItem('user', 'relay.cycle').params.count").S() == "1:101",
-		"the configuration keeps the count", p.Eval("cfgItem('user', 'relay.cycle').params").String())
+	check(p.Eval("cfgItem('func', 'relay.cycle').params.count").S() == "1:101",
+		"the configuration keeps the count", p.Eval("cfgItem('func', 'relay.cycle').params").String())
 	relayFill(p, 1, "count", "")
 	check(!warn.Visible(), "clearing the count clears the note")
 }

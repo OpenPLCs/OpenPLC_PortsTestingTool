@@ -18,16 +18,15 @@
 
 /* The fixture firmware's PORTTOOL_VERSION this follows. T4-05 fails when the
  * two differ, so a protocol change on the firmware side is noticed here. */
-#define FX_PROTOCOL_VERSION "0.18.13"
+#define FX_PROTOCOL_VERSION "0.18.15"
 
 /* This sketch's own version, reported as demo= so the panel can tell it from
  * the fixture firmware. Keep in step with OPENPLC_APP_VERSION in the .ino. */
 #define FX_DEMO_VERSION "1.0.0"
 
-/* LINE_MAX is one line from the PC (256 fits six different relay values),
- * REPLY_MAX every line sent; same as PORTTOOL_LINE_MAX / PORTTOOL_REPLY_MAX
- * ($PROD/docs/modules/M4/PORTTOOL-FLOW.md A.3). */
-#define FX_LINE_MAX      256U
+/* LINE_MAX is one line from the PC, REPLY_MAX every line sent; same as
+ * PORTTOOL_LINE_MAX / PORTTOOL_REPLY_MAX ($PROD/docs/modules/M4/PORTTOOL-FLOW.md A.3). */
+#define FX_LINE_MAX      320U
 #define FX_REPLY_MAX     192U
 #define FX_PERIOD_MIN_MS 50U
 

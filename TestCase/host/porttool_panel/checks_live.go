@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // waitJS checks that js turns truthy within 10 s; on failure the detail is detailJS's value.
@@ -227,6 +228,10 @@ func checkLiveCards(p *Page, com string) {
 		strings.Contains(heads("blink"), "实际次数") && !strings.Contains(heads("blink"), "标准值"),
 		"带负载 asks for 测量值, 翻转计数 for 实际次数 (decision 151 item 9)", heads("drop")+" / "+heads("blink"))
 	v := p.L(`#itemcards input[data-diostd="load|3"]`)
+	// A half-typed decimal survives the live card's redraws.
+	v.Fill("0.")
+	time.Sleep(2500 * time.Millisecond)
+	check(v.Value() == "0.", "typing 0. into 测量值 during 输出 keeps the dot across redraws", v.Value())
 	v.Fill("0.5")
 	v.Dispatch("change")
 	waitJS(p, "() => ("+cmp+")(['drop', 3]) === '1'", nil, "a 0.5 V drop is within the criterion", "() => (rdLive('dout') || {}).blocks")

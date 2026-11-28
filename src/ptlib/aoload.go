@@ -97,15 +97,13 @@ func (e *Engine) measureLoad(ctx context.Context, j *job) (ptreport.Outcome, str
 	var ref *ptboard.Board
 	var refEv <-chan ptboard.Event
 	if j.peer == ptitems.PeerRef {
-		if e.Runner != nil {
-			if run := e.Runner(); run != nil {
-				ref = run.Ref
-			}
+		if run := e.refRunner(j); run != nil {
+			ref = run.Ref
 		}
 		if ref == nil {
 			return ptreport.OutcomeError, ReasonNoRef, ""
 		}
-		if e.RefAnalog == nil {
+		if e.refAnalogOf(j) == nil {
 			return ptreport.OutcomeError, ReasonRefCal, "no calibration source"
 		}
 		ev, unsub := ref.Subscribe(256)
@@ -115,14 +113,14 @@ func (e *Engine) measureLoad(ctx context.Context, j *job) (ptreport.Outcome, str
 		// AO wired to none is that channel's result only (decision 129).
 		var refAI []string
 		for n := 1; n <= 2; n++ {
-			if r := e.wiring().RefFor("AO" + strconv.Itoa(n)); r != "" {
+			if r := e.wiringOf(j).RefFor("AO" + strconv.Itoa(n)); r != "" {
 				refAI = append(refAI, r[2:])
 			}
 		}
 		if len(refAI) == 0 {
 			return ptreport.OutcomeError, ReasonRefUnwired, "AO1, AO2"
 		}
-		start := fmt.Sprintf("pt.start ain ch=%s period=%d", strings.Join(refAI, ","), e.wiring().Params.AIPeriod)
+		start := fmt.Sprintf("pt.start ain ch=%s period=%d", strings.Join(refAI, ","), e.wiringOf(j).Params.AIPeriod)
 		if _, err := ref.Send(start, ptboard.ExpectOne, ptboard.DefaultTimeout); err != nil {
 			return ptreport.OutcomeError, "", "reference board: " + err.Error()
 		}
@@ -145,12 +143,12 @@ func (e *Engine) measureLoad(ctx context.Context, j *job) (ptreport.Outcome, str
 		var got float64
 		have := false
 		if ref != nil {
-			refCh := e.wiring().RefFor(ch)
+			refCh := e.wiringOf(j).RefFor(ch)
 			if refCh == "" {
 				e.setChan(j, n, ptreport.OutcomeError, ReasonRefUnwired)
 				continue
 			}
-			rc, err := e.RefAnalog(refCh)
+			rc, err := e.refAnalogOf(j)(refCh)
 			if err != nil {
 				e.setChan(j, n, ptreport.OutcomeError, ReasonRefCal)
 				continue
@@ -164,7 +162,7 @@ func (e *Engine) measureLoad(ctx context.Context, j *job) (ptreport.Outcome, str
 				e.setChan(j, n, ptreport.OutcomeError, ReasonRefRange)
 				continue
 			}
-			raw, err := averageRaw(ctx, refEv, refCh[2:], e.wiring().Params.AIFrames)
+			raw, err := averageRaw(ctx, refEv, refCh[2:], e.wiringOf(j).Params.AIFrames)
 			if err != nil {
 				return frameOutcome(ctx, err), "", "reference board: " + err.Error()
 			}

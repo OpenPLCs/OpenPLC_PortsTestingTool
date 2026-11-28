@@ -50,7 +50,7 @@ func ParseCal(body string) (Cal, error) {
 
 // CommandLineMax is PORTTOOL_LINE_MAX: the longest line the board takes,
 // terminator included ($BOOT/TestCase/porttool/porttool.h).
-const CommandLineMax = 256
+const CommandLineMax = 320
 
 // CalWriteCommand is the pt.calw line that writes image, an 8 KiB
 // calarea.bin, into the board's sector 15 (decision 142). Only the 56-byte

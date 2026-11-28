@@ -12,18 +12,18 @@ function subPicked(k) {
   return catalog.items.filter(it => it.stages.includes(k) && cfgPortOn(k, it.port) && cfgOn(k, it)).length;
 }
 
-// The aging items in the demo page's three groups: [ports_off key or "", label key, why greyed].
+// The aging items in three groups: [ports_off key, label key] (PORTTOOL-FLOW.md C.3.9, C.3.10).
 const AGE_GROUPS = [
   ["tpl.age.grp.nowire", [["temp", "line.age.item.temp"], ["sd", "line.age.item.sd"], ["sdram", "line.age.item.sdram"],
-    ["rtc", "line.age.item.rtc"], ["can", "line.age.item.can"], ["", "tpl.age.eth_loop"]]],
-  ["tpl.age.grp.harness", [["dout", "line.age.item.dout"], ["aout", "line.age.item.aout"], ["rs232", "line.age.item.rs232"], ["", "tpl.age.knx"]]],
-  ["tpl.age.grp.peer", [["", "tpl.age.rs485_pair"], ["", "tpl.age.can_pair"], ["", "tpl.age.eth_rj45"], ["", "tpl.age.usb"]]],
+    ["rtc", "line.age.item.rtc"]]],
+  ["tpl.age.grp.harness", [["dout", "line.age.item.dout"], ["aout", "line.age.item.aout"], ["rs232", "line.age.item.rs232"],
+    ["rs485", "tpl.age.rs485"]]],
+  ["tpl.age.grp.peer", [["can", "tpl.age.can"], ["eth", "tpl.age.eth"], ["knx", "tpl.age.knx"], ["usb", "tpl.age.usb"]]],
 ];
-const AGE_HOURS = ["1", "2", "4", "8"];
 
 function tplSub(k) {
   if (k === "func" || k === "user") { return T("full.picked", { n: subPicked(k) }); }
-  if (k === "aging") { return T("line.age.hours_n", { n: cfgDuration("aging") }); }
+  if (k === "aging") { return durLabel(cfgDuration("aging")); }
   return T(k === "check" ? "tpl.why.notyet" : "tpl.why.undef");
 }
 // A greyed row: label, a disabled field showing what happens now, the reason.
@@ -43,27 +43,78 @@ function tplAging(cards) {
   cards.appendChild(el("div", "note", T("tpl.note.aging")));
   const c = el("div", "tplcard"), g = el("div", "gr");
   c.appendChild(el("b", null, T("line.step.2")));
-  const sel = el("select");
-  for (const h of AGE_HOURS) { const o = el("option", null, T("line.age.hours_n", { n: h })); o.value = h; o.selected = cfgDuration("aging") === h; sel.appendChild(o); }
-  sel.onchange = () => cfgSetDuration("aging", sel.value);
-  g.append(el("span", null, T("tpl.age.dur")), sel);
-  greyRow(g, "tpl.age.temp_max", "—", "tpl.why.plan");
+  // Typed in: "<n>" hours or "<n>m" minutes (decision 193; agingDurSecs in stagecfg.go).
+  const d = cfgDuration("aging"), mins = /m$/.test(d);
+  const num = el("input"), unit = el("select");
+  num.type = "number"; num.min = "1"; num.step = "1"; num.style.width = "80px";
+  num.value = mins ? d.slice(0, -1) : d;
+  for (const [v, k] of [["m", "tpl.age.unit.min"], ["h", "tpl.age.unit.hour"]]) {
+    const o = el("option", null, T(k)); o.value = v; o.selected = (v === "m") === mins; unit.appendChild(o);
+  }
+  const save = () => {
+    const n = num.value.trim();
+    if (!/^[1-9][0-9]*$/.test(n)) { showMessage(T("go.stagecfg.bad_aging"), true); renderShell(); return; }
+    cfgSetDuration("aging", unit.value === "m" ? n + "m" : n);
+  };
+  num.onchange = save; unit.onchange = save;
+  const dur = el("span"); dur.append(num, " ", unit);
+  g.append(el("span", null, T("tpl.age.dur")), dur);
+  // Only aging's limit; ① keeps the criteria plan's (decision 193; agingTemp in stagecfg.go).
+  const tmax = el("input"), tcell = el("span");
+  tmax.type = "number"; tmax.min = "1"; tmax.max = "100"; tmax.step = "1"; tmax.style.width = "80px";
+  tmax.value = String(cfgOf("aging").temp_max || "");
+  tmax.onchange = () => {
+    const n = tmax.value.trim();
+    if (!/^[1-9][0-9]*$/.test(n) || Number(n) > 100) { showMessage(T("go.stagecfg.bad_temp", { max: 100 }), true); renderShell(); return; }
+    cfgChange("aging", c => { c.temp_max = Number(n); });
+  };
+  tcell.append(tmax, el("span", "why", " " + T("tpl.age.temp_note")));
+  g.append(el("span", null, T("tpl.age.temp_max")), tcell);
   c.appendChild(g);
   cards.appendChild(c);
   for (const [title, items] of AGE_GROUPS) {
-    const card = el("div", "tplcard");
-    card.appendChild(el("b", null, T(title)));
+    const card = el("div", "tplcard"), hd = el("div", "th");
+    hd.appendChild(el("b", null, T(title)));
+    card.appendChild(hd);
     for (const [key, label] of items) {
-      const lab = el("label", key ? null : "off"), cb = el("input");
-      cb.type = "checkbox";
-      if (key) { cb.checked = cfgPortOn("aging", key); cb.onchange = () => cfgSetPort("aging", key, cb.checked); }
-      else { cb.disabled = true; }
-      lab.append(cb, " " + T(label), key ? "" : el("span", "why", " " + T("tpl.why.fw")));
+      if (key === "usb") { card.appendChild(tplAgeUsb(label)); continue; }
+      const lab = el("label"), cb = el("input");
+      cb.type = "checkbox"; cb.dataset.agepick = key;
+      cb.checked = cfgPortOn("aging", key); cb.onchange = () => cfgSetPort("aging", key, cb.checked);
+      lab.append(cb, " " + T(label));
       lab.style.display = "block";
       card.appendChild(lab);
+      if (key === "dout") { card.appendChild(tplAgeRelay()); }
     }
+    infoButton(card, hd, title);
     cards.appendChild(card);
   }
+}
+// DO / relay -> DI: how often the next relay closes, seconds (agingRelay in stagecfg.go).
+function tplAgeRelay() {
+  const row = el("div", "par"), inp = el("input");
+  inp.type = "number"; inp.min = "1"; inp.max = String(AGE_RELAY_MAX); inp.step = "1"; inp.style.width = "80px";
+  inp.value = String(cfgOf("aging").relay_s || "");
+  inp.dataset.agerelay = "1";
+  inp.onchange = () => {
+    const n = inp.value.trim();
+    if (!/^[1-9][0-9]*$/.test(n) || Number(n) > AGE_RELAY_MAX) { showMessage(T("go.stagecfg.bad_relay", { max: AGE_RELAY_MAX }), true); renderShell(); return; }
+    cfgChange("aging", c => { c.relay_s = Number(n); });
+  };
+  row.append(T("tpl.age.relay") + " ", inp, el("span", "why", " " + T("tpl.age.relay_note")));
+  return row;
+}
+const AGE_RELAY_MAX = 3600;   // agingRelayMax in stagecfg.go
+// USB: not connected, or run alongside a PC outside the oven, which ticks it (decision 202).
+function tplAgeUsb(label) {
+  const row = el("div"), sel = el("select");
+  sel.dataset.ageusb = "1";
+  for (const [v, k] of [["off", "tpl.age.usb.off"], ["run", "tpl.age.usb.run"]]) {
+    const o = el("option", null, T(k)); o.value = v; o.selected = (v === "run") === cfgPortOn("aging", "usb"); sel.appendChild(o);
+  }
+  sel.onchange = () => cfgSetPort("aging", "usb", sel.value === "run");
+  row.append(T(label) + " ", sel, expl(el("div", "why", T("tpl.age.usb_note"))));
+  return row;
 }
 function tplStep(top, host, cards) {
   top.textContent = ""; host.textContent = "";
@@ -91,6 +142,7 @@ function tplStep(top, host, cards) {
     // Step ⑤ runs the demo on a real board (PORTTOOL-FLOW.md C.3.6 「功能 / 老化 / 用户级有什么不同」).
     cards.appendChild(el("div", "hint warn", T("cfg.user_demo"))).dataset.userdemo = "1";
     cards.appendChild(tplCard("tpl.user.title", [["tpl.user.boot", "—", "tpl.why.delivery"], ["tpl.user.demo", "FixtureDemo", "tpl.why.delivery"]]));
+    cards.appendChild(tplUserDur());
   }
   const port = catalog.ports.find(p => p.port === lport);
   if (!port) { return; }
@@ -104,4 +156,22 @@ function tplStep(top, host, cards) {
   }
   cards.appendChild(el("div", "hint", T("shell.cfg_note")));
   renderPortCards(cards, port);
+  if (view === "user") { cfgReadOnly(cards); }
+}
+// ⑤ takes everything but its duration from ① (decision 203; userFollowsFunc in stagecfg.go).
+const USER_DURATIONS = ["once", "10m", "30m", "1"];   // stageDurations in stagecfg.go
+function tplUserDur() {
+  const c = el("div", "tplcard"), g = el("div", "gr"), sel = el("select");
+  sel.dataset.userdur = "1";
+  for (const d of USER_DURATIONS) {
+    const o = el("option", null, durLabel(d)); o.value = d; o.selected = cfgDuration("user") === d; sel.appendChild(o);
+  }
+  sel.onchange = () => cfgSetDuration("user", sel.value);
+  g.append(el("span", null, T("tpl.user.dur")), sel);
+  c.append(el("b", null, T("line.step.5")), g, el("div", "hint", T("tpl.user.follow")));
+  return c;
+}
+// Shows the cards as they are: only the 「说明」 buttons and ⑤'s time still work.
+function cfgReadOnly(host) {
+  for (const x of host.querySelectorAll("input, select:not([data-userdur]), textarea, button:not(.infobtn)")) { x.disabled = true; }
 }

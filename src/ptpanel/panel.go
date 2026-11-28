@@ -872,6 +872,10 @@ func Serve(open bool, version string) int {
 	}}
 	st.Load()
 	defer st.Close()
+	// Runs whatever page is open; on again if it was on at the last close (C.3.9).
+	st.USB = NewUSBRun(st)
+	st.USB.Resume()
+	defer st.USB.Close()
 
 	// A fixed port keeps bookmarks working; any free port if it is taken (decision 118).
 	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", PanelPort))

@@ -143,6 +143,7 @@ func tplLoad(r tplRef) (stageCfgs, error) {
 		return f, err
 	}
 	f.Ranges = cfgRanges(f.Ranges)
+	f.userFollowsFunc() // a version saved before decision 203 runs the same way
 	return f, nil
 }
 
@@ -229,10 +230,13 @@ func (st *Stations) handleTemplates(w http.ResponseWriter, r *http.Request) {
 func loadStageCfgsFrom(f stageCfgs) stageCfgs {
 	f.Ranges = cfgRanges(f.Ranges)
 	for st, d := range cfgStages {
-		if c := f.of(st); !durationOffered(st, c.Duration) {
+		c := f.of(st)
+		if !durationOffered(st, c.Duration) {
 			c.Duration = d
 		}
+		c.fillAging(st)
 	}
+	f.userFollowsFunc()
 	return f
 }
 

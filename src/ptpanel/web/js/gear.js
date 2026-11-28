@@ -33,16 +33,18 @@ function modal(build, fit) {
 }
 function closeModal() { $("#lnmodal").classList.remove("open"); $("#lnbox").textContent = ""; }
 
-// The test type chip both pages start their top bar with (C.3.6, C.3.10).
+// The test type chip every page starts its top bar with (C.3.6, C.3.9 「USB 陪跑页」, C.3.10).
+const TYPE_PAGES = { rd: "/st/1/", line: "/", usb: "/usb.html" };
+const TYPE_NAMES = { rd: "line.type.rd", line: "line.type.line", usb: "line.type.usb" };
 async function setType(t) {
   const ui = Object.assign({}, ((await api("/api/memo")) || {}).ui || {}, { type: t });
   await api("/api/memo", { section: "ui", cells: ui });
-  location.href = t === "rd" ? "/st/1/" : "/";
+  location.href = TYPE_PAGES[t];
 }
 function typeChip(cur) {
   const tc = $("#typechip"); tc.textContent = "";
-  gearAdd(tc, el("span", "lab", T("line.chip.type")), el("b", null, T(cur === "rd" ? "line.type.rd" : "line.type.line")), el("span", "lab", "▾"));
-  tc.onclick = () => popMenu(tc, [[T("line.type.rd"), () => cur !== "rd" && setType("rd")], [T("line.type.line"), () => cur === "rd" && setType("line")]]);
+  gearAdd(tc, el("span", "lab", T("line.chip.type")), el("b", null, T(TYPE_NAMES[cur])), el("span", "lab", "▾"));
+  tc.onclick = () => popMenu(tc, ["rd", "line", "usb"].map(t => [T(TYPE_NAMES[t]), () => cur !== t && setType(t)]));
 }
 
 // The rows of one station's wiring. d: its panel's /api/conn, /api/state and

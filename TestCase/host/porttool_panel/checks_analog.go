@@ -186,6 +186,7 @@ func checkAnalogCards(p *Page) {
 	check(strings.Contains(cell, "❌") && strings.Contains(cell, "-1.50"), "19.70 mA at 20 mA is -1.5 % FS: marked over", cell)
 	p.L(`button[data-anafit="aout.cal1"]`).Click()
 	p.Wait(800)
+	openInfo(p, `#itemcards [data-anacard="aout"]`)
 	box := p.L(`[data-anachan="aout.cal1"]`).Text()
 	check(strings.Contains(box, "k = ") && strings.Contains(box, "b = ") && strings.Contains(box, "最小二乘"), "拟合 gives k and b and names the method", tail(box, 300))
 	if realBoard {

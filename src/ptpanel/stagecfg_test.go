@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -161,7 +162,7 @@ func TestRefUnusedSubstitution(t *testing.T) {
 		t.Errorf("%s missing from the functional picks", id)
 	}
 	on := true
-	byHand := stageCfg{Items: map[string]itemCfg{"din.level": {On: &on}}}
+	byHand := stageCfg{Items: map[string]itemCfg{"din.level": {On: &on}}, Methods: map[string]ptitems.Peer{"din": ptitems.PeerRef}}
 	found := false
 	for _, p := range byHand.picks(ptitems.Func, cfgGoldenCaps(t), true, false) {
 		if p.Item.ID == "din.level" {
@@ -191,6 +192,100 @@ func TestRefUnusedSubstitution(t *testing.T) {
 	out := postCfg(t, New().Handler(), map[string]any{"ref_unused": tr})
 	if sub, _ := out["subst"].(map[string]any); sub["din.level"] == nil {
 		t.Errorf("the page is not told what the card should say: %v", out["subst"])
+	}
+}
+
+// Decision 196: each DI / AI / DO / relay port runs one test method in the
+// functional and user-level tests; the other method's items are kept but not run.
+func TestTestMethodPerPort(t *testing.T) {
+	var c stageCfg
+	for _, x := range []struct {
+		st        ptitems.Stage
+		port      string
+		refUnused bool
+		want      ptitems.Peer
+	}{
+		{ptitems.Func, "din", false, ptitems.PeerRef},
+		{ptitems.Func, "din", true, ptitems.PeerExt},
+		{ptitems.User, "relay", true, ptitems.PeerExt},
+		{ptitems.Aging, "din", true, ptitems.PeerRef},
+		{ptitems.Func, "aout", true, ptitems.PeerRef},
+	} {
+		if got := c.method(x.st, x.port, x.refUnused); got != x.want {
+			t.Errorf("%s %s unused=%v: method %s, want %s", x.st, x.port, x.refUnused, got, x.want)
+		}
+	}
+
+	// Saved, loaded, and only the chosen method's ticked items picked.
+	useTempStageCfg(t)
+	on := true
+	cfg := stageCfg{Methods: map[string]ptitems.Peer{"din": ptitems.PeerExt, "relay": ptitems.PeerExt},
+		Items: map[string]itemCfg{"din.expect": {On: &on, Params: map[string]string{"high": "1"}}, "din.level": {On: &on},
+			"relay.cycle": {Peer: ptitems.PeerRef}}} // a peer saved before decision 196 no longer counts
+	if out := postCfg(t, New().Handler(), map[string]any{"stage": "func", "cfg": cfg}); out["error"] != nil {
+		t.Fatal(out["error"])
+	}
+	f := loadStageCfgs()
+	if f.Func.Methods["din"] != ptitems.PeerExt || f.User.Methods["din"] != ptitems.PeerExt {
+		t.Fatalf("methods not kept, or not followed by user-level: func %v user %v", f.Func.Methods, f.User.Methods)
+	}
+	ids := func(c stageCfg, refUnused bool) map[string]ptitems.Peer {
+		got := map[string]ptitems.Peer{}
+		for _, p := range c.picks(ptitems.Func, cfgGoldenCaps(t), refUnused, true) {
+			got[p.Item.ID] = p.Peer
+		}
+		return got
+	}
+	got := ids(f.Func, false)
+	if _, ok := got["din.level"]; ok || got["din.expect"] != ptitems.PeerExt || got["relay.cycle"] != ptitems.PeerExt {
+		t.Errorf("DI and relays on the outside instrument picked %v", got)
+	}
+	if _, ok := got["ain.read1"]; !ok {
+		t.Error("AI keeps the reference board when only DI changed")
+	}
+	f.Func.Methods["din"] = ptitems.PeerRef
+	got = ids(f.Func, false)
+	if _, ok := got["din.expect"]; ok || got["din.level"] != ptitems.PeerRef {
+		t.Errorf("DI switched back to the reference board picked %v", got)
+	}
+	// Old file, no method saved: the default rule.
+	got = ids(stageCfg{Items: cfg.Items}, true)
+	if _, ok := got["din.level"]; ok || got["din.expect"] != ptitems.PeerExt {
+		t.Errorf("no method saved, board unused: picked %v", got)
+	}
+
+	for _, bad := range []map[string]any{
+		{"stage": "func", "cfg": stageCfg{Methods: map[string]ptitems.Peer{"din": ptitems.PeerPC}}},
+		{"stage": "func", "cfg": stageCfg{Methods: map[string]ptitems.Peer{"aout": ptitems.PeerExt}}},
+		{"stage": "aging", "cfg": stageCfg{Methods: map[string]ptitems.Peer{"din": ptitems.PeerExt}}},
+	} {
+		if out := postCfg(t, New().Handler(), bad); out["error"] == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+}
+
+// The full-test gate looks only at the chosen method's items (decision 196).
+func TestGateIgnoresTheOtherMethod(t *testing.T) {
+	useTempStageCfg(t)
+	on := true
+	f := loadStageCfgs()
+	f.RefUnused = true
+	f.Func = stageCfg{Duration: "once", Items: map[string]itemCfg{"din.level": {On: &on}}}
+	if err := saveStageCfgs(f); err != nil {
+		t.Fatal(err)
+	}
+	s := New()
+	s.caps = cfgGoldenCaps(t)
+	if why := s.configWhy(ptstages.Functional); why != nil {
+		t.Errorf("DI on the outside instrument, yet refused over read-each-input: %v", why.English())
+	}
+	f.Func.Methods = map[string]ptitems.Peer{"din": ptitems.PeerRef}
+	if err := saveStageCfgs(f); err != nil {
+		t.Fatal(err)
+	}
+	if why := s.configWhy(ptstages.Functional); why == nil || why.Key != "go.full.no_auto" {
+		t.Errorf("DI on the reference board while it is unused: want no_auto for read-each-input, got %v", why)
 	}
 }
 
@@ -313,7 +408,9 @@ func TestConfigStepFromTheSavedConfig(t *testing.T) {
 	for _, c := range []struct {
 		stage, dur string
 		ok         bool
-	}{{"aging", "forever", false}, {"aging", "once", false}, {"aging", "8", true}, {"func", "once", true},
+	}{{"aging", "forever", false}, {"aging", "once", false}, {"aging", "8", true}, {"aging", "3", true},
+		{"aging", "90m", true}, {"aging", "0", false}, {"aging", "0m", false}, {"aging", "1.5", false},
+		{"aging", "1001", false}, {"aging", "-2", false}, {"func", "once", true},
 		{"func", "10m", false}, {"func", "1", false}, {"func", "4", false}, {"user", "30m", true}, {"user", "3", false}} {
 		out := postCfg(t, s.Handler(), map[string]any{"stage": c.stage, "cfg": stageCfg{Duration: c.dur}})
 		if (out["error"] == nil) != c.ok {
@@ -325,7 +422,7 @@ func TestConfigStepFromTheSavedConfig(t *testing.T) {
 // A duration saved before decision 125 that the picker no longer offers reads as the default.
 func TestRetiredDurationReadsAsTheDefault(t *testing.T) {
 	path := useTempStageCfg(t)
-	if err := os.WriteFile(path, []byte(`{"aging":{"duration":"3"},"func":{"duration":"forever"},"user":{"duration":"30m"}}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"aging":{"duration":"0"},"func":{"duration":"forever"},"user":{"duration":"30m"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	f := loadStageCfgs()
@@ -338,6 +435,17 @@ func TestRetiredDurationReadsAsTheDefault(t *testing.T) {
 	}
 	if f := loadStageCfgs(); f.Func.Duration != "once" {
 		t.Errorf("functional 30m read as %q, want once", f.Func.Duration)
+	}
+}
+
+// The aging time is typed in, hours or minutes (decision 193); old hour
+// values still load.
+func TestAgingDurationSecs(t *testing.T) {
+	for d, want := range map[string]int{"1": 3600, "8": 8 * 3600, "3": 3 * 3600, "90m": 5400, "1m": 60,
+		"1000": 1000 * 3600, "1001": 0, "0": 0, "": 0, "m": 0, "1.5": 0, "2h": 0, "07": 0} {
+		if got := agingDurSecs(d); got != want {
+			t.Errorf("agingDurSecs(%q) = %d, want %d", d, got, want)
+		}
 	}
 }
 
@@ -455,5 +563,75 @@ func TestTimedSubTestRunsRelaysByItsDuration(t *testing.T) {
 	ser := map[string]string{"ch": "1,2", "count": "1:2,2:4", "order": "ser"}
 	if p := ptlib.RelayForDuration(ser, 2*time.Hour); p["close"] != "1:900000,2:450000" {
 		t.Errorf("serial shares the duration: %v", p)
+	}
+}
+
+// The loop-back harness as a test method (decision 197): one port of a
+// harness group on it puts the whole group on it, and AO has no outside instrument.
+func TestLoopBackMethodTakesTheHarnessGroup(t *testing.T) {
+	c := stageCfg{Methods: map[string]ptitems.Peer{"relay": ptitems.PeerSelf, "ain": ptitems.PeerExt}}
+	for port, want := range map[string]ptitems.Peer{
+		"din": ptitems.PeerSelf, "dout": ptitems.PeerSelf, "relay": ptitems.PeerSelf,
+		"ain": ptitems.PeerExt, "aout": ptitems.PeerRef,
+	} {
+		if got := c.method(ptitems.User, port, false); got != want {
+			t.Errorf("%s: method %s, want %s", port, got, want)
+		}
+	}
+	got := map[string]ptitems.Peer{}
+	for _, p := range c.picks(ptitems.Func, cfgGoldenCaps(t), true, false) {
+		got[p.Item.ID] = p.Peer
+	}
+	for _, id := range []string{"din.level", "dout.load", "relay.cycle"} {
+		if got[id] != ptitems.PeerSelf {
+			t.Errorf("%s with the board unused: picked %q, want it ticked on the harness", id, got[id])
+		}
+	}
+	if _, ok := got["din.expect"]; ok {
+		t.Error("din.expect picked although DI is on the harness")
+	}
+
+	useTempStageCfg(t)
+	if out := postCfg(t, New().Handler(), map[string]any{"stage": "func",
+		"cfg": stageCfg{Methods: map[string]ptitems.Peer{"aout": ptitems.PeerExt}}}); out["error"] == nil {
+		t.Error("AO on an outside instrument was accepted")
+	}
+	if out := postCfg(t, New().Handler(), map[string]any{"stage": "func",
+		"cfg": stageCfg{Methods: map[string]ptitems.Peer{"aout": ptitems.PeerSelf}}}); out["error"] != nil {
+		t.Errorf("AO on the harness refused: %v", out["error"])
+	}
+}
+
+// Decision 203: the user-level configuration is the functional one with its
+// own duration; what is posted for it besides the duration is dropped.
+func TestUserFollowsFunc(t *testing.T) {
+	useTempStageCfg(t)
+	h := New().Handler()
+	off, on := false, true
+	fn := stageCfg{PortsOff: map[string]bool{"knx": true}, Methods: map[string]ptitems.Peer{"din": ptitems.PeerSelf},
+		Items: map[string]itemCfg{"sdram.hold": {On: &on, Params: map[string]string{"wait": "2000"}}}}
+	if out := postCfg(t, h, map[string]any{"stage": "func", "cfg": fn}); out["error"] != nil {
+		t.Fatal(out["error"])
+	}
+	us := stageCfg{Duration: "30m", PortsOff: map[string]bool{"can": true}, Items: map[string]itemCfg{"sdram.hold": {On: &off}}}
+	if out := postCfg(t, h, map[string]any{"stage": "user", "cfg": us}); out["error"] != nil {
+		t.Fatal(out["error"])
+	}
+	f := loadStageCfgs()
+	want := f.Func
+	want.Duration = "30m"
+	if !reflect.DeepEqual(f.User, want) {
+		t.Fatalf("user-level %+v, want the functional one with 30m %+v", f.User, want)
+	}
+	b, err := os.ReadFile(stageCfgPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(raw["user"]); !strings.Contains(got, `"30m"`) || strings.Contains(got, "items") || strings.Contains(got, "ports_off") {
+		t.Errorf("file keeps more than the duration for user-level: %s", got)
 	}
 }

@@ -72,7 +72,7 @@ func beatFrames(p refboard.Params) int {
 // high one at a time and then all low, and has the reference DI each is wired
 // to read every beat.
 func (e *Engine) runChainDO(ctx context.Context, j *job) (ptreport.Outcome, string, string) {
-	w := e.wiring()
+	w := e.wiringOf(j)
 	p := w.Params
 	att := ptreport.Attempt{N: 1, StartedAt: time.Now()}
 	var shown []ptcheck.Result
@@ -103,7 +103,7 @@ func (e *Engine) runChainDO(ctx context.Context, j *job) (ptreport.Outcome, stri
 	if len(chs) == 0 {
 		return finish(ptreport.OutcomeError, ReasonRefUnwired, "")
 	}
-	ref := e.Runner().Ref
+	ref := e.refRunner(j).Ref
 	if ref == nil {
 		return finish(ptreport.OutcomeError, ReasonNoRef, "")
 	}
@@ -306,8 +306,8 @@ func (c *chainCount) settleWait(ctx context.Context, n int) {
 // no DO, or on a DO wired to nothing, gets Ref 0 in chans and is not counted.
 // held says the timed phase already holds the deadman. The returned stop ends
 // both.
-func (e *Engine) startChain(chans []RelayChan, held bool, att *ptreport.Attempt) (*chainCount, func(), error) {
-	w := e.wiring()
+func (e *Engine) startChain(j *job, chans []RelayChan, held bool, att *ptreport.Attempt) (*chainCount, func(), error) {
+	w := e.wiringOf(j)
 	p := w.Params
 	refOf := map[int]int{}
 	var dos, refs []int
@@ -336,7 +336,7 @@ func (e *Engine) startChain(chans []RelayChan, held bool, att *ptreport.Attempt)
 	if len(dos) == 0 {
 		return &chainCount{refOf: refOf}, stop, nil
 	}
-	ref := e.Runner().Ref
+	ref := e.refRunner(j).Ref
 	if ref == nil {
 		return nil, stop, errNoRef
 	}
@@ -382,24 +382,47 @@ func (e *Engine) startChain(chans []RelayChan, held bool, att *ptreport.Attempt)
 	return c, stop, nil
 }
 
-// loopBack makes the board under test its own reference board for one run,
-// wired as refboard.Default (the harness of decision 188; decision 191), and
-// returns the undo.
-func (e *Engine) loopBack() func() {
-	runner, wiring, refAnalog := e.Runner, e.Wiring, e.RefAnalog
-	e.Runner = func() *ptseq.Runner {
-		r := runner()
+// loopBack wires the simulated board onto itself for the groups that run on
+// the loop-back harness (decisions 188, 197) and returns the undo.
+func (e *Engine) loopBack(jobs []*job) func() {
+	dig, ana := false, false
+	for _, j := range jobs {
+		if j.loop {
+			g := ptitems.HarnessGroup(j.item.Port)
+			dig, ana = dig || g == "digital", ana || g == "analog"
+		}
+	}
+	if (!dig && !ana) || e.SelfWire == nil {
+		return func() {}
+	}
+	return e.SelfWire(dig, ana)
+}
+
+// refRunner is the executor for a job: on the loop-back harness its reference
+// side is the board itself (decisions 191, 197), else the reference board.
+func (e *Engine) refRunner(j *job) *ptseq.Runner {
+	if e.Runner == nil {
+		return nil
+	}
+	r := e.Runner()
+	if r != nil && j != nil && j.loop {
 		r.Ref = r.Board
-		return r
 	}
-	e.Wiring = refboard.Default
-	e.RefAnalog = e.Analog
-	unwire := func() {}
-	if e.SelfWire != nil {
-		unwire = e.SelfWire()
+	return r
+}
+
+// wiringOf is a job's wiring: the harness's on the loop-back harness, else the registration.
+func (e *Engine) wiringOf(j *job) refboard.Wiring {
+	if j != nil && j.loop {
+		return refboard.Default()
 	}
-	return func() {
-		unwire()
-		e.Runner, e.Wiring, e.RefAnalog = runner, wiring, refAnalog
+	return e.wiring()
+}
+
+// refAnalogOf is the calibration of a job's reference side.
+func (e *Engine) refAnalogOf(j *job) AnalogSource {
+	if j != nil && j.loop {
+		return e.Analog
 	}
+	return e.RefAnalog
 }

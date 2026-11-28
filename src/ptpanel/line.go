@@ -36,6 +36,7 @@ const (
 	lnNeedFlash = "needflash" // board without the current fixture firmware; waits for a click
 	lnFlashing  = "flashing"
 	lnWire      = "wire"    // connected, waiting for adapters
+	lnReady     = "ready"   // wired, waiting for the person to press Start (decision 193)
 	lnRun       = "run"     // a step is running
 	lnFail      = "fail"    // a step did not pass; LED3 on, waits for continue / restart
 	lnBlocked   = "blocked" // the panel refuses the step; waits for continue
@@ -302,7 +303,7 @@ func (x *lineStation) step() {
 			return
 		}
 		x.checkAging(3)
-	case lnFail, lnBlocked, lnDone, lnShort, lnCancel:
+	case lnReady, lnFail, lnBlocked, lnDone, lnShort, lnCancel:
 		if !x.connected() {
 			x.lost()
 			return
@@ -588,7 +589,8 @@ func (x *lineStation) checkWiring() {
 	if len(missing) > 0 {
 		return
 	}
-	x.next()
+	// Every board waits for Start; Start resumes at the first step not passed (decision 193).
+	x.enter(lnReady, msg{})
 }
 
 // next starts the first step not passed yet.
@@ -759,18 +761,16 @@ func (x *lineStation) do(a string) {
 			x.mu.Unlock()
 			x.set(func(t *lineTile) { *t = lineTile{N: t.N, State: lnEmpty, Want: t.Want, Port: t.Port} })
 		}()
+	case "start":
+		if t.State == lnReady {
+			x.next()
+		}
 	case "continue":
 		if t.State == lnFail || t.State == lnBlocked {
 			x.start(t.Step)
 		}
 	case "restart":
-		if t.State == lnFail || t.State == lnBlocked || t.State == lnDone {
-			x.set(func(t *lineTile) { t.Passed, t.Records, t.Results = map[int]bool{}, map[int]string{}, map[int]string{} })
-			if !t.Sim {
-				clearLine(t.UID)
-			}
-			x.start(1)
-		}
+		x.restart(t)
 	case "pause":
 		if t.State == lnRun {
 			x.api("POST", "/api/full/stop", nil)
@@ -800,6 +800,27 @@ func (x *lineStation) do(a string) {
 		x.lost()
 		x.set(func(t *lineTile) { t.Why = m("line.why.removed") })
 	}
+}
+
+// restart is Start over (decision 193): any state with a board stops the step,
+// clears the board's aging task and the board's progress, and goes back to
+// the wiring check, which stops at Start.
+func (x *lineStation) restart(t lineTile) {
+	switch t.State {
+	case lnEmpty, lnNeedFlash, lnFlashing:
+		return
+	}
+	x.api("POST", "/api/full/stop", nil)
+	_, _ = x.send("pt.age clear")
+	x.api("POST", "/api/command", map[string]any{"cmd": "pt.led fault=0"})
+	if !t.Sim {
+		clearLine(t.UID)
+	}
+	x.set(func(t *lineTile) {
+		t.Passed, t.Records, t.Results = map[int]bool{}, map[int]string{}, map[int]string{}
+		t.Step, t.Paused, t.Missing = 0, false, nil
+	})
+	x.enter(lnWire, msg{})
 }
 
 // line.json beside the board's records: which of the five passed.
@@ -871,38 +892,15 @@ func (x *lineStation) send(cmd string) ([]string, error) {
 
 // agingSecs is how long the template's aging runs; tests shorten it.
 var agingSecs = func(cfg stageCfgs) int {
-	d := cfg.Aging.Duration
-	if h, err := strconv.Atoi(d); err == nil && h > 0 {
-		return h * 3600
+	if secs := agingDurSecs(cfg.Aging.Duration); secs > 0 {
+		return secs
 	}
 	return 4 * 3600
 }
 
 // writeAging is step ②: the task goes into the board, which starts aging.
 func (x *lineStation) writeAging(i int) {
-	name, _, problem := criteriaSource()
-	var lines []string
-	err := errors.New(problem)
-	if problem == "" {
-		var path string
-		if path, err = safePlanPath(name); err == nil {
-			var plan ptplan.Plan
-			if plan, err = ptplan.Load(path); err == nil {
-				off := x.srv.cfgs().Aging.PortsOff
-				lines, err = agingTask(&plan, off, cardPpmMax())
-				// The simulated board has no harness to loop AO into AI.
-				if err == nil && !off["aout"] && !x.view().Sim {
-					var an []string
-					cal := x.srv.readBoardCal(x.view().UID)
-					if cal.State != calOK {
-						err = fmt.Errorf("the board's calibration area is %s", cal.State)
-					} else if an, err = agingAnalog(cal.Ch, x.srv.cfgs().Ranges); err == nil {
-						lines = append(lines, an...)
-					}
-				}
-			}
-		}
-	}
+	lines, err := x.agingLines()
 	secs := agingSecs(x.srv.cfgs())
 	cmds := append([]string{fmt.Sprintf("pt.age begin secs=%d", secs)}, prefixed("pt.age add ", lines)...)
 	cmds = append(cmds, "pt.age commit")
@@ -932,7 +930,42 @@ func (x *lineStation) writeAging(i int) {
 		saveLine(t.UID, t.Passed, t.Records, t.Tpl)
 	}
 	x.set(func(t *lineTile) { t.Step = i + 1 })
-	x.enter(lnAgeGo, m("line.why.age_written", "items", len(lines), "hours", float64(secs)/3600))
+	x.enter(lnAgeGo, m("line.why.age_written", "items", len(lines), "time", fmtSecs(secs)))
+}
+
+// agingLines is the task's item lines: the criteria plan's limits, the
+// template's ports and temperature limit, and the AO -> AI loop on a real board.
+func (x *lineStation) agingLines() ([]string, error) {
+	name, _, problem := criteriaSource()
+	if problem != "" {
+		return nil, errors.New(problem)
+	}
+	path, err := safePlanPath(name)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := ptplan.Load(path)
+	if err != nil {
+		return nil, err
+	}
+	cfg := x.srv.cfgs()
+	lines, err := agingTask(&plan, cfg.Aging, cardPpmMax())
+	// The simulated board has no harness to loop AO into AI.
+	if err != nil || agingOff(cfg.Aging.PortsOff, "aout") || x.view().Sim {
+		return lines, err
+	}
+	cal := x.srv.readBoardCal(x.view().UID)
+	if cal.State != calOK {
+		return nil, fmt.Errorf("the board's calibration area is %s", cal.State)
+	}
+	an, err := agingAnalog(cal.Ch, cfg.Ranges)
+	if err != nil {
+		return nil, err
+	}
+	if !ageLineFits(an) {
+		return nil, fmt.Errorf("AO -> AI: task line of %d characters, longer than the board takes", len(an))
+	}
+	return append(lines, an), nil
 }
 
 func prefixed(p string, xs []string) []string {

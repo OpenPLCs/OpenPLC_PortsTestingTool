@@ -80,7 +80,8 @@ const isFullSub = v => EMBED && TPL_SUBS.some(s => s.k === v);
 const hasPorts = v => v === "rd" || (isCfgView(v) && !(EMBED && v === "aging"));
 // R&D's wired ports list only the items the page's wiring can run (decision 191).
 const itemsOf = (v, port) => catalog.items.filter(it => it.port === port && it.stages.includes(v)
-  && (v !== "rd" || !WIRE_PAIR[port] || (it.rd_peers || []).includes(wireOf(port))));
+  && (v !== "rd" || !WIRE_PAIR[port] || (it.rd_peers || []).includes(wireOf(port)))
+  && (!isCfgView(v) || cfgInMethod(v, it)));   // the chosen test method only (stagecfg.js, decision 196)
 
 // Called from applyState: the catalogue depends on the board's caps and on
 // which plan supplies the criteria.
@@ -146,6 +147,7 @@ function renderLports() {
         // Which ports a configuration tests; part of the remembered config.
         const pc = el("input"); pc.type = "checkbox"; pc.dataset.cfgport = p.port;
         pc.checked = cfgPortOn(view, p.port);
+        pc.disabled = view === "user";   // follows ① (decision 203)
         pc.onclick = e => e.stopPropagation();
         pc.onchange = () => cfgSetPort(view, p.port, pc.checked);
         row.appendChild(pc);
@@ -328,6 +330,26 @@ function goalHow(box, goal, how, headings) {
   for (const n of notes) { box.appendChild(el("div", "hint", n.slice(2))); }
 }
 
+// A card's explanations (what it tests, what is expected) stay closed until its
+// 「说明」 is opened (decision 195); the state outlives renderRight's redraws.
+let infoOpen = {};       // `${view}|${card}` -> true when open
+const expl = n => { n.classList.add("expl"); return n; };
+// A box whose children are all explanation is one itself.
+const explIfAll = box => { if ([...box.children].every(c => c.classList.contains("expl"))) { expl(box); } return box; };
+
+// Called once the card is built: the button at the far right of hd, only when it hides something.
+function infoButton(card, hd, id) {
+  const own = [...card.querySelectorAll(".expl")];
+  if (!own.length) { return; }
+  const k = view + "|" + id;
+  if (!hd.querySelector(":scope > .sp")) { hd.appendChild(el("span", "sp")); }
+  const b = el("button", "infobtn", T("shell.info")); b.dataset.info = id;
+  const apply = () => { for (const n of own) { n.classList.toggle("xhide", !infoOpen[k]); } b.classList.toggle("on", !!infoOpen[k]); };
+  b.onclick = () => { infoOpen[k] = !infoOpen[k]; apply(); };
+  hd.appendChild(b);
+  apply();
+}
+
 function itemCard(it, solo) {
   const key = view + "|" + it.id;
   const on = solo || itemOnIn(view, it);
@@ -359,7 +381,7 @@ function itemCard(it, solo) {
 
   const body = el("div", "ib");
   const left = el("div");
-  goalHow(left, it.goal, it.how, true);
+  goalHow(left.appendChild(expl(el("div"))), it.goal, it.how, true);
 
   left.appendChild(el("h3", null, T("shell.item.peer")));
   const peers = peersIn(view, it);
@@ -374,11 +396,11 @@ function itemCard(it, solo) {
   } else {
     left.appendChild(el("div", null, T(PEER_NAME[peers[0]])));
   }
-  if (peers.includes("ref")) { left.appendChild(el("div", "hint", T("shell.item.ref_note"))); }
+  if (peers.includes("ref")) { left.appendChild(expl(el("div", "hint", T("shell.item.ref_note")))); }
   const subst = isCfgView(view) && cfgSubstNote(view, it);
   if (subst) { left.appendChild(subst); }
   if (it.human && !isCfgView(view)) {
-    left.appendChild(el("div", "hint", T(it.human === "number" ? "shell.item.human_number" : "shell.item.human_yesno")));
+    left.appendChild(expl(el("div", "hint", T(it.human === "number" ? "shell.item.human_number" : "shell.item.human_yesno"))));
   }
 
   // No adjustable parameter: no heading and no "none" line (decision 117).
@@ -406,15 +428,17 @@ function itemCard(it, solo) {
     // Criteria only, 项目 / 预期, of the picked peer (decision 125).
     right.appendChild(el("h3", null, T("full.crit")));
     right.appendChild(ib ? el("div", "hint", ib.crit(it, view)) : libCritTable(it, null, true, cfgEffPeer(view, it)));
-    body.appendChild(right);
+    body.appendChild(expl(right));
     card.appendChild(body);
+    infoButton(card, hd, it.id);
     return card;
   }
   right.appendChild(el("h3", null, T("shell.item.result")));
   // Port-specific bodies (AI / AO in analog.js) word their own criterion: a per-point limit in % FS.
-  if (ib) { right.appendChild(el("div", "hint", ib.crit(it, view))); }
+  if (ib) { right.appendChild(expl(el("div", "hint", ib.crit(it, view)))); }
   right.appendChild(ib ? ib.result(it, view) : libResult(it));
   body.appendChild(right);
   card.appendChild(body);
+  infoButton(card, hd, it.id);
   return card;
 }

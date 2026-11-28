@@ -149,9 +149,10 @@ type Engine struct {
 	// than leaving it unjudged (decision 129).
 	RD bool
 
-	// SelfWire wires the simulated board onto itself as the loop-back harness
-	// and returns the undo; nil on a real board, whose harness is real wire.
-	SelfWire func() func()
+	// SelfWire wires the simulated board onto itself as the loop-back harness,
+	// the digital group (DI, DO, relays) and / or the analog one (AI, AO), and
+	// returns the undo; nil on a real board, whose harness is real wire.
+	SelfWire func(digital, analog bool) func()
 
 	// Cut breaks a port of the simulated board for ms and lets it come back
 	// (sim.cut), standing in for a person's hands on a recover item; nil on a
@@ -197,16 +198,14 @@ func (e *Engine) withDefaultPeers(picks []Pick) []Pick {
 // pick the run refused before touching the board.
 func (e *Engine) Run(ctx context.Context, picks []Pick, dur time.Duration) (ptreport.Report, error) {
 	picks = e.withDefaultPeers(picks)
-	if err := CheckPeers(e.RD, picks); err != nil {
+	if err := CheckPeers(e.Items, picks); err != nil {
 		return ptreport.Report{}, err
-	}
-	if loopRun(picks) {
-		defer e.loopBack()()
 	}
 	jobs, err := build(e.Items, e.Plan, e.Caps, picks)
 	if err != nil {
 		return ptreport.Report{}, err
 	}
+	defer e.loopBack(jobs)()
 	// The reference board echoes CAN at its registered rate (decision 135).
 	for _, j := range jobs {
 		for i, st := range j.steps {
@@ -588,7 +587,7 @@ func (e *Engine) askNumber(ctx context.Context, j *job) (ptreport.Outcome, strin
 
 // runSteps hands an item's plan steps to the executor.
 func (e *Engine) runSteps(ctx context.Context, j *job) (ptreport.Outcome, string) {
-	r := e.Runner()
+	r := e.refRunner(j)
 	r.Confirm = func(prompt string) (bool, error) {
 		a, err := e.Ask(ctx, Question{Item: j.item.ID, Kind: ptitems.AnswerYesNo, Prompt: prompt})
 		return a.Yes, err

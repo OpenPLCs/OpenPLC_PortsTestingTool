@@ -38,8 +38,8 @@ const RunTimeout = 180 * time.Second
 // (SECTOR-15.md), plus programming and the read-back.
 const CalWriteTimeout = 15 * time.Second
 
-// AgeTimeout is for pt.age: a board in aging mode answers between items, and
-// one item can be the 6.5 s SDRAM sweep; commit also erases a sector.
+// AgeTimeout is for pt.age: a board in aging mode answers between ticks, and
+// the SD and RTC checks block a tick for a few seconds; commit also erases a sector.
 const AgeTimeout = 30 * time.Second
 
 // TimeoutFor is how long a given command is allowed. Derived from the command

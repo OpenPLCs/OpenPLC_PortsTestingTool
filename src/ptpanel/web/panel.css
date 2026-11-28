@@ -29,7 +29,7 @@ button.act.on{background:#1f5fbf;color:#fff}
 button.act.on:hover:not(:disabled){opacity:.88;background:#1f5fbf;color:#fff}
 input,select{font:inherit;border:1px solid var(--line);border-radius:4px;padding:3px 7px;
   background:#fff;color:var(--ink)}
-input[type=number]{width:88px}
+input[type=number],input[inputmode=decimal]{width:88px}
 code,.mono{font-family:var(--mono)}
 h1{font-size:17px;margin:0}
 h2{font-size:14px;margin:0 0 10px;color:var(--ink3);font-weight:600;
@@ -73,8 +73,12 @@ body.embed-template #afterconn>*{opacity:1;pointer-events:auto}
 .tplblk b{display:block;font-size:14px}
 .tplcard{background:#fff;border:1px solid var(--line);border-radius:6px;padding:8px 11px;margin-bottom:8px}
 .tplcard .gr{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:13px;align-items:center;margin-top:4px}
-.tplcard label.off{opacity:.55}
 .tplcard .why{color:var(--ink3);font-size:12px}
+.tplcard .th{display:flex;align-items:center;gap:9px}
+.tplcard .th .sp{flex:1}
+.tplcard .th button.infobtn{padding:2px 9px;font-size:12px}
+.tplcard .th button.infobtn.on{border-color:var(--accent);color:var(--accent)}
+.tplcard .par{margin:2px 0 4px 22px;font-size:13px}
 #afterconn:not(.live)>*{opacity:.35;pointer-events:none}
 @media(max-width:1100px){main.shell.rd{grid-template-columns:1fr;grid-template-areas:"conn" "head" "mid" "right" "log";height:auto}
   #leftgrip,#loggrip{display:none}}
@@ -119,6 +123,11 @@ body.embed-template #afterconn>*{opacity:1;pointer-events:auto}
 .item .ib>div+div{border-left:1px solid var(--line2)}
 .item h3{font-size:12px;margin:6px 0 4px;color:var(--ink3);font-weight:600}
 .item h3:first-child{margin-top:0}
+/* 「说明」: a card's explanations, closed until opened (decision 195). */
+.xhide{display:none!important}
+.item .ib:has(>div.xhide){grid-template-columns:1fr}
+.item .ih button.infobtn{padding:2px 9px;font-size:12px}
+.item .ih button.infobtn.on{border-color:var(--accent);color:var(--accent)}
 table.crit{border-collapse:collapse;font-size:12.5px;width:100%;margin:2px 0 6px}
 table.crit th{text-align:left;font-weight:600;color:var(--ink3);border-bottom:1px solid var(--line);padding:2px 8px 2px 0}
 table.crit td{padding:2px 8px 2px 0;border-bottom:1px solid var(--line2);vertical-align:top}
@@ -255,6 +264,9 @@ dl.kv dt{color:var(--ink3)} dl.kv dd{margin:0}
 .params{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;font-size:12.5px}
 /* The label sits level with its box, not with the middle of box plus hint beneath it. */
 .params>.pl{min-height:26px;display:flex;align-items:center}
+/* A configuration's parameters: one per line, label beside its box (decision 195). */
+.cfgparams{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:12.5px}
+.cfgparams>label{display:contents}
 .ptwarn{color:#8a5300;font-size:12.5px;margin-top:2px}
 #libask{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;
   background:var(--card);border:2px solid var(--accent);border-radius:6px;

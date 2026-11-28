@@ -237,6 +237,15 @@ func startedLines(log string) []string {
 
 func lport(port string) string { return `.lport[data-lport="` + port + `"]` }
 
+// openInfo opens a card's 「说明」 so its explanations can be read (decision 195).
+func openInfo(p *Page, card string) {
+	b := p.L(card + ` > .ih button[data-info]`)
+	if b.Count() > 0 && !strings.Contains(b.First().Attr("class"), "on") {
+		b.First().Click()
+		p.Wait(100)
+	}
+}
+
 // attrs reads one attribute of every match, in order.
 func attrs(l *Loc, name string) []string {
 	var out []string
@@ -484,14 +493,13 @@ func checkCfgItemNotes(p *Page) {
 		"USB enumeration has a criterion now (state configured)")
 	p.L(lport("din")).Click()
 	p.Wait(250)
-	// Decision 129: outside R&D the AI / AO / DI / DO peer is the reference board, nobody is asked.
-	src := p.L(`#itemcards [data-cfgsrc="din"]`)
-	srcText := "no source"
-	if src.Count() > 0 {
-		srcText = src.Text()
-	}
-	check(src.Count() == 1 && strings.Contains(src.Text(), "标准机") && p.L("#itemcards select[data-cfgsrc]").Count() == 0,
-		"DI: the data source is the reference board, with no choice of a person (decision 129)", srcText)
+	// Decisions 129, 196, 197: outside R&D the DI test method is the loop-back
+	// harness, the reference board or an outside instrument, never a person;
+	// the reference board by default.
+	meth := p.L(`#itemcards select[data-cfgmethod="din"]`)
+	opts := p.Eval("() => [...document.querySelectorAll('#itemcards select[data-cfgmethod=\"din\"] option')].map(o => o.value).join(',')").S()
+	check(meth.Count() == 1 && meth.Value() == "ref" && opts == "self,ref,ext",
+		"DI: the test method is the reference board by default; the harness and an outside instrument are the other choices (decisions 129, 196, 197)", opts)
 	check(p.L(`#itemcards [data-cfghuman="din.level"]`).Count() == 0 &&
 		p.L(`#itemcards [data-cfginfo="din.level"] table.crit tr`).Count() >= 2,
 		"DI: nothing for a person to do, the criteria are on the card",
@@ -544,14 +552,19 @@ func checkRdHasCfgItems(p *Page) {
 	}
 	check(p.L(`#itemcards [data-anablk="load"]`).Count() == 0 && blk.Count() == 1 && blk.L(`button[data-rdout="aout"]`).Count() == 1,
 		"the R&D AO card has 带负载 merged into 实测, with one 开始 / 停止 (decisions 137, 138)", blkText)
-	for _, pi := range [][2]string{{"din", "din.level"}, {"dout", "dout.load"}} {
-		p.L(lport(pi[0])).Click()
+	// DO under load keeps its output on, so it has no period (user 2026-11-26, PORTTOOL-FLOW C.3.6).
+	for _, pi := range []struct {
+		port, item string
+		period     int
+	}{{"din", "din.level", 1}, {"dout", "dout.load", 0}} {
+		p.L(lport(pi.port)).Click()
 		p.Wait(300)
-		got := []int{p.L(`#itemcards [data-libparam="` + pi[1] + `.ch"]`).Count(), p.L(`#itemcards [data-libparam="` + pi[1] + `.period"]`).Count()}
-		check(got[0] == 0 && got[1] == 1, "the R&D "+pi[1]+" block sets the period; channels are the rows' ticks (decision 137)", show(got))
+		got := []int{p.L(`#itemcards [data-libparam="` + pi.item + `.ch"]`).Count(), p.L(`#itemcards [data-libparam="` + pi.item + `.period"]`).Count()}
+		check(got[0] == 0 && got[1] == pi.period, fmt.Sprintf("the R&D %s block has %d period field(s); channels are the rows' ticks (decision 137)", pi.item, pi.period), show(got))
 	}
 	p.L(lport("relay")).Click()
 	p.Wait(300)
+	openInfo(p, "#itemcards .relaycard")
 	check(strings.Contains(p.L("#itemcards .relaycard").Text(), "负载反馈的实际开合次数"), "the R&D relay card states its criterion")
 }
 
@@ -591,11 +604,15 @@ func checkSharedRange(p *Page) {
 		otherText = other.Value()
 	}
 	check(other.Count() == 1 && other.Value() == "v", "the user-level page shows the same AI2 range", otherText)
-	other.Select("i")
-	p.Wait(500)
+	// Decision 203: ⑤ follows ①; only its duration is its own.
+	check(other.Count() == 1 && other.Disabled() && p.L(`#lports input[data-cfgport="ain"]`).Disabled() &&
+		p.L(`#itemcards select[data-userdur]`).Enabled(),
+		"the user-level page shows ①'s settings read-only, with its own duration (decision 203)")
 	openSub(p, "func")
 	p.L(lport("ain")).Click()
 	p.Wait(300)
+	p.L(`#itemcards select[data-cfgrange="AI2"]`).Select("i")
+	p.Wait(500)
 }
 
 // checkConnZone: the connection block and the log column

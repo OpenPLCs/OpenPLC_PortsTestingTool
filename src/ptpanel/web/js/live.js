@@ -47,7 +47,7 @@ function liveRefField(it, ch, kind, running) {
     f.appendChild(new Option(T(hi), "1"));
     f.appendChild(new Option(T(lo), "0"));
   } else {
-    f = el("input"); f.type = "number"; f.step = "any";
+    f = el("input"); f.type = "text"; f.inputMode = "decimal";
   }
   f.dataset.liveref = key;
   f.value = liveRefTyped[key] ?? "";
@@ -218,7 +218,7 @@ function libLive(it, st) {
       const set = el("span");
       const inp = el("input");
       // Unit and limits follow this channel's registered range (PORTTOOL-FLOW.md C.3.6 「AO 手动」).
-      inp.type = "number"; inp.step = "any";
+      inp.type = "text"; inp.inputMode = "decimal";
       if (a.unit) { inp.min = String(a.min || 0); inp.max = String(a.fs); inp.placeholder = (a.min || 0) + "–" + a.fs; }
       inp.dataset.livema = key;
       inp.value = liveMA[key] ?? "";

@@ -24,6 +24,8 @@ type Stations struct {
 	// NoLine keeps the stations' line loops from starting (tests that only
 	// look at the list).
 	NoLine bool
+	// USB is the USB companion page's reader (C.3.9 「USB 陪跑页」); nil: no page.
+	USB *USBRun
 
 	mu   sync.Mutex
 	list map[int]*station
@@ -128,10 +130,23 @@ func (st *Stations) Handler() http.Handler {
 	mux.HandleFunc("/api/line/history", st.handleLineHistory)
 	mux.HandleFunc("/api/line/record", st.handleLineRecord)
 	mux.HandleFunc("/api/templates", st.handleTemplates)
+	mux.HandleFunc("/api/templates/export", st.handleTplExport)
+	mux.HandleFunc("/api/templates/import", st.handleTplImport)
 	mux.HandleFunc("/st/", st.handleStation)
+	mux.HandleFunc("/api/usbrun", func(w http.ResponseWriter, r *http.Request) {
+		if st.USB == nil {
+			http.NotFound(w, r)
+			return
+		}
+		st.USB.handle(w, r)
+	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" || r.URL.Path == "/line.html" {
 			servePage(w, "web/line.html")
+			return
+		}
+		if r.URL.Path == "/usb.html" {
+			servePage(w, "web/usbrun.html")
 			return
 		}
 		st.mu.Lock()
@@ -303,7 +318,7 @@ func (st *Stations) handleLine(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"tiles": tiles, "now": time.Now()})
 }
 
-// handleLineAct is a button on a tile: flash, continue, restart, pause, resume, remove.
+// handleLineAct is a button on a tile: flash, start, continue, restart, pause, resume, remove.
 func (st *Stations) handleLineAct(w http.ResponseWriter, r *http.Request) {
 	b, ok := readStationBody(w, r)
 	if !ok {
@@ -327,5 +342,5 @@ func (st *Stations) handleLineAct(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-var lineActs = map[string]bool{"flash": true, "continue": true, "restart": true, "pause": true, "resume": true,
+var lineActs = map[string]bool{"flash": true, "start": true, "continue": true, "restart": true, "pause": true, "resume": true,
 	"remove": true, "keepaging": true, "reage": true, "cancelage": true}

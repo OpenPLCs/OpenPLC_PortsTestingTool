@@ -25,7 +25,7 @@ function cfgOn(v, it) {
   const c = cfgItem(v, it.id);
   if (c.on !== undefined) { return c.on; }
   // Reference board unused: what needs it starts unticked, the step is not greyed (decision 188).
-  if (cfgRefUnused() && v !== "aging" && cfgFixedRef(it) && !it.peers.includes("ext")) { return false; }
+  if (cfgRefUnused() && v !== "aging" && cfgFixedRef(it) && !it.peers.includes("ext") && cfgMethod(v, it.port) !== "self") { return false; }
   if (it.default_off) { return false; }   // the reference board cannot test it as wired by default (defaultOff, decisions 129, 135)
   return !it.exclusive || itemsOf(v, it.port).find(o => o === it || excludes(v, o, it)) === it; // shell.js
 }
@@ -33,12 +33,38 @@ const cfgRefUnused = () => !!(stageCfgs && stageCfgs.ref_unused);
 // AI / AO / DI / DO run against the reference board outside R&D, never a
 // person; one with no such route is refused at the start (decisions 129, 130; fixedRef in stagecfg.go).
 const cfgFixedRef = it => ["ain", "aout", "din", "dout", "relay"].includes(it.port);
-// Functional / user-level: an item offering both runs with the saved one, else an
-// outside instrument while the board is unused (stageCfg.peer, decision 188).
-const cfgPeer = (v, it) => cfgFixedRef(it) && v !== "aging" && it.peers.includes("ext") && it.peers.includes("ref")
-    ? (["ref", "ext"].includes(cfgItem(v, it.id).peer) ? cfgItem(v, it.id).peer : cfgRefUnused() ? "ext" : "ref")
+// Functional / user-level: an item offering its port's test method runs with it (stageCfg.peer, decisions 196, 197).
+const cfgOffers = (it, m) => m === "self" ? !!it.loop : it.peers.includes(m);
+const cfgPeer = (v, it) => cfgFixedRef(it) && cfgHasMethod(v, it.port) && cfgOffers(it, cfgMethod(v, it.port))
+    ? cfgMethod(v, it.port)
   : cfgFixedRef(it) ? (it.peers.includes("ref") ? "ref" : it.peers[0])
   : cfgItem(v, it.id).peer || (cfgRefUnused() ? it.peers[0] : cfgDefaultPeer(it));
+// Ports whose functional / user-level card picks a test method (methodPorts in stagecfg.go, decisions 196, 197).
+const CFG_METHOD_PORTS = ["din", "ain", "dout", "aout", "relay"];
+const cfgHasMethod = (v, port) => v !== "aging" && CFG_METHOD_PORTS.includes(port);
+// The loop-back harness a port sits on (ptitems.HarnessGroup): a group loops as a whole (decision 197).
+const cfgGroup = port => ["din", "dout", "relay"].includes(port) ? "digital" : ["ain", "aout"].includes(port) ? "analog" : "";
+// The methods a port offers (methodOK in stagecfg.go): AO has no outside instrument.
+const cfgMethods = port => port === "aout" ? ["self", "ref"] : ["self", "ref", "ext"];
+// Same rule as stageCfg.method: the harness when any port of the group is on it, else saved,
+// else the reference board, or an outside instrument while it is unused.
+function cfgMethod(v, port) {
+  if (!cfgHasMethod(v, port)) { return "ref"; }
+  const ms = cfgOf(v).methods || {};
+  if (Object.keys(ms).some(o => ms[o] === "self" && cfgGroup(o) === cfgGroup(port))) { return "self"; }
+  const m = ms[port];
+  if (cfgMethods(port).includes(m)) { return m; }
+  return cfgRefUnused() && cfgMethods(port).includes("ext") ? "ext" : "ref";
+}
+// Same rule as stageCfg.inMethod: only the chosen method's items are shown and run.
+function cfgInMethod(v, it) {
+  if (!cfgHasMethod(v, it.port)) { return true; }
+  const m = cfgMethod(v, it.port);
+  const extOnly = it.peers.length === 1 && it.peers[0] === "ext";
+  if (m === "self") { return !!it.loop; }
+  if (m === "ext") { return extOnly || (it.peers.includes("ext") && it.peers.includes("ref")); }
+  return !extOnly;
+}
 // Same rule as ptitems.DefaultPeer (decision 112): an item that offers the
 // reference board takes it while it is connected, else its other peer.
 function cfgDefaultPeer(it) {
@@ -46,7 +72,13 @@ function cfgDefaultPeer(it) {
   if (it.peers.includes("ref") && !refOn) { return it.peers.find(p => p !== "ref") || it.peers[0]; }
   return it.peers[0];
 }
-const cfgPortOn = (v, port) => !(cfgOf(v).ports_off || {})[port];
+// Aging items needing more than the harness start unticked; false in ports_off ticks them (agingOff in agetask.go).
+const CFG_AGING_DEFAULT_OFF = ["rs485", "can", "eth", "knx", "usb"];
+const cfgDefaultOff = (v, port) => v === "aging" && CFG_AGING_DEFAULT_OFF.includes(port);
+function cfgPortOn(v, port) {
+  const off = cfgOf(v).ports_off || {};
+  return port in off ? !off[port] : !cfgDefaultOff(v, port);
+}
 const cfgDuration = v => cfgOf(v).duration || "once";
 // A sub-test's time in seconds: "10m" / "30m", else whole hours (stageDurations in stagecfg.go).
 const cfgSeconds = v => { const d = cfgDuration(v); return d === "once" ? 0 : /m$/.test(d) ? Number(d.slice(0, -1)) * 60 : Number(d) * 3600; };
@@ -58,7 +90,8 @@ async function cfgChange(v, mutate) {
   next.items = next.items || {};
   next.ports_off = next.ports_off || {};
   const note = mutate(next);
-  const warn = cfgBandwidthWarning(v, next);
+  // ⑤ runs ①'s items for its own duration (decision 203).
+  const warn = cfgBandwidthWarning(v, next) || (v === "func" ? cfgBandwidthWarning("user", { ...next, duration: cfgDuration("user") }) : "");
   if (warn) { showMessage(warn.replace(/\n/g, " "), true); renderShell(); return; }
   const j = await api("/api/stagecfg", { stage: v, cfg: next });
   stageCfgs = j;
@@ -82,8 +115,23 @@ function cfgTick(v, it, on) {
   });
 }
 const cfgSetPeer = (v, it, peer) => cfgChange(v, c => { (c.items[it.id] = c.items[it.id] || {}).peer = peer; });
+// The harness takes the whole group; leaving it puts the group's other ports back on the reference board.
+// The harness's other ends: picking it on one port ticks them (PORTTOOL-FLOW.md C.3.6 「测试方式」).
+const CFG_HARNESS_END = { din: ["dout"], dout: ["din"], ain: ["aout"], aout: ["ain"], relay: ["din", "dout"] };
+const cfgSetMethod = (v, port, m) => cfgChange(v, c => {
+  const ms = c.methods = c.methods || {};
+  for (const o of CFG_METHOD_PORTS) {
+    if (o === port || cfgGroup(o) !== cfgGroup(port)) { continue; }
+    if (m === "self") { ms[o] = "self"; } else if (ms[o] === "self") { ms[o] = "ref"; }
+  }
+  ms[port] = m;
+  if (m === "self") { for (const o of CFG_HARNESS_END[port] || []) { delete c.ports_off[o]; } }
+  return "";
+});
 const cfgSetDuration = (v, d) => cfgChange(v, c => { c.duration = d; });
-const cfgSetPort = (v, port, on) => cfgChange(v, c => { if (on) { delete c.ports_off[port]; } else { c.ports_off[port] = true; } });
+const cfgSetPort = (v, port, on) => cfgChange(v, c => {
+  if (on === !cfgDefaultOff(v, port)) { delete c.ports_off[port]; } else { c.ports_off[port] = !on; }
+});
 function cfgSetParam(v, it, k, val) {
   cfgChange(v, c => {
     const ic = c.items[it.id] = c.items[it.id] || {};
@@ -187,7 +235,7 @@ function cfgSubstNote(v, it) {
 }
 
 // The peer an item runs with in this configuration: with the reference board
-// unused, what it is swapped for: a person or the PC, no self-loop (decision 135).
+// unused, what it is swapped for (decision 135).
 function cfgEffPeer(v, it) {
   const p = cfgPeer(v, it);
   const s = p === "ref" && cfgRefUnused() && (stageCfgs.subst || {})[it.id];
@@ -213,7 +261,7 @@ function cfgRunText(v, it, peer) {
   }
   if (it.id === "relay.cycle") { return timed ? T("cfg.run.relay_timed", { d }) : T("cfg.run.single"); }
   // The DO chain runs before the relays share it (decision 133, ptlib Engine.Run).
-  if (it.id === "dout.load" && peer === "ref") { return timed ? T("cfg.run.chain_first") : T("cfg.run.single"); }
+  if (it.id === "dout.load" && (peer === "ref" || peer === "self")) { return timed ? T("cfg.run.chain_first") : T("cfg.run.single"); }
   if (it.load && timed) { return T("cfg.run.load_timed", { d }); }
   if (!timed) { return T("cfg.run.single"); }
   if (it.once) { return T("cfg.run.once_first"); }
@@ -232,13 +280,14 @@ function cfgItemNotes(v, it) {
     const d = el("div", "hint warn", T("cfg.no_auto")); d.dataset.cfgnoauto = it.id; out.push(d);
   } else {
     const h = cfgHumanText(it, peer);
-    if (h) { const d = el("div", "hint", h); d.dataset.cfghuman = it.id; out.push(d); }
+    if (h) { const d = expl(el("div", "hint", h)); d.dataset.cfghuman = it.id; out.push(d); }
   }
-  out.push(el("h3", null, T("cfg.run.head")));
-  const r = el("div", null, cfgRunText(v, it, peer));
+  // Explanation, behind the card's 「说明」 (decision 195); the warnings above stay in sight.
+  out.push(expl(el("h3", null, T("cfg.run.head"))));
+  const r = expl(el("div", null, cfgRunText(v, it, peer)));
   r.dataset.cfgrun = it.id; out.push(r);
   const subs = TPL_SUBS.filter(s => s.k !== "safety" && it.stages.includes(s.k)).map(s => T(s.name));
-  const i = el("div", "hint", T("cfg.run.in", { list: subs.join(T("shell.list_sep")) }));
+  const i = expl(el("div", "hint", T("cfg.run.in", { list: subs.join(T("shell.list_sep")) })));
   i.dataset.cfgin = it.id; out.push(i);
   return out;
 }
@@ -248,14 +297,19 @@ function cfgItemNotes(v, it) {
 function cfgItemInfo(v, it) {
   const box = el("div", "cfginfo"); box.dataset.cfginfo = it.id;
   box.appendChild(el("b", null, it.name));
-  goalHow(box, it.goal, it.how, false);
+  goalHow(box.appendChild(expl(el("div"))), it.goal, it.how, false);
   for (const n of cfgItemNotes(v, it)) { box.appendChild(n); }
-  box.appendChild(el("h3", null, T("full.crit")));
+  box.appendChild(expl(el("h3", null, T("full.crit"))));
   const ib = ITEM_BODIES[it.id];
   const ext = cfgEffPeer(v, it) === "ext";
-  if (ext) { box.appendChild(el("div", "hint", T({ "din.expect": "cfg.crit.din_expect", "ain.expect": "cfg.crit.ain_expect" }[it.id] || "cfg.crit.emit"))); }
-  else if (it.id === "relay.cycle") { box.appendChild(el("div", "hint", T("cfg.crit.relay"))); }
-  else if (it.id === "dout.load" && cfgEffPeer(v, it) === "ref") { box.appendChild(el("div", "hint", T("cfg.crit.dout_chain"))); }
-  else { box.appendChild(ib ? el("div", "hint", ib.crit(it, v)) : libCritTable(it, null, true, cfgEffPeer(v, it))); }
+  let crit;
+  if (ext) { crit = el("div", "hint", T({ "din.expect": "cfg.crit.din_expect", "ain.expect": "cfg.crit.ain_expect" }[it.id] || "cfg.crit.emit")); }
+  else if (it.id === "relay.cycle") { crit = el("div", "hint", T(cfgEffPeer(v, it) === "self" ? "cfg.crit.relay_loop" : "cfg.crit.relay")); }
+  else if (it.id === "dout.load" && cfgEffPeer(v, it) === "ref") { crit = el("div", "hint", T("cfg.crit.dout_chain")); }
+  else if (it.id === "dout.load" && cfgEffPeer(v, it) === "self") { crit = el("div", "hint", T("cfg.crit.dout_loop")); }
+  else { crit = ib ? el("div", "hint", ib.crit(it, v)) : libCritTable(it, null, true, cfgEffPeer(v, it)); }
+  box.appendChild(expl(crit));
+  // Only a warning keeps the box (and its item name) in sight while closed (decision 195).
+  if (!box.querySelector(".warn")) { expl(box); }
   return box;
 }

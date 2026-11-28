@@ -28,6 +28,7 @@ function dioPortCard(port) {
     if (dioItem("dout.blink")) { card.appendChild(dioDoBlink(lv)); }
     if (dioItem("dout.square")) { card.appendChild(dioDoPwm(lv)); }
   }
+  infoButton(card, hd, "port:" + p);
   return card;
 }
 
@@ -149,7 +150,7 @@ function dioDiQuad(lv) {
   const it = dioItem("din.quad");
   const sec = dioHead("2", T("dio.blk.quad"));
   sec.dataset.dioblk = "quad";
-  const what = el("div", "hint", T("dio.quad_what")); what.dataset.quadwhat = "1";
+  const what = expl(el("div", "hint", T("dio.quad_what"))); what.dataset.quadwhat = "1";
   sec.appendChild(what);
   sec.appendChild(el("div", "hint", T("dio.quad_hint_live")));
   const tbl = dioTable(["", T("lib.quad.col.group"), T("lib.quad.col.pins"), T("dio.col.counted"), T("lib.live.col.dir"), T("dio.col.std_steps"), T("lib.live.col.match")]);
@@ -204,7 +205,7 @@ function dioDuties(chs, duty) {
 function dioOutArgs(block, chs) {
   if (block === "drop" || block === "blink") {
     const args = { mode: block === "drop" ? "hold" : "blink", res: "8", duty: dioDuties(chs, () => 255) };
-    const per = dioParamOf(block === "drop" ? "dout.load" : "dout.blink", "period");
+    const per = block === "blink" ? dioParamOf("dout.blink", "period") : null;
     if (per) { args.period = String(per); }
     return { args };
   }
@@ -249,7 +250,7 @@ async function dioOut(block) {
 function dioDoState(lv, block, ch) {
   if (!lv || rdDoBlock !== block || !lv.duty) { return "-"; }
   const d = lv.duty[ch - 1];
-  return T(d > 0 ? "lib.live.on" : "lib.live.off") + " (" + d + ")";
+  return T(d > 0 ? "lib.live.on" : "lib.live.off");
 }
 
 /* ---------------- DO 带负载输出 ---------------- */
@@ -273,8 +274,7 @@ function dioDoLoad(lv) {
   const max = dioDropMax();
   const sec = dioHead("1", T("dio.blk.load"), "drop");
   sec.dataset.dioblk = "drop";
-  sec.appendChild(el("div", "hint", T("dio.load_hint_live")));
-  sec.appendChild(dioParam("dout.load", "period"));
+  for (const l of T("dio.load_hint_live").split(String.fromCharCode(10))) { sec.appendChild(el("div", "hint", l)); }
   sec.appendChild(dioParam("dout.load", "drop_max", () => dioSendDropMax(false)));
   const rows = rdDoBlock === "drop" && lv ? (lv.blocks || {}).drop : null;
   const tbl = dioTable(["", T("lib.live.col.ch"), T("dio.col.board_out"), T("dio.col.std_drop"),
@@ -284,7 +284,7 @@ function dioDoLoad(lv) {
     tr.appendChild(el("td")).appendChild(rdTickBox("drop", ch));
     tr.appendChild(el("td", "mono", "DO" + ch));
     tr.appendChild(el("td", "mono", dioDoState(lv, "drop", ch)));
-    const v = el("input"); v.className = "pt"; v.type = "number"; v.step = "any"; v.dataset.diostd = key;
+    const v = el("input"); v.className = "pt"; v.type = "text"; v.inputMode = "decimal"; v.dataset.diostd = key;
     tr.appendChild(el("td")).appendChild(memoCell(v, "drop|" + ch, () => dioStd[key], x => { dioStd[key] = x; }));
     v.onchange = () => { if (!v.classList.contains("badcell") && rdDoBlock === "drop") { rdRef("dout", "drop", ch, v.value); } };
     tr.appendChild(dioCmp(rows, ch, DIO_JUDGE));
@@ -354,11 +354,11 @@ function dioDoPwm(lv) {
   for (const r of ["8", "10", "12", "16"]) { const o = new Option(T("dio.bits", { n: r }), r); o.selected = dioPwm.res === r; rs.appendChild(o); }
   rs.onchange = () => { dioPwm.res = rs.value; renderRight(); };
   rr.appendChild(rs);
-  rr.appendChild(el("span", "hint", " " + T("dio.pwm_res_hint")));
+  rr.appendChild(expl(el("span", "hint", " " + T("dio.pwm_res_hint"))));
   sec.appendChild(rr);
   const rows = rdDoBlock === "pwm" && lv ? (lv.blocks || {}).pwm : null;
-  const tbl = dioTable(["", T("lib.live.col.ch"), T("dio.col.freq"), T("dio.col.duty"), T("dio.col.pct"), T("dio.col.scope"), T("dio.col.result")]);
   const full = Math.pow(2, Number(dioPwm.res)) - 1;
+  const tbl = dioTable(["", T("lib.live.col.ch"), T("dio.col.freq"), T("dio.col.duty", { max: full }), T("dio.col.pct"), T("dio.col.scope"), T("dio.col.result")]);
   for (let ch = 1; ch <= 8; ch++) {
     const r = dioPwmRow(ch), tr = el("tr"); tr.dataset.ch = String(ch);
     const cb = rdTickBox("pwm", ch); cb.dataset.diopwm = String(ch);

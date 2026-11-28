@@ -271,7 +271,7 @@ func (e *Engine) runRelay(ctx context.Context, j *job, held bool) (ptreport.Outc
 	}
 	show()
 	if j.peer == ptitems.PeerRef {
-		c, stop, err := e.startChain(chans, held, &att)
+		c, stop, err := e.startChain(j, chans, held, &att)
 		defer stop()
 		switch {
 		case errors.Is(err, errNoRef):

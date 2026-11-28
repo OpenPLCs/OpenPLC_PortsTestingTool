@@ -54,27 +54,41 @@ func Link(a, b io.ReadWriteCloser) bool {
 	wb.isRef.Store(true)
 	wa.peer.Store(wb)
 	wb.peer.Store(wa)
+	wa.apeer.Store(wb)
+	wb.apeer.Store(wa)
 	wa.inject("sim.din 0x00")
 	wb.inject("sim.din 0x00")
 	return true
 }
 
-// SelfLink wires one simulated board onto itself as R&D's loop-back harness
-// (decisions 188, 191): DO1-6 through RY1-6 to DI1-6, DO7 / DO8 straight,
-// AOn -> AIn current only. A reference board linked to it is set aside until
-// the returned undo puts it back.
-func SelfLink(port io.ReadWriteCloser) func() {
+// SelfLink wires one simulated board onto itself as the loop-back harness
+// (decisions 188, 191, 197), the digital group (DO1-6 through RY1-6 to
+// DI1-6, DO7 / DO8 straight) and / or the analog one (AOn -> AIn, current
+// only). A reference board linked to that group is set aside until the
+// returned undo puts it back.
+func SelfLink(port io.ReadWriteCloser, digital, analog bool) func() {
 	w, ok := port.(*wired)
-	if !ok {
+	if !ok || (!digital && !analog) {
 		return func() {}
 	}
-	old := w.peer.Swap(w)
-	w.drive(w)
+	var oldD, oldA *wired
+	if digital {
+		oldD = w.peer.Swap(w)
+		w.drive(w)
+	}
+	if analog {
+		oldA = w.apeer.Swap(w)
+	}
 	return func() {
-		w.peer.Store(old)
-		w.inject("sim.din 0x00")
-		for ai := 1; ai <= 2; ai++ {
-			w.inject(fmt.Sprintf("sim.ain %d 0", ai))
+		if digital {
+			w.peer.Store(oldD)
+			w.inject("sim.din 0x00")
+		}
+		if analog {
+			w.apeer.Store(oldA)
+			for ai := 1; ai <= 2; ai++ {
+				w.inject(fmt.Sprintf("sim.ain %d 0", ai))
+			}
 		}
 	}
 }
@@ -88,7 +102,8 @@ const relayMask = 0x3F
 // linked it only passes bytes through.
 type wired struct {
 	inner io.ReadWriteCloser
-	peer  atomic.Pointer[wired]
+	peer  atomic.Pointer[wired] // whose DI this board's DO and relays drive
+	apeer atomic.Pointer[wired] // whose AI this board's AO drives
 	isRef atomic.Bool         // the second board given to Link
 	can   atomic.Pointer[CAN] // the CAN analyser window's end, while open (can.go)
 
@@ -150,7 +165,7 @@ func (w *wired) Write(p []byte) (int, error) {
 	if p := w.peer.Load(); p != nil && (cmd == "pt.stop dout" || cmd == "pt.stop relay" || cmd == "pt.stop all") {
 		w.drive(p)
 	}
-	if p := w.peer.Load(); p != nil && (cmd == "pt.stop aout" || cmd == "pt.stop all") {
+	if p := w.apeer.Load(); p != nil && (cmd == "pt.stop aout" || cmd == "pt.stop all") {
 		for ai := 1; ai <= 2; ai++ {
 			if ch := w.aoutTo(ai); ch > 0 {
 				p.inject(fmt.Sprintf("sim.ain %d 0", ai))
@@ -165,6 +180,9 @@ func (w *wired) Close() error {
 	if p := w.peer.Swap(nil); p != nil {
 		p.peer.CompareAndSwap(w, nil)
 		p.inject("sim.din 0x00")
+	}
+	if p := w.apeer.Swap(nil); p != nil {
+		p.apeer.CompareAndSwap(w, nil)
 	}
 	return w.inner.Close()
 }
@@ -190,8 +208,8 @@ func (w *wired) inject(cmd string) {
 // seen turns this board's DO and relays, as their frames report them, into
 // the other board's DI: a DO with a non-zero duty, a relay at 1.
 func (w *wired) seen(line string) {
-	peer, can := w.peer.Load(), w.can.Load()
-	if peer == nil && can == nil {
+	peer, apeer, can := w.peer.Load(), w.apeer.Load(), w.can.Load()
+	if peer == nil && apeer == nil && can == nil {
 		return
 	}
 	kind, body := ptproto.Classify(line)
@@ -203,11 +221,13 @@ func (w *wired) seen(line string) {
 		can.sent(f)
 		return
 	}
-	if peer == nil {
+	if ok && f.Port == "aout" {
+		if apeer != nil {
+			w.seenAout(apeer, f)
+		}
 		return
 	}
-	if ok && f.Port == "aout" {
-		w.seenAout(peer, f)
+	if peer == nil {
 		return
 	}
 	if !ok || (f.Port != "dout" && f.Port != "relay") {

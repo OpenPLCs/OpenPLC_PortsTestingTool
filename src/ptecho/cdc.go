@@ -12,21 +12,21 @@ import (
 // VID:PID station 6's plan checks. ⚠️ The PID matters: the ST-Link's own
 // virtual COM port is 0483:3754, and echoing into it looks like a dead pipe.
 const (
-	cdcVID = "0483"
-	cdcPID = "5740"
+	CDCVID = "0483"
+	CDCPID = "5740"
 )
 
 // FindCDC names the board's CDC port, or says why it cannot.
 func FindCDC() (string, error) {
-	return serialx.FindUSB(cdcVID, cdcPID,
+	return serialx.FindUSB(CDCVID, CDCPID,
 		fmt.Errorf("no %s:%s port found - is the usb session started "+
 			"and the cable in? The port only appears once pt.start usb runs, "+
 			"because that is when the board initialises its USB stack",
-			cdcVID, cdcPID),
+			CDCVID, CDCPID),
 		// Two boards on one PC. Naming both and refusing beats picking one.
 		func(names string) error {
 			return fmt.Errorf("more than one %s:%s port (%s) - name the one you "+
-				"mean with --com", cdcVID, cdcPID, names)
+				"mean with --com", CDCVID, CDCPID, names)
 		})
 }
 
@@ -64,11 +64,11 @@ func FindCDCFor(uid string) (string, error) {
 		return "", err
 	}
 	for _, p := range ports {
-		if p.IsUSB && strings.EqualFold(p.VID, cdcVID) && strings.EqualFold(p.PID, cdcPID) &&
+		if p.IsUSB && strings.EqualFold(p.VID, CDCVID) && strings.EqualFold(p.PID, CDCPID) &&
 			strings.EqualFold(p.Serial, want) {
 			return p.Name, nil
 		}
 	}
 	return "", fmt.Errorf("no %s:%s port with serial %s (board UID %s) - is the usb "+
-		"session started and the cable in?", cdcVID, cdcPID, want, uid)
+		"session started and the cable in?", CDCVID, CDCPID, want, uid)
 }

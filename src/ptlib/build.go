@@ -47,8 +47,8 @@ const (
 	ReasonHoldEnded   = "hold_ended"
 	ReasonNoFrames    = "no_frames"
 	ReasonNoRef       = "no_ref" // the item needs the reference board and none is connected
-	// ReasonBadPeer: the loop-back harness outside R&D, or with the reference
-	// board in one run (decision 191).
+	// ReasonBadPeer: the loop-back harness on one item of a harness group and
+	// another peer on another (decision 197).
 	ReasonBadPeer = "bad_peer"
 )
 
@@ -114,7 +114,7 @@ type job struct {
 	dinWalk   bool          // a person applies 24 V input by input, the board judges (dinwalk.go)
 	relay     bool          // relays switched to their counts (relay.go)
 	chain     bool          // DOs read through the relays by the reference DI (chain.go)
-	loop      bool          // the board is its own reference board (decision 191, Engine.loopBack)
+	loop      bool          // the board is its own reference board: the loop-back harness (decisions 191, 197)
 	relayRan  []RelayChan   // the relays as runRelay left them, for relayVerdict
 	load      bool          // AO under load, read per channel (aoload.go)
 	recover   bool          // pulled and plugged back by a person (recover.go)
@@ -581,36 +581,31 @@ func startLine(st ptplan.Step) string {
 	return cmd
 }
 
-// CheckPeers refuses peers a run cannot take: the loop-back harness outside
-// R&D (decisions 135, 191), or the harness and the reference board in one run,
-// which has a single reference side.
-func CheckPeers(rd bool, picks []Pick) error {
-	self, ref := "", ""
+// CheckPeers refuses a harness group with the loop-back harness on one item
+// and the reference board or an outside instrument on another: the group's
+// terminals are wired one way (decision 197).
+func CheckPeers(items []ptitems.Item, picks []Pick) error {
+	port := map[string]string{}
+	for _, it := range items {
+		port[it.ID] = it.Port
+	}
+	self, other := map[string]string{}, map[string]string{}
 	for _, p := range picks {
+		g := ptitems.HarnessGroup(port[p.ID])
 		switch {
-		case !p.On:
-		case p.Peer == ptitems.PeerSelf && !rd:
-			return &PickError{Code: ReasonBadPeer, Item: p.ID}
+		case !p.On || g == "":
 		case p.Peer == ptitems.PeerSelf:
-			self = p.ID
-		case p.Peer == ptitems.PeerRef:
-			ref = p.ID
+			self[g] = p.ID
+		case p.Peer == ptitems.PeerRef || p.Peer == ptitems.PeerExt:
+			other[g] = p.ID
 		}
 	}
-	if self != "" && ref != "" {
-		return &PickError{Code: ReasonBadPeer, Item: self, Other: ref}
+	for g, id := range self {
+		if o := other[g]; o != "" {
+			return &PickError{Code: ReasonBadPeer, Item: id, Other: o}
+		}
 	}
 	return nil
-}
-
-// loopRun says a run uses the loop-back harness.
-func loopRun(picks []Pick) bool {
-	for _, p := range picks {
-		if p.On && p.Peer == ptitems.PeerSelf {
-			return true
-		}
-	}
-	return false
 }
 
 // Check refuses picks the way Run would, without running anything: unknown

@@ -52,9 +52,9 @@ function groupCard(c, solo) {
   card.appendChild(hd);
 
   const body = el("div", "gb");
-  goalHow(body, first.group_goal, first.group_how, true);
+  goalHow(body.appendChild(expl(el("div"))), first.group_goal, first.group_how, true);
   const chans = c.items.filter(it => it.channel > 0);
-  if (chans.length && ITEM_BODIES[chans[0].id]) { body.appendChild(el("div", "hint", ITEM_BODIES[chans[0].id].crit(chans[0], view))); }
+  if (chans.length && ITEM_BODIES[chans[0].id]) { body.appendChild(expl(el("div", "hint", ITEM_BODIES[chans[0].id].crit(chans[0], view)))); }
 
   const tbl = el("table", "gtab");
   const hr = el("tr");
@@ -80,6 +80,7 @@ function groupCard(c, solo) {
     body.appendChild(sub);
   }
   card.appendChild(body);
+  infoButton(card, hd, "group:" + c.group);
   if (c.group === "ain.read") { anaPeekStart(); }
   return card;
 }

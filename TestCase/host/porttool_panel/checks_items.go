@@ -152,6 +152,7 @@ func checkItemRunner(p *Page) {
 	}
 	p.L(lport("led")).Click()
 	p.Wait(300)
+	openInfo(p, `#itemcards .item[data-item="led.blink"]`)
 	card := p.L(`#itemcards .item[data-item="led.blink"]`).Text()
 	check(strings.Contains(card, "LED3") && strings.Contains(card, "BOOT0"), "the indicator card names LED3 and the power lamps by BOOT0", cut(card, 160))
 	p.L("#clear").Click() // sdram.hold above is a session; this checks only the run-only LED item
@@ -179,6 +180,7 @@ func checkRunLogShown(p *Page) {
 	if p.L(lport("eth")).Count() > 0 {
 		p.L(lport("eth")).Click()
 		p.Wait(200)
+		openInfo(p, `#itemcards .item[data-item="eth.xfer"]`)
 		check(strings.Contains(p.L(`#itemcards .item[data-item="eth.xfer"]`).Text(), "网段"),
 			"the network data item says to check the subnet first")
 	}

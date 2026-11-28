@@ -10,33 +10,62 @@ import (
 	"PortTool/src/ptcheck"
 	"PortTool/src/ptitems"
 	"PortTool/src/ptplan"
+	"PortTool/src/ptproto"
 )
 
 // The aging task the board runs by itself: one line per item,
-// "<code> <target> <args>|<field>:<op>:<value>[:<max>];...", the limits taken
-// from the criteria plan (decision 190 「老化判据」, PORTTOOL-FLOW.md C.3.9).
+// "<code> <target> <args>|<field>:<op>:<value>[:<max>];...", "-" for an item
+// run but never judged; the limits taken from the criteria plan
+// (PORTTOOL-FLOW.md C.3.9).
 
 // agingSpec is each aging item: its LED3 code (decision 189), the criteria
-// plan step its checks come from, and the firmware target when the plan's step
-// is a session the board cannot run alone.
+// plan step its checks come from, else its own checks. AO -> AI (code 6) is
+// agingAnalog's: its limits come from the board's calibration.
 var agingSpec = []struct {
 	Port   string
 	Code   int
 	Step   string
 	Target string
 	Args   string
-	Checks string // for an item with no plan step: judged by its own counters
+	Checks string
 }{
 	{"temp", 1, "temperature", "temp.read", "ch=1,2", ""},
 	{"sd", 2, "sd-integrity", "", "", ""},
-	{"sdram", 3, "sdram-stress", "", "", ""},
-	{"rtc", 4, "", "lse.freq", "", ""}, // the card's limits: rtcChecks
-	// The harness loops (decision 188) judge themselves.
-	{"dout", 5, "", "loop.dodi", "", "ok:eq:1"},
-	{"rs232", 7, "", "loop.rs232", "", "ok:eq:1"},
-	// The CAN controller's internal loopback, 1.5 s of frames (PORTTOOL-FLOW.md C.3.9).
-	{"can", 9, "", "session.can", "mode=loopback period=300", "rx_frames:range:3:1000000000;miss:eq:0;junk:eq:0;lec:eq:0"},
+	{"sdram", 3, "", "bg.sdram", "", "ready:eq:1;mismatches:eq:0"},
+	{"rtc", 4, "", "lse.freq", "", ""},        // the card's limits: rtcChecks
+	{"dout", 5, "", "bg.dodi", "", "ok:eq:1"}, // args: relay_ms, built in agingTask
+	{"rs232", 7, "", "bg.rs232", "", "ok:eq:1"},
+	// RS485, CAN and KNX only transmit; step ⑤ judges them (decision 201).
+	{"rs485", 8, "", "bg.rs485", "", "-"},
+	{"can", 9, "", "bg.can", "", "-"},
+	{"eth", 10, "", "bg.eth", "", "ok:eq:1"},
+	{"knx", 11, "", "bg.knx", "", "-"},
+	// Runs only with 「USB 陪跑」, which ticks it (decision 202).
+	{"usb", 12, "", "bg.usb", "", "ok:eq:1"},
 }
+
+// agingDefaultOff are the aging items needing a resistor, a switch, a bus or a
+// PC beyond the harness: unticked until switched on (false in ports_off).
+var agingDefaultOff = map[string]bool{"rs485": true, "can": true, "eth": true, "knx": true, "usb": true}
+
+// agingRetired are ports_off keys of aging items that no longer exist; a saved
+// configuration drops them.
+var agingRetired = []string{"rs485_pair", "can_pair", "eth_phy", "eth_rj45", "knx_bus"}
+
+// agingOff says an aging item is not run: switched off, or default-off and never switched on (false in ports_off).
+func agingOff(off map[string]bool, key string) bool {
+	if v, set := off[key]; set {
+		return v
+	}
+	return agingDefaultOff[key]
+}
+
+// ageCmdMax is the longest "pt.age add <line>" the board takes: its line
+// limit less the NUL.
+const ageCmdMax = ptproto.CommandLineMax - 1
+
+// ageLineFits says the board takes the line whole; a longer one it drops.
+func ageLineFits(line string) bool { return len("pt.age add ")+len(line) <= ageCmdMax }
 
 // rtcChecks are the crystal's: running, and |ppm| within the R&D card's
 // ppm_max when one is set (decision 190 「老化里的 RTC」, decision 164).
@@ -48,47 +77,59 @@ func rtcChecks(ppmMax string) []string {
 	return []string{"ready:eq:1", "ppm:range:-1000000:1000000"} // only that a deviation was measured
 }
 
-// agingTask builds the task lines for the ports not switched off; ppmMax is
-// the R&D card's rtc.lsefreq limit.
-func agingTask(plan *ptplan.Plan, off map[string]bool, ppmMax string) ([]string, error) {
+// agingTempFields are temp.read's temperatures, in 0.1 °C.
+var agingTempFields = map[string]bool{"ch1[1]": true, "ch2[1]": true}
+
+// agingTask builds the task lines for the aging configuration's ticked items
+// but AO -> AI; ppmMax is the R&D card's rtc.lsefreq limit. The template's
+// temperature limit replaces the plan's upper bound (decision 193).
+func agingTask(plan *ptplan.Plan, c stageCfg, ppmMax string) ([]string, error) {
 	steps := map[string]ptplan.Step{}
 	for _, st := range plan.Steps {
 		steps[st.ID] = st
 	}
 	var lines []string
 	for _, a := range agingSpec {
-		if off[a.Port] {
+		if agingOff(c.PortsOff, a.Port) {
 			continue
 		}
+		var line string
 		if a.Step == "" {
-			checks := a.Checks
-			if a.Port == "rtc" {
+			checks, args := a.Checks, a.Args
+			switch a.Port {
+			case "rtc":
 				checks = strings.Join(rtcChecks(ppmMax), ";")
+			case "dout":
+				args = fmt.Sprintf("relay_ms=%d", c.agingRelay()*1000)
 			}
-			lines = append(lines, fmt.Sprintf("%d %s %s|%s", a.Code, a.Target, a.Args, checks))
-			continue
-		}
-		st, ok := steps[a.Step]
-		if !ok {
-			return nil, fmt.Errorf("criteria plan %q has no step %q for aging item %s", plan.Name, a.Step, a.Port)
-		}
-		target, args := a.Target, a.Args
-		if target == "" {
-			target, args = st.Target, strings.Join(st.ParamArgs(), " ")
-		}
-		var checks []string
-		for _, c := range st.Checks {
-			s, err := agingCheck(c)
-			if err != nil {
-				return nil, fmt.Errorf("aging item %s: %w", a.Port, err)
+			line = fmt.Sprintf("%d %s %s|%s", a.Code, a.Target, args, checks)
+		} else {
+			st, ok := steps[a.Step]
+			if !ok {
+				return nil, fmt.Errorf("criteria plan %q has no step %q for aging item %s", plan.Name, a.Step, a.Port)
 			}
-			checks = append(checks, s)
+			target, args := a.Target, a.Args
+			if target == "" {
+				target, args = st.Target, strings.Join(st.ParamArgs(), " ")
+			}
+			var checks []string
+			for _, ck := range st.Checks {
+				if a.Port == "temp" && agingTempFields[ck.Field] && ck.Op == ptcheck.OpRange {
+					mx := float64(c.agingTemp() * 10)
+					ck.Max = &mx
+				}
+				s, err := agingCheck(ck)
+				if err != nil {
+					return nil, fmt.Errorf("aging item %s: %w", a.Port, err)
+				}
+				checks = append(checks, s)
+			}
+			if len(checks) == 0 {
+				return nil, fmt.Errorf("aging item %s: step %q has no checks", a.Port, a.Step)
+			}
+			line = fmt.Sprintf("%d %s %s|%s", a.Code, target, args, strings.Join(checks, ";"))
 		}
-		if len(checks) == 0 {
-			return nil, fmt.Errorf("aging item %s: step %q has no checks", a.Port, a.Step)
-		}
-		line := fmt.Sprintf("%d %s %s|%s", a.Code, target, args, strings.Join(checks, ";"))
-		if len(line) > 250 {
+		if !ageLineFits(line) {
 			return nil, fmt.Errorf("aging item %s: task line longer than the board takes", a.Port)
 		}
 		lines = append(lines, line)
@@ -136,42 +177,40 @@ func cardPpmMax() string {
 // channels' calibration errors added, not measured (PORTTOOL-FLOW.md C.3.9).
 const agingTolPct = 2.0
 
-// agingAnalog is the AO -> AI loop's task lines: two points, 25 % and 75 % of
-// the range both pairs share, with the DAC millivolts to set and the raw AI
-// counts to expect, from the board's k, b and the range formulas.
-func agingAnalog(cal map[string]kb, ranges calstore.Ranges) ([]string, error) {
-	type pair struct {
-		mv     int
-		lo, hi int
-	}
-	var pts [2][2]pair // [point][channel]
+// agingAnalog is the AO -> AI task line: per channel the 25 % and 75 % points
+// of the range both pairs share, as DAC millivolts to set (lo1 hi1 lo2 hi2),
+// and for each point the window the round's lowest and highest raw AI count
+// must stay in, from the board's k, b and the range formulas (C.3.9).
+func agingAnalog(cal map[string]kb, ranges calstore.Ranges) (string, error) {
+	var args, checks []string
 	for ch := 1; ch <= 2; ch++ {
 		ao, ai := fmt.Sprintf("AO%d", ch), fmt.Sprintf("AI%d", ch)
 		ra, ri := ranges[ao], ranges[ai]
 		kbo, oko := cal[ao]
 		kbi, oki := cal[ai]
 		if !oko || !oki || kbo.K == 0 || kbi.K == 0 {
-			return nil, fmt.Errorf("no calibration on the board for %s or %s", ao, ai)
+			return "", fmt.Errorf("no calibration on the board for %s or %s", ao, ai)
 		}
 		if ra.Current() != ri.Current() {
-			return nil, fmt.Errorf("%s and %s are on different kinds of range; the harness needs both voltage or both current", ao, ai)
+			return "", fmt.Errorf("%s and %s are on different kinds of range; the harness needs both voltage or both current", ao, ai)
 		}
 		alo, afs := ra.Scale()
 		ilo, ifs := ri.Scale()
 		lo, fs := math.Max(math.Max(alo, ilo), ra.Min()), math.Min(afs, ifs)
 		perRaw := ri.AINominal(1) // AI nominal per raw count
 		tol := agingTolPct / 100 * (fs - lo)
-		for i, f := range []float64{0.25, 0.75} {
-			v := lo + f*(fs-lo)
-			mv := ra.AODACmV((v - kbo.B) / kbo.K)
-			raw := func(x float64) int { return int(math.Round((x - kbi.B) / kbi.K / perRaw)) }
-			pts[i][ch-1] = pair{mv: int(math.Max(0, math.Round(mv))), lo: raw(v - tol), hi: raw(v + tol)}
+		raw := func(x float64) int { return int(math.Round((x - kbi.B) / kbi.K / perRaw)) }
+		for _, p := range []struct {
+			name string
+			f    float64
+		}{{"lo", 0.25}, {"hi", 0.75}} {
+			v := lo + p.f*(fs-lo)
+			mv := int(math.Max(0, math.Round(ra.AODACmV((v-kbo.B)/kbo.K))))
+			args = append(args, fmt.Sprintf("%s%d=%d", p.name, ch, mv))
+			f := fmt.Sprintf("raw%d%s", ch, p.name)
+			a, b := raw(v-tol), raw(v+tol)
+			checks = append(checks, fmt.Sprintf("%s_min:range:%d:%d;%s_max:range:%d:%d", f, a, b, f, a, b))
 		}
 	}
-	var lines []string
-	for _, p := range pts {
-		lines = append(lines, fmt.Sprintf("6 loop.aoai mv1=%d mv2=%d|ok:eq:1;raw1:range:%d:%d;raw2:range:%d:%d",
-			p[0].mv, p[1].mv, p[0].lo, p[0].hi, p[1].lo, p[1].hi))
-	}
-	return lines, nil
+	return fmt.Sprintf("6 bg.aoai %s|%s", strings.Join(args, " "), strings.Join(checks, ";")), nil
 }

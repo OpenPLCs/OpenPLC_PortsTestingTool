@@ -934,11 +934,11 @@
    "de_of": "19efebab"
   },
   "field.wait_ms": {
-   "zh": "坐了多久（毫秒）",
-   "en": "Time sitting (ms)",
-   "en_of": "09cf41bb",
-   "de": "Liegezeit (ms)",
-   "de_of": "09cf41bb"
+   "zh": "写入后已过（毫秒）",
+   "en": "Time since writing (ms)",
+   "en_of": "250c657d",
+   "de": "Zeit seit dem Schreiben (ms)",
+   "de_of": "250c657d"
   },
   "field.write_bps": {
    "zh": "写卡速率（字节/秒）",
@@ -1613,11 +1613,11 @@
    "de_of": "117f4548"
   },
   "lib.group.aout.out.how": {
-   "zh": "两路 AO 依次输出每个测试点\n用表量，把量到的值和预期比，每点偏差在 ±1 % 满量程以内算过\n• 研发测试里可以在预期值一栏填一个电流点，点「输出」单独输出\n• 老化里测完测试点后停在带负载电流（默认 20 mA），一直输出到老化结束",
-   "en": "Both AO channels output each test point in turn\nMeasure with a meter and compare with the expected value; each point passes within ±1 % of full scale\n• In the R&D test you can type a current into the expected-value column and press “Output” to output just that\n• In burn-in, after the test points it stays at the load current (20 mA by default) until burn-in ends",
-   "en_of": "315ab4e8",
-   "de": "Beide AO-Kanäle geben nacheinander jeden Prüfpunkt aus\nMit dem Messgerät messen und mit dem Erwartungswert vergleichen; jeder Punkt besteht innerhalb ±1 % vom Messbereichsendwert\n• In der Entwicklungsprüfung kann man in der Spalte Erwartungswert einen Strom eintragen und „Ausgeben“ drücken, um nur diesen auszugeben\n• Im Dauertest bleibt er nach den Prüfpunkten auf dem Laststrom (Vorgabe 20 mA), bis der Dauertest endet",
-   "de_of": "315ab4e8"
+   "zh": "两路 AO 依次输出每个测试点\n量到的值和预期比，每点偏差在 ±1 % 满量程以内算过",
+   "en": "Both AO channels output each test point in turn\nThe measured value is compared with the expected one; each point passes within ±1 % of full scale",
+   "en_of": "0c704285",
+   "de": "Beide AO-Kanäle geben nacheinander jeden Prüfpunkt aus\nDer gemessene Wert wird mit dem Erwartungswert verglichen; jeder Punkt besteht innerhalb ±1 % vom Messbereichsendwert",
+   "de_of": "0c704285"
   },
   "lib.group.aout.cal.name": {
    "zh": "AO 校准",
@@ -1696,26 +1696,12 @@
    "de": "+ Arbeitsplatz hinzufügen",
    "de_of": "f16fd6a7"
   },
-  "line.age.hours_n": {
-   "zh": "{n} 小时",
-   "en": "{n} h",
-   "en_of": "42f45429",
-   "de": "{n} h",
-   "de_of": "42f45429"
-  },
   "line.age.item.aout": {
    "zh": "AO → AI：两个点读回比对（要线束）",
    "en": "AO → AI: two points read back (needs the harness)",
    "en_of": "859f625f",
    "de": "AO → AI: zwei Punkte zurückgelesen (Kabelbaum nötig)",
    "de_of": "859f625f"
-  },
-  "line.age.item.can": {
-   "zh": "CAN：控制器内部回环",
-   "en": "CAN: controller-internal loopback",
-   "en_of": "07ecc580",
-   "de": "CAN: interne Schleife des Controllers",
-   "de_of": "07ecc580"
   },
   "line.age.item.dout": {
    "zh": "DO / 继电器 → DI：逐路通断（要线束）",
@@ -1816,11 +1802,18 @@
    "de_of": "d084c1c1"
   },
   "line.btn.restart": {
-   "zh": "重新：从 ① 开始",
-   "en": "Restart: from ①",
-   "en_of": "4350c4f3",
-   "de": "Neu: ab ① beginnen",
-   "de_of": "4350c4f3"
+   "zh": "重新开始",
+   "en": "Start over",
+   "en_of": "f17fc9b7",
+   "de": "Neu beginnen",
+   "de_of": "f17fc9b7"
+  },
+  "line.btn.start": {
+   "zh": "开始",
+   "en": "Start",
+   "en_of": "79cc871c",
+   "de": "Start",
+   "de_of": "79cc871c"
   },
   "line.btn.resume": {
    "zh": "继续",
@@ -1877,6 +1870,13 @@
    "en_of": "a72afaa6",
    "de": "Platine von Arbeitsplatz {n} abnehmen? Der Fortschritt bleibt gespeichert.",
    "de_of": "a72afaa6"
+  },
+  "line.confirm.restart": {
+   "zh": "工位 {n}：停下正在跑的步骤，清掉板子上的老化任务和这块板的进度，回到「接好了」等人点「开始」。确定吗？",
+   "en": "Station {n}: stop the running step, clear the aging task on the board and this board's progress, and go back to \"Wired\" until someone presses Start. Go ahead?",
+   "en_of": "21be51d1",
+   "de": "Arbeitsplatz {n}: laufenden Schritt anhalten, den Alterungsauftrag auf der Platine und den Fortschritt dieser Platine löschen und zurück zu „Verkabelt“, bis jemand „Start“ drückt. Fortfahren?",
+   "de_of": "21be51d1"
   },
   "line.detail.close": {
    "zh": "关闭",
@@ -2095,6 +2095,13 @@
    "de": "Wartet auf Verkabelung: wird einzeln erkannt",
    "de_of": "49d4e67e"
   },
+  "line.st.ready": {
+   "zh": "接好了：点「开始」做第 ① 步",
+   "en": "Wired: press Start to begin step ①",
+   "en_of": "ee42307a",
+   "de": "Verkabelt: „Start“ drücken, um Schritt ① zu beginnen",
+   "de_of": "ee42307a"
+  },
   "line.station": {
    "zh": "工位 {n}",
    "en": "Station {n}",
@@ -2165,6 +2172,132 @@
    "de": "Entwicklungstest",
    "de_of": "6bca7e15"
   },
+  "line.type.usb": {
+   "zh": "USB 陪跑",
+   "en": "USB run-along",
+   "en_of": "bf5847c1",
+   "de": "USB-Mitlauf",
+   "de_of": "bf5847c1"
+  },
+  "usb.note": {
+   "zh": "老化房里的板子经 USB 扩展坞接到这台电脑，选了 USB 陪跑的老化要开着这一页的陪跑。",
+   "en": "The boards in the aging room are connected to this PC through USB hubs; aging with USB run-along needs run-along switched on here.",
+   "en_of": "23b0aca1",
+   "de": "Die Boards im Alterungsraum sind über USB-Hubs mit diesem PC verbunden; eine Alterung mit USB-Mitlauf braucht hier eingeschalteten Mitlauf.",
+   "de_of": "23b0aca1"
+  },
+  "usb.start": {
+   "zh": "开始陪跑",
+   "en": "Start run-along",
+   "en_of": "7a68de2d",
+   "de": "Mitlauf starten",
+   "de_of": "7a68de2d"
+  },
+  "usb.stop": {
+   "zh": "停止陪跑",
+   "en": "Stop run-along",
+   "en_of": "271e3f96",
+   "de": "Mitlauf stoppen",
+   "de_of": "271e3f96"
+  },
+  "usb.state_on": {
+   "zh": "在陪跑：关掉浏览器不停，关掉 PortTool 才停，下次打开接着跑",
+   "en": "Running: closing the browser does not stop it, closing PortTool does; it resumes when PortTool opens again",
+   "en_of": "d7d15099",
+   "de": "Läuft: Schließen des Browsers stoppt ihn nicht, Schließen von PortTool schon; beim nächsten Start läuft er weiter",
+   "de_of": "d7d15099"
+  },
+  "usb.state_off": {
+   "zh": "没在陪跑",
+   "en": "Not running",
+   "en_of": "62b180b0",
+   "de": "Läuft nicht",
+   "de_of": "62b180b0"
+  },
+  "usb.none": {
+   "zh": "还没看到板子的 USB 口：每 2 s 找一次，产线工位上的板子不算",
+   "en": "No board USB port seen yet: looked for every 2 s; boards at a production station are left out",
+   "en_of": "78bb97d8",
+   "de": "Noch kein USB-Anschluss eines Boards gefunden: alle 2 s gesucht; Boards an einer Produktionsstation zählen nicht",
+   "de_of": "78bb97d8"
+  },
+  "usb.off_hint": {
+   "zh": "点「开始陪跑」后，这里一块板一行",
+   "en": "After 「Start run-along」 each board gets a row here",
+   "en_of": "3a5d750c",
+   "de": "Nach 「Mitlauf starten」 hat hier jedes Board eine Zeile",
+   "de_of": "3a5d750c"
+  },
+  "usb.col.serial": {
+   "zh": "USB 序列号",
+   "en": "USB serial number",
+   "en_of": "9b1249f4",
+   "de": "USB-Seriennummer",
+   "de_of": "9b1249f4"
+  },
+  "usb.col.com": {
+   "zh": "COM 口",
+   "en": "COM port",
+   "en_of": "3e54b88b",
+   "de": "COM-Anschluss",
+   "de_of": "3e54b88b"
+  },
+  "usb.col.state": {
+   "zh": "状态",
+   "en": "State",
+   "en_of": "62e951a6",
+   "de": "Zustand",
+   "de_of": "62e951a6"
+  },
+  "usb.col.bytes": {
+   "zh": "已读",
+   "en": "Read",
+   "en_of": "642ec8b5",
+   "de": "Gelesen",
+   "de_of": "642ec8b5"
+  },
+  "usb.col.last": {
+   "zh": "最近一次收到",
+   "en": "Last data",
+   "en_of": "4bb267ea",
+   "de": "Zuletzt empfangen",
+   "de_of": "4bb267ea"
+  },
+  "usb.reading": {
+   "zh": "在读",
+   "en": "Reading",
+   "en_of": "4359051d",
+   "de": "Liest",
+   "de_of": "4359051d"
+  },
+  "usb.gone": {
+   "zh": "断开",
+   "en": "Disconnected",
+   "en_of": "28fb7ced",
+   "de": "Getrennt",
+   "de_of": "28fb7ced"
+  },
+  "usb.never": {
+   "zh": "还没收到",
+   "en": "Nothing yet",
+   "en_of": "5e6db4d2",
+   "de": "Noch nichts",
+   "de_of": "5e6db4d2"
+  },
+  "usb.ago": {
+   "zh": "{s} 秒前",
+   "en": "{s} s ago",
+   "en_of": "7c11ec3a",
+   "de": "vor {s} s",
+   "de_of": "7c11ec3a"
+  },
+  "go.usbrun.bad_request": {
+   "zh": "陪跑开关的请求不对，没有改",
+   "en": "The run-along switch request was not understood; nothing changed",
+   "en_of": "c556f089",
+   "de": "Die Anfrage für den Mitlauf-Schalter war ungültig; nichts geändert",
+   "de_of": "c556f089"
+  },
   "line.uid_unknown": {
    "zh": "UID 未知",
    "en": "UID unknown",
@@ -2208,11 +2341,11 @@
    "de_of": "6f85fdd1"
   },
   "line.why.age_written": {
-   "zh": "老化任务已写进板子：{items} 项，{hours} 小时",
-   "en": "Aging task written to the board: {items} items, {hours} h",
-   "en_of": "266b960a",
-   "de": "Alterungsauftrag auf die Platine geschrieben: {items} Punkte, {hours} h",
-   "de_of": "266b960a"
+   "zh": "老化任务已写进板子：{items} 项，时长 {time}（时:分:秒）",
+   "en": "Aging task written to the board: {items} items, {time} (h:mm:ss)",
+   "en_of": "3ac27fe5",
+   "de": "Alterungsauftrag auf die Platine geschrieben: {items} Punkte, Dauer {time} (h:mm:ss)",
+   "de_of": "3ac27fe5"
   },
   "line.why.connect_failed": {
    "zh": "控制口连不上",
@@ -2544,18 +2677,18 @@
    "de_of": "107e45e5"
   },
   "param.val": {
-   "zh": "发送值",
-   "en": "Value to send",
-   "en_of": "d48caba5",
-   "de": "Sendewert",
-   "de_of": "d48caba5"
+   "zh": "发送值（0、1 或「翻转」：0、1 轮流发）",
+   "en": "Value to send (0, 1 or 'Toggle': 0 and 1 in turn)",
+   "en_of": "b1e12851",
+   "de": "Sendewert (0, 1 oder „Umschalten“: abwechselnd 0 und 1)",
+   "de_of": "b1e12851"
   },
   "param.wait": {
-   "zh": "让数据坐多久（毫秒）",
-   "en": "How long data sits (ms)",
-   "en_of": "3204262d",
-   "de": "Liegezeit der Daten (ms)",
-   "de_of": "3204262d"
+   "zh": "写入后放多久再读回（毫秒）",
+   "en": "Wait after writing before reading back (ms)",
+   "en_of": "ae122d44",
+   "de": "Wartezeit zwischen Schreiben und Zurücklesen (ms)",
+   "de_of": "ae122d44"
   },
   "param_help.aout.mv": {
    "zh": "要这一路输出多少毫伏",
@@ -3160,11 +3293,11 @@
    "de_of": "0a361c1e"
   },
   "value.wait": {
-   "zh": "坐着等",
-   "en": "Sitting",
-   "en_of": "db07d46e",
-   "de": "Liegen lassen",
-   "de_of": "db07d46e"
+   "zh": "等着读回",
+   "en": "Waiting to read back",
+   "en_of": "ce8c3252",
+   "de": "Warten auf Zurücklesen",
+   "de_of": "ce8c3252"
   },
   "value.write": {
    "zh": "写进去",
@@ -3993,11 +4126,11 @@
    "de_of": "25cd019f"
   },
   "lib.item.din.level.how": {
-   "zh": "逐路只给这一路 24 V：研发测试由人逐路接线，工装测试由标准机的 DO 逐路拉高\n被测板读 DI1–8 每一路的 0 / 1（研发测试在 DI 卡上点「开始读取」）\n只有给了电的那一路读到 1 才算过",
-   "en": "Give 24 V to one input at a time: by hand in the R&D test, by the reference board's DO in the fixture test\nThe board under test reads 0 / 1 on each of DI1–8 (in the R&D test press “Start reading” on the DI card)\nIt passes only if just the powered input reads 1",
-   "en_of": "ef95d061",
-   "de": "Jeweils nur einem Eingang 24 V geben: in der Entwicklungsprüfung von Hand, in der Vorrichtungsprüfung über die DO der Referenzplatine\nDer Prüfling liest 0 / 1 an DI1–8 (in der Entwicklungsprüfung auf der DI-Karte „Lesen starten“ drücken)\nBestanden nur, wenn allein der bestromte Eingang 1 liest",
-   "de_of": "ef95d061"
+   "zh": "逐路只给这一路 24 V\n被测板读 DI1–8 每一路的 0 / 1\n只有给了电的那一路读到 1 才算过",
+   "en": "Give 24 V to one input at a time\nThe board under test reads 0 / 1 on each of DI1–8\nIt passes only if just the powered input reads 1",
+   "en_of": "8680d008",
+   "de": "Jeweils nur einem Eingang 24 V geben\nDer Prüfling liest 0 / 1 an DI1–8\nBestanden nur, wenn allein der bestromte Eingang 1 liest",
+   "de_of": "8680d008"
   },
   "lib.item.din.quad.name": {
    "zh": "编码器计数",
@@ -4413,11 +4546,11 @@
    "de_of": "9e593be4"
   },
   "lib.item.dout.load.how": {
-   "zh": "选中的几路接上负载\n点「开始」，逐路只开一路到 24 V，最后全关\n研发测试：人量 24 V 电源和端子之间的压降；工装测试：标准机只有对应那一路读到高才算过\n• 工装测试里继电器全吸合，DO1–6 经继电器、DO7、DO8 直接接标准机 DI",
-   "en": "Connect loads to the chosen outputs\nPress “Start”; one output at a time is switched to 24 V, then all off\nR&D test: measure the drop between the 24 V supply and the terminal; fixture test: passes only if the reference board reads high on just that channel\n• In the fixture test all relays are closed; DO1–6 go through the relays, DO7 and DO8 straight to the reference board's DI",
-   "en_of": "7f5f1875",
-   "de": "Lasten an die gewählten Ausgänge anschließen\n„Start“ drücken; jeweils ein Ausgang wird auf 24 V geschaltet, zuletzt alle aus\nEntwicklungsprüfung: den Spannungsabfall zwischen 24-V-Versorgung und Klemme messen; Vorrichtungsprüfung: bestanden nur, wenn die Referenzplatine allein diesen Kanal hoch liest\n• In der Vorrichtungsprüfung sind alle Relais angezogen; DO1–6 laufen über die Relais, DO7 und DO8 direkt an die DI der Referenzplatine",
-   "de_of": "7f5f1875"
+   "zh": "选中的几路接上负载\n逐路只开一路到 24 V，最后全关\n只有开着的那一路是高才算过",
+   "en": "Connect loads to the chosen outputs\nOne output at a time is switched to 24 V, then all off\nIt passes only if just the switched-on output is high",
+   "en_of": "5dad5bf2",
+   "de": "Lasten an die gewählten Ausgänge anschließen\nJeweils ein Ausgang wird auf 24 V geschaltet, zuletzt alle aus\nBestanden nur, wenn allein der eingeschaltete Ausgang hoch ist",
+   "de_of": "5dad5bf2"
   },
   "lib.item.dout.blink.name": {
    "zh": "翻转计数",
@@ -4476,11 +4609,11 @@
    "de_of": "4a91a40e"
   },
   "lib.item.relay.cycle.how": {
-   "zh": "勾要测的继电器，每路填吸合多久、断开多久和总开合次数\n触点上接负载，点「开始」，板子自己计时、计数，跑满就停\n研发测试跑完，把负载实际开合了几次填进来；工装测试由标准机 DI 数",
-   "en": "Tick the relays to test and give each its on time, off time and total number of cycles\nConnect a load to the contacts and press “Start”; the board times and counts by itself and stops when done\nIn the R&D test, enter how many times the load actually switched; in the fixture test the reference board's DI counts",
-   "en_of": "00751457",
-   "de": "Die zu prüfenden Relais ankreuzen und für jedes Einschaltdauer, Ausschaltdauer und Gesamtzahl der Schaltspiele angeben\nEine Last an die Kontakte anschließen und „Start“ drücken; die Platine misst Zeit und zählt selbst und hört am Ende auf\nIn der Entwicklungsprüfung eintragen, wie oft die Last tatsächlich geschaltet hat; in der Vorrichtungsprüfung zählt die DI der Referenzplatine",
-   "de_of": "00751457"
+   "zh": "勾要测的继电器，每路填吸合多久、断开多久和总开合次数\n触点上接负载，板子自己计时、计数，跑满就停\n负载实际开合的次数等于设定次数才算过",
+   "en": "Tick the relays to test and give each its on time, off time and total number of cycles\nWith a load on the contacts, the board times and counts by itself and stops when done\nIt passes if the load actually switched the set number of times",
+   "en_of": "401d67eb",
+   "de": "Die zu prüfenden Relais ankreuzen und für jedes Einschaltdauer, Ausschaltdauer und Gesamtzahl der Schaltspiele angeben\nMit einer Last an den Kontakten misst die Platine Zeit und zählt selbst und hört am Ende auf\nBestanden, wenn die Last tatsächlich so oft geschaltet hat wie eingestellt",
+   "de_of": "401d67eb"
   },
   "lib.item.temp.read.name": {
    "zh": "两路温度",
@@ -4614,6 +4747,13 @@
    "en_of": "2c3b608f",
    "de": "Prüfablauf",
    "de_of": "2c3b608f"
+  },
+  "shell.info": {
+   "zh": "说明",
+   "en": "Details",
+   "en_of": "26670dda",
+   "de": "Erklärung",
+   "de_of": "26670dda"
   },
   "shell.item.peer": {
    "zh": "对端",
@@ -5232,11 +5372,11 @@
    "de_of": "613f2a18"
   },
   "lib.ask.dout.blink": {
-   "zh": "DO 的灯刚才翻了几次？板子翻了 6 次，差 1 次以内算过。",
-   "en": "How many times did the DO lights toggle? The board toggled them 6 times; within 1 passes.",
-   "en_of": "a39be3aa",
-   "de": "Wie oft haben die DO-LEDs umgeschaltet? Die Platine hat 6-mal umgeschaltet; höchstens 1 daneben gilt als bestanden.",
-   "de_of": "a39be3aa"
+   "zh": "DO 的灯刚才翻了几次？开→关、关→开各算 1 次（亮 3 次 = 6 次）。板子翻了 6 次，差 1 次以内算过。",
+   "en": "How many times did the DO lights toggle? Each on→off or off→on counts 1 (lit 3 times = 6). The board toggled them 6 times; within 1 passes.",
+   "en_of": "743048cf",
+   "de": "Wie oft haben die DO-LEDs umgeschaltet? Jedes Ein→Aus oder Aus→Ein zählt 1 (3-mal geleuchtet = 6). Die Platine hat 6-mal umgeschaltet; höchstens 1 daneben gilt als bestanden.",
+   "de_of": "743048cf"
   },
   "lib.ask.dout.square": {
    "zh": "示波器上看到的方波频率和占空比对吗？",
@@ -5764,11 +5904,11 @@
    "de_of": "827cc3f1"
   },
   "ana.ask_ao_hint": {
-   "zh": "万用表串在 AO 和模拟地的回路里",
-   "en": "The meter goes in series between AO and analog ground",
-   "en_of": "d7847cfd",
-   "de": "Das Messgerät liegt in Reihe zwischen AO und Analogmasse",
-   "de_of": "d7847cfd"
+   "zh": "电流档：万用表（mA 档）串在 AO 端子和模拟地之间；电压档：万用表（V 档）接在 AO 端子和模拟地两端",
+   "en": "Current range: meter (mA) in series between the AO terminal and analog ground. Voltage range: meter (V) across the AO terminal and analog ground",
+   "en_of": "ae7b2338",
+   "de": "Strombereich: Messgerät (mA) in Reihe zwischen AO-Klemme und Analogmasse. Spannungsbereich: Messgerät (V) an AO-Klemme und Analogmasse",
+   "de_of": "ae7b2338"
   },
   "ana.stopped": {
    "zh": "人点了停止，这次不算",
@@ -5875,6 +6015,27 @@
    "de": "Dauer \"{duration}\" ist nicht einmal, 1-4 Stunden oder dauerhaft; nichts gespeichert",
    "de_of": "acc8e8b3"
   },
+  "go.stagecfg.bad_aging": {
+   "zh": "老化时长要填一个大于 0 的整数（最长 1000 小时），没有保存",
+   "en": "The aging time must be a whole number above 0 (at most 1000 hours); nothing was saved",
+   "en_of": "ff6652ba",
+   "de": "Die Alterungsdauer muss eine ganze Zahl größer 0 sein (höchstens 1000 Stunden); nichts gespeichert",
+   "de_of": "ff6652ba"
+  },
+  "go.stagecfg.bad_temp": {
+   "zh": "温度上限要填 1 到 {max} 之间的整数（℃），没有保存",
+   "en": "The temperature limit must be a whole number from 1 to {max} (°C); nothing was saved",
+   "en_of": "b2632021",
+   "de": "Die Temperaturgrenze muss eine ganze Zahl von 1 bis {max} sein (°C); nichts gespeichert",
+   "de_of": "b2632021"
+  },
+  "go.stagecfg.bad_relay": {
+   "zh": "继电器间隔要填 1 到 {max} 的整数（秒）；没有保存",
+   "en": "The relay interval must be a whole number of seconds from 1 to {max}; nothing was saved",
+   "en_of": "2c6feff4",
+   "de": "Der Relaisabstand muss eine ganze Zahl Sekunden von 1 bis {max} sein; nichts gespeichert",
+   "de_of": "2c6feff4"
+  },
   "go.stagecfg.unknown_port": {
    "zh": "没有叫「{port}」的端口，没有保存",
    "en": "There is no port called \"{port}\"; nothing was saved",
@@ -5895,6 +6056,13 @@
    "en_of": "65ad21da",
    "de": "\"{item}\" kann diese Gegenstelle ({peer}) nicht verwenden; nichts gespeichert",
    "de_of": "65ad21da"
+  },
+  "go.stagecfg.bad_method": {
+   "zh": "{port} 不能用这个测试方式（{method}），没有保存",
+   "en": "{port} cannot use this test method ({method}); nothing was saved",
+   "en_of": "d4ae09bc",
+   "de": "{port} kann diese Prüfmethode ({method}) nicht verwenden; nichts gespeichert",
+   "de_of": "d4ae09bc"
   },
   "go.stagecfg.bad_param": {
    "zh": "「{item}」的参数「{param}」不能改成「{value}」：这一项不能改它，或者值是空的、带空格，没有保存",
@@ -6289,11 +6457,11 @@
    "de_of": "a5b599f1"
   },
   "lib.live.quad_hint": {
-   "zh": "四组计数随脉冲实时变化，不按 400 判；人手给的脉冲数不固定，只看会不会数、方向对不对、漏数是不是 0。",
-   "en": "The four counts follow the pulses live and are not judged against 400: pulses fed by hand have no fixed count, so only check that each group counts, in the right direction, with 0 missed.",
-   "en_of": "542a5877",
-   "de": "Die vier Zählerstände folgen den Impulsen live und werden nicht gegen 400 bewertet: von Hand eingespeiste Impulse haben keine feste Anzahl, also nur prüfen, ob jede Gruppe zählt, in der richtigen Richtung, mit 0 verlorenen Schritten.",
-   "de_of": "542a5877"
+   "zh": "四组计数随脉冲实时变化；人手送的步数不固定，只看会不会数、方向对不对、漏数是不是 0。",
+   "en": "The four counts follow the pulses live; steps fed by hand have no fixed number, so only check that each group counts, in the right direction, with 0 missed.",
+   "en_of": "9b4218cc",
+   "de": "Die vier Zählerstände folgen den Impulsen live; von Hand eingespeiste Schritte haben keine feste Anzahl, also nur prüfen, ob jede Gruppe zählt, in der richtigen Richtung, mit 0 verlorenen Schritten.",
+   "de_of": "9b4218cc"
   },
   "lib.live.reset": {
    "zh": "清零",
@@ -6464,11 +6632,11 @@
    "de_of": "2297b0ae"
   },
   "ana.col.raw_ao": {
-   "zh": "原始值（发给板子的 DAC mV）",
-   "en": "Raw (DAC mV sent to the board)",
-   "en_of": "892d72a4",
-   "de": "Rohwert (an die Platine gesendete DAC-mV)",
-   "de_of": "892d72a4"
+   "zh": "原始值：发给芯片 DAC 的 mV（排查用，不是端子值）",
+   "en": "Raw: mV sent to the chip DAC (for troubleshooting, not the terminal value)",
+   "en_of": "287f9233",
+   "de": "Rohwert: an den Chip-DAC gesendete mV (zur Fehlersuche, nicht der Klemmenwert)",
+   "de_of": "287f9233"
   },
   "ana.col.raw_ai": {
    "zh": "原始值（ADC 计数）",
@@ -6555,18 +6723,18 @@
    "de_of": "38d73aff"
   },
   "lib.live.col.raw_do": {
-   "zh": "原始值（占空比计数）",
-   "en": "Raw (duty count)",
-   "en_of": "7b30cc4f",
-   "de": "Rohwert (Tastverhältnis-Zählwert)",
-   "de_of": "7b30cc4f"
+   "zh": "输出比例原始值（0 关，255 全开；排查用）",
+   "en": "Raw output level (0 off, 255 fully on; for troubleshooting)",
+   "en_of": "4b3cb8e1",
+   "de": "Rohwert Ausgang (0 aus, 255 voll an; zur Fehlersuche)",
+   "de_of": "4b3cb8e1"
   },
   "lib.live.col.raw_ai": {
-   "zh": "原始值（ADC 计数 / 引脚 mV）",
-   "en": "Raw (ADC count / pin mV)",
-   "en_of": "e45d0572",
-   "de": "Rohwert (ADC-Zählwert / Pin-mV)",
-   "de_of": "e45d0572"
+   "zh": "原始值：ADC 计数 / 芯片引脚 mV（排查用，不是端子值）",
+   "en": "Raw: ADC count / chip pin mV (for troubleshooting, not the terminal value)",
+   "en_of": "ad269694",
+   "de": "Rohwert: ADC-Zählwert / Chip-Pin-mV (zur Fehlersuche, nicht der Klemmenwert)",
+   "de_of": "ad269694"
   },
   "lib.live.col.conv": {
    "zh": "换算后（{u}，按板上 k、b）",
@@ -6583,11 +6751,11 @@
    "de_of": "30f7a819"
   },
   "lib.live.col.raw_ao": {
-   "zh": "原始值（DAC mV）",
-   "en": "Raw (DAC mV)",
-   "en_of": "70b9f375",
-   "de": "Rohwert (DAC-mV)",
-   "de_of": "70b9f375"
+   "zh": "原始值：芯片 DAC mV（排查用，不是端子值）",
+   "en": "Raw: chip DAC mV (for troubleshooting, not the terminal value)",
+   "en_of": "98444c6f",
+   "de": "Rohwert: Chip-DAC-mV (zur Fehlersuche, nicht der Klemmenwert)",
+   "de_of": "98444c6f"
   },
   "lib.live.col.ref_unit": {
    "zh": "标准值（{u}）",
@@ -6604,11 +6772,11 @@
    "de_of": "ad38b3d4"
   },
   "lib.live.ref_quad_head": {
-   "zh": "标准值（自己送了几步）",
-   "en": "Reference (steps you fed)",
-   "en_of": "a2e23b15",
-   "de": "Sollwert (eingespeiste Schritte)",
-   "de_of": "a2e23b15"
+   "zh": "标准值：送了几步（A 或 B 变一次算 1 步）",
+   "en": "Reference: steps sent (A or B changing once = 1 step)",
+   "en_of": "1b200dd7",
+   "de": "Sollwert: gesendete Schritte (A oder B wechselt einmal = 1 Schritt)",
+   "de_of": "1b200dd7"
   },
   "lib.live.no_conv": {
    "zh": "换算不了",
@@ -6632,11 +6800,11 @@
    "de_of": "2ad0df7b"
   },
   "lib.ask.do_drop": {
-   "zh": "{ch} 现在开着（24 V 带负载）：量 24 V 电源和 {ch} 端子之间的电压，填进来（单位 V）",
-   "en": "{ch} is on now (24 V under load): measure the voltage between the 24 V supply and the {ch} terminal and type it (V)",
-   "en_of": "92a53aa6",
-   "de": "{ch} ist jetzt eingeschaltet (24 V unter Last): Spannung zwischen 24-V-Versorgung und Klemme {ch} messen und eintragen (V)",
-   "de_of": "92a53aa6"
+   "zh": "{ch} 现在开着（带负载）：填 供电电压 − {ch} 端子电压（V）。例：供电 24.0 V、端子 23.9 V，填 0.1",
+   "en": "{ch} is on now (under load): type supply voltage − {ch} terminal voltage (V). Example: supply 24.0 V, terminal 23.9 V: type 0.1",
+   "en_of": "d4197b7d",
+   "de": "{ch} ist jetzt eingeschaltet (unter Last): Versorgungsspannung − Spannung an Klemme {ch} eintragen (V). Beispiel: Versorgung 24,0 V, Klemme 23,9 V: 0,1 eintragen",
+   "de_of": "d4197b7d"
   },
   "lib.ask.do_drop_hint": {
    "zh": "量完点「确定」就关掉这一路、开下一路；看门狗一直续着，电脑断开时板子自己关输出。不想量这一路就留空。",
@@ -6646,18 +6814,18 @@
    "de_of": "02e511fe"
   },
   "lib.drop.on": {
-   "zh": "DO{ch} 正开着，量好压降填进弹出的框",
-   "en": "DO{ch} is on: measure the drop and type it in the box",
-   "en_of": "084baf20",
-   "de": "DO{ch} ist eingeschaltet: Spannungsabfall messen und im Feld eintragen",
-   "de_of": "084baf20"
+   "zh": "DO{ch} 正开着：在弹出的框里填 供电电压 − DO{ch} 端子电压（例：24.0 V − 23.9 V，填 0.1）",
+   "en": "DO{ch} is on: in the box, type supply voltage − DO{ch} terminal voltage (e.g. 24.0 V − 23.9 V: type 0.1)",
+   "en_of": "a9891292",
+   "de": "DO{ch} ist eingeschaltet: im Feld Versorgungsspannung − Spannung an Klemme DO{ch} eintragen (z. B. 24,0 V − 23,9 V: 0,1 eintragen)",
+   "de_of": "a9891292"
   },
   "lib.drop.col.ref": {
-   "zh": "标准值：量到的压降（V）",
-   "en": "Reference: measured drop (V)",
-   "en_of": "990d141a",
-   "de": "Sollwert: gemessener Spannungsabfall (V)",
-   "de_of": "990d141a"
+   "zh": "测量值：供电 − 端子（V）",
+   "en": "Measured: supply − terminal (V)",
+   "en_of": "e1712509",
+   "de": "Messwert: Versorgung − Klemme (V)",
+   "de_of": "e1712509"
   },
   "lib.drop.col.crit": {
    "zh": "判据 ≤ {max} V",
@@ -7772,12 +7940,19 @@
    "de": "Punkt ({u})",
    "de_of": "0dac3064"
   },
-  "ana.col.measured": {
-   "zh": "实测值",
-   "en": "Measured",
-   "en_of": "27352490",
-   "de": "Gemessen",
-   "de_of": "27352490"
+  "ana.col.measured_ai": {
+   "zh": "板子读到的值",
+   "en": "Board reading",
+   "en_of": "5b06e9a4",
+   "de": "Wert der Platine",
+   "de_of": "5b06e9a4"
+  },
+  "ana.col.measured_ao": {
+   "zh": "万用表读数（填）",
+   "en": "Meter reading (type in)",
+   "en_of": "5bde53bc",
+   "de": "Messgerät-Anzeige (eintragen)",
+   "de_of": "5bde53bc"
   },
   "ana.fit": {
    "zh": "拟合",
@@ -7806,6 +7981,13 @@
    "en_of": "ba60a363",
    "de": "Sollwert",
    "de_of": "ba60a363"
+  },
+  "ana.col.target_ai": {
+   "zh": "AI 端子实际值（万用表量了填）",
+   "en": "Actual value at the AI terminal (measure with a meter)",
+   "en_of": "2d9a6455",
+   "de": "Istwert an der AI-Klemme (mit Messgerät messen)",
+   "de_of": "2d9a6455"
   },
   "ana.col.actual": {
    "zh": "实际值",
@@ -7871,11 +8053,11 @@
    "de_of": "0a2c91ce"
   },
   "dio.col.std_steps": {
-   "zh": "标准值（送了几步）",
-   "en": "Standard (steps sent)",
-   "en_of": "7b93e833",
-   "de": "Sollwert (gesendete Schritte)",
-   "de_of": "7b93e833"
+   "zh": "标准值：送了几步（A 或 B 变一次算 1 步）",
+   "en": "Standard: steps sent (A or B changing once = 1 step)",
+   "en_of": "1b200dd7",
+   "de": "Sollwert: gesendete Schritte (A oder B wechselt einmal = 1 Schritt)",
+   "de_of": "1b200dd7"
   },
   "dio.col.counted": {
    "zh": "板子数到",
@@ -7892,11 +8074,11 @@
    "de_of": "4db96a15"
   },
   "dio.col.std_drop": {
-   "zh": "测量值（量到的压降 V）",
-   "en": "Measured (drop, V)",
-   "en_of": "4f78d61b",
-   "de": "Messwert (Abfall, V)",
-   "de_of": "4f78d61b"
+   "zh": "测量值：供电 − 端子（V）",
+   "en": "Measured: supply − terminal (V)",
+   "en_of": "e1712509",
+   "de": "Messwert: Versorgung − Klemme (V)",
+   "de_of": "e1712509"
   },
   "dio.col.result_max": {
    "zh": "结果（≤ {max} V 算过）",
@@ -7906,11 +8088,11 @@
    "de_of": "9f35e898"
   },
   "dio.col.std_count": {
-   "zh": "实际次数（数到几次）",
-   "en": "Actual count (times counted)",
-   "en_of": "f82a47e2",
-   "de": "Tatsächliche Anzahl (gezählte Male)",
-   "de_of": "f82a47e2"
+   "zh": "实际次数（开→关、关→开各算 1 次）",
+   "en": "Actual count (each on→off or off→on is 1)",
+   "en_of": "9acca3c1",
+   "de": "Tatsächliche Anzahl (jedes Ein→Aus oder Aus→Ein zählt 1)",
+   "de_of": "9acca3c1"
   },
   "dio.pwm_res": {
    "zh": "位数（八路共用）",
@@ -7941,11 +8123,11 @@
    "de_of": "d5bd4cce"
   },
   "dio.col.duty": {
-   "zh": "占空比（计数）",
-   "en": "Duty (count)",
-   "en_of": "a986ae7b",
-   "de": "Tastgrad (Zählwert)",
-   "de_of": "a986ae7b"
+   "zh": "占空比（0 = 关，{max} = 全开）",
+   "en": "Duty (0 = off, {max} = fully on)",
+   "en_of": "7e3c5624",
+   "de": "Tastgrad (0 = aus, {max} = voll an)",
+   "de_of": "7e3c5624"
   },
   "dio.col.pct": {
    "zh": "换算成百分比",
@@ -8844,11 +9026,11 @@
    "de_of": "7d243a97"
   },
   "ana.col.err_ref": {
-   "zh": "误差（占满量程；参考 ±{tol} %，不拦存档）",
-   "en": "Error (of full scale; reference ±{tol} %, does not block saving)",
-   "en_of": "9f7a07a3",
-   "de": "Fehler (vom Endwert; Richtwert ±{tol} %, blockiert das Speichern nicht)",
-   "de_of": "9f7a07a3"
+   "zh": "误差（占满量程；±{tol} % 只作参考，超了也能存）",
+   "en": "Error (of full scale; ±{tol} % is for reference only, you can still save)",
+   "en_of": "6d9d5fc3",
+   "de": "Fehler (vom Endwert; ±{tol} % nur als Richtwert, Speichern bleibt möglich)",
+   "de_of": "6d9d5fc3"
   },
   "full.crit": {
    "zh": "判据",
@@ -8984,11 +9166,18 @@
    "de_of": "c28373aa"
   },
   "cfg.crit.relay": {
-   "zh": "勾了的几路对应的 DO 一直开着，继电器触点接到标准机 DI；标准机数到的每路实际开合次数要等于设定次数，板子自己报的次数不算。不过时到研发测试里单独检查 DO、继电器。",
-   "en": "The DO of each ticked relay stays on and the relay's contact feeds the reference board's DI; the cycles the reference board counts on each relay must equal the set number, the board's own count does not count. If it fails, check the DO and the relay on their own in R&D.",
-   "en_of": "4dfe6b5c",
-   "de": "Der DO jedes angehakten Relais bleibt an, der Relaiskontakt führt auf einen DI der Referenzplatine; die von der Referenzplatine gezählten Schaltspiele jedes Relais müssen der eingestellten Anzahl entsprechen, die eigene Zählung der Platine zählt nicht. Bei Fehlschlag DO und Relais in F&E einzeln prüfen.",
-   "de_of": "4dfe6b5c"
+   "zh": "勾了的几路对应的 DO 一直开着，继电器触点接到标准机 DI；标准机数到的每路实际开合次数要等于设定次数，板子自己报的次数不算。不过时分不清是 DO 坏还是继电器坏，要单独检查 DO、继电器。",
+   "en": "The DO of each ticked relay stays on and the relay's contact feeds the reference board's DI; the cycles the reference board counts on each relay must equal the set number, the board's own count does not count. A failure does not tell a broken DO from a broken relay: check each on its own.",
+   "en_of": "505f79f1",
+   "de": "Der DO jedes angehakten Relais bleibt an, der Relaiskontakt führt auf einen DI der Referenzplatine; die von der Referenzplatine gezählten Schaltspiele jedes Relais müssen der eingestellten Anzahl entsprechen, die eigene Zählung der Platine zählt nicht. Ein Fehlschlag unterscheidet nicht zwischen defektem DO und defektem Relais: beide einzeln prüfen.",
+   "de_of": "505f79f1"
+  },
+  "cfg.crit.relay_loop": {
+   "zh": "勾了的几路对应的 DO 一直开着，继电器触点接到本板 DI；本板 DI 数到的每路实际开合次数要等于设定次数，板子自己报的次数不算。DI、DO 不正常时继电器全算故障。",
+   "en": "The DO of each ticked relay stays on and the relay's contact feeds this board's DI; the cycles this board's DI counts on each relay must equal the set number, the board's own count does not count. If DI or DO is broken, every relay counts as faulty.",
+   "en_of": "b495f8ce",
+   "de": "Der DO jedes angehakten Relais bleibt an, der Relaiskontakt führt auf einen DI dieser Platine; die von diesem DI gezählten Schaltspiele jedes Relais müssen der eingestellten Anzahl entsprechen, die eigene Zählung der Platine zählt nicht. Sind DI oder DO defekt, gelten alle Relais als fehlerhaft.",
+   "de_of": "b495f8ce"
   },
   "lib.ask.din_level": {
    "zh": "把 24 V 接到 {ch}，只接这一路",
@@ -9341,11 +9530,18 @@
    "de_of": "9c402fcb"
   },
   "cfg.crit.dout_chain": {
-   "zh": "继电器全吸合，DO1–6 经继电器触点、DO7、DO8 直接接标准机 DI1–8：逐路只开一路，标准机只有对应那一路读到高才对；最后全关再比一次，不判电压。不过时到研发测试里单独检查 DO、继电器。",
-   "en": "All relays closed; DO1–6 reach the reference board's DI1–6 through the relay contacts, DO7 and DO8 go straight to DI7 and DI8: one output on at a time, and only the matching input on the reference board may read high; then all off and compared once more. No voltage is judged. If it fails, check the DO and the relay on their own in R&D.",
-   "en_of": "fba46328",
-   "de": "Alle Relais geschlossen; DO1–6 gehen über die Relaiskontakte auf DI1–6 der Referenzplatine, DO7 und DO8 direkt auf DI7 und DI8: jeweils ein Ausgang an, und nur der zugehörige Eingang der Referenzplatine darf High lesen; danach alle aus und noch einmal verglichen. Keine Spannung wird bewertet. Bei Fehlschlag DO und Relais in F&E einzeln prüfen.",
-   "de_of": "fba46328"
+   "zh": "继电器全吸合，DO1–6 经继电器触点、DO7、DO8 直接接标准机 DI1–8：逐路只开一路，标准机只有对应那一路读到高才对；最后全关再比一次，不判电压。不过时分不清是 DO 坏还是继电器坏，要单独检查 DO、继电器。",
+   "en": "All relays closed; DO1–6 reach the reference board's DI1–6 through the relay contacts, DO7 and DO8 go straight to DI7 and DI8: one output on at a time, and only the matching input on the reference board may read high; then all off and compared once more. No voltage is judged. A failure does not tell a broken DO from a broken relay: check each on its own.",
+   "en_of": "5cad7461",
+   "de": "Alle Relais geschlossen; DO1–6 gehen über die Relaiskontakte auf DI1–6 der Referenzplatine, DO7 und DO8 direkt auf DI7 und DI8: jeweils ein Ausgang an, und nur der zugehörige Eingang der Referenzplatine darf High lesen; danach alle aus und noch einmal verglichen. Keine Spannung wird bewertet. Ein Fehlschlag unterscheidet nicht zwischen defektem DO und defektem Relais: beide einzeln prüfen.",
+   "de_of": "5cad7461"
+  },
+  "cfg.crit.dout_loop": {
+   "zh": "继电器全吸合，DO1–6 经继电器触点、DO7、DO8 直接接本板 DI1–8：逐路只开一路，本板只有对应那一路读到高才对；最后全关再比一次，不判电压。不过时分不清是 DO、DI 还是继电器坏。",
+   "en": "All relays closed; DO1–6 reach this board's DI1–6 through the relay contacts, DO7 and DO8 go straight to DI7 and DI8: one output on at a time, and only the matching input may read high; then all off and compared once more. No voltage is judged. A failure does not tell a broken DO, DI or relay apart.",
+   "en_of": "713af2ec",
+   "de": "Alle Relais geschlossen; DO1–6 gehen über die Relaiskontakte auf DI1–6 dieser Platine, DO7 und DO8 direkt auf DI7 und DI8: jeweils ein Ausgang an, und nur der zugehörige Eingang darf High lesen; danach alle aus und noch einmal verglichen. Keine Spannung wird bewertet. Ein Fehlschlag unterscheidet nicht zwischen defektem DO, DI oder Relais.",
+   "de_of": "713af2ec"
   },
   "cfg.run.chain_first": {
    "zh": "先单独跑一遍，再让继电器和其余项一起跑满时长：DO 和继电器在同一条链上，不能同时跑。",
@@ -9362,11 +9558,11 @@
    "de_of": "0fd6a8a4"
   },
   "lib.err.bad_peer": {
-   "zh": "研发测试不用标准机：「{item}」请由人来测。",
-   "en": "R&D does not use the reference board: test \"{item}\" by hand.",
-   "en_of": "498ff6f4",
-   "de": "F&E nutzt keine Referenzplatine: „{item}“ von Hand prüfen.",
-   "de_of": "498ff6f4"
+   "zh": "「{item}」和「{other}」接在同一组线束上：一个选了回环线束，另一个也只能是回环线束。",
+   "en": "\"{item}\" and \"{other}\" sit on one harness: when one is on the loop-back harness, the other must be too.",
+   "en_of": "80bbc462",
+   "de": "„{item}“ und „{other}“ hängen am selben Kabelbaum: Ist eines auf dem Rückschleifen-Kabelbaum, muss es das andere auch sein.",
+   "de_of": "80bbc462"
   },
   "relay.crit.rd": {
    "zh": "每路负载反馈的实际开合次数要等于设定次数，跑完由你数了填；板子自己报的次数不算。",
@@ -9600,11 +9796,11 @@
    "de_of": "6ac874fb"
   },
   "refpg.ai_frames": {
-   "zh": "每点平均帧数",
-   "en": "Frames averaged per point",
-   "en_of": "594281b4",
-   "de": "Gemittelte Frames je Punkt",
-   "de_of": "594281b4"
+   "zh": "每点取几次读数平均",
+   "en": "Readings averaged per point",
+   "en_of": "01b05c7b",
+   "de": "Gemittelte Messwerte je Punkt",
+   "de_of": "01b05c7b"
   },
   "refpg.col.dutch": {
    "zh": "被测板这一路",
@@ -9698,11 +9894,11 @@
    "de_of": "520ab58d"
   },
   "refpg.di_settle": {
-   "zh": "DI 去抖（帧）",
-   "en": "DI debounce (frames)",
-   "en_of": "748d0f40",
-   "de": "DI-Entprellung (Frames)",
-   "de_of": "748d0f40"
+   "zh": "DI 连续几次读到同一电平才算",
+   "en": "DI: same level this many reads in a row to count",
+   "en_of": "94159fb9",
+   "de": "DI: so viele gleiche Lesungen in Folge, damit es zählt",
+   "de_of": "94159fb9"
   },
   "refpg.do_hold": {
    "zh": "DO 逐路每路保持（ms）",
@@ -9894,11 +10090,11 @@
    "de_of": "26b238cb"
   },
   "refpg.note.only_fixture": {
-   "zh": "标准机只在工装完整测试里用；研发测试全人工，不接标准机。",
-   "en": "The reference board is used only in the full fixture test; R&D is done by hand without it.",
-   "en_of": "24a57f1a",
-   "de": "Die Referenzplatine wird nur in der vollständigen Vorrichtungsprüfung benutzt; F&E läuft von Hand ohne sie.",
-   "de_of": "24a57f1a"
+   "zh": "只有测试方式或接法选了「标准机」的项才用标准机。",
+   "en": "Only items whose test method or wiring is \"reference board\" use the reference board.",
+   "en_of": "028538bf",
+   "de": "Nur Prüfpunkte, deren Prüfmethode oder Verdrahtung „Referenzplatine“ ist, nutzen die Referenzplatine.",
+   "de_of": "028538bf"
   },
   "refpg.note.digital": {
    "zh": "数字量默认被测板 DOn 接标准机 DIn（DO1–6 经被测板继电器 RY1–6）、标准机 DOn 接被测板 DIn；「经过」可选直连或某个继电器，实际接法不同就在上面改。测 DO 时继电器吸合，测继电器时 DO 持续高。",
@@ -10013,11 +10209,11 @@
    "de_of": "8f868c32"
   },
   "go.stagecfg.subst.none": {
-   "zh": "没有本板自回环，工装测试里测不了：接上标准机，或在这一步的配置里取消勾选",
-   "en": "There is no self-loop on the board, so the fixture tests cannot run it: connect the reference board, or untick it in this step's configuration",
-   "en_of": "a7c29199",
-   "de": "Es gibt keine Eigenschleife auf der Platine, die Vorrichtungsprüfungen können es nicht prüfen: Referenzplatine anschließen oder in der Konfiguration dieses Schritts abwählen",
-   "de_of": "a7c29199"
+   "zh": "没接标准机，测不了：接上标准机，或把测试方式改成回环线束，或取消勾选",
+   "en": "No reference board, so it cannot run: connect the reference board, switch the test method to the loop-back harness, or untick it",
+   "en_of": "088aded0",
+   "de": "Keine Referenzplatine, daher nicht prüfbar: Referenzplatine anschließen, Prüfmethode auf Rückschleifen-Kabelbaum stellen oder abwählen",
+   "de_of": "088aded0"
   },
   "refpg.p.ctrl": {
    "zh": "控制口",
@@ -10580,11 +10776,11 @@
    "de_of": "1c6bb0d0"
   },
   "ana.meas_hint_ai": {
-   "zh": "点这一块的「开始」才读，开始时读板上 k、b。两路都测：把信号源调到目标值并填进来，目标值随时可改，误差和对错当场算（每路 ±1 % 满量程）；点「停止」或离开这一页时两路记结果。",
-   "en": "Reads only after 'Start' on this block, which also reads the board's k, b. Both channels are tested: set the source to the target and type it in; the target can change any time, the error and the verdict follow at once (±1 % of full scale). 'Stop' or leaving this page keeps both channels' results.",
-   "en_of": "5ed1d538",
-   "de": "Liest erst nach „Start“ in diesem Block, das auch k, b der Platine liest. Beide Kanäle werden geprüft: die Quelle auf den Sollwert stellen und ihn eintragen; der Sollwert ist jederzeit änderbar, Abweichung und Urteil folgen sofort (±1 % vom Endwert). „Stopp“ oder Verlassen der Seite hält die Ergebnisse beider Kanäle fest.",
-   "de_of": "5ed1d538"
+   "zh": "点这一块的「开始」才读，开始时读板上 k、b。两路都测：用万用表量 AI 端子上的实际值，填进来，随时可改，误差和对错当场算（每路 ±1 % 满量程）；点「停止」或离开这一页时两路记结果。",
+   "en": "Reads only after 'Start' on this block, which also reads the board's k, b. Both channels are tested: measure the actual value at the AI terminal with a meter and type it in; it can change any time, the error and the verdict follow at once (±1 % of full scale). 'Stop' or leaving this page keeps both channels' results.",
+   "en_of": "46038743",
+   "de": "Liest erst nach „Start“ in diesem Block, das auch k, b der Platine liest. Beide Kanäle werden geprüft: den Istwert an der AI-Klemme mit einem Messgerät messen und eintragen; jederzeit änderbar, Abweichung und Urteil folgen sofort (±1 % vom Endwert). „Stopp“ oder Verlassen der Seite hält die Ergebnisse beider Kanäle fest.",
+   "de_of": "46038743"
   },
   "ana.meas_hint_ao": {
    "zh": "两路都填目标值，点「开始」：读板上 k、b，板子按 k、b 输出各自的目标值，输出中改目标值当场重出。用表量端子，把读数填进实际值，随时可改，误差和对错当场算。点「停止」或离开这一页时两路回 0、记结果。",
@@ -10629,25 +10825,25 @@
    "de_of": "292577ce"
   },
   "dio.quad_hint_live": {
-   "zh": "读取时四组计数随脉冲实时变。勾要测的组，手动送脉冲，把送了几步填进来，对上没有当场标出；可清零。点「停止读取」或离开这一页时按勾了的组记结果，漏数不是 0 算不对。",
-   "en": "While reading, the four counts follow the pulses live. Tick the groups to test, send pulses by hand and type how many steps you sent; the match is marked at once; Reset starts from 0. 'Stop reading' or leaving this page keeps the ticked groups' results; missed steps fail them.",
-   "en_of": "2018de86",
-   "de": "Beim Lesen folgen die vier Zählerstände den Impulsen live. Zu prüfende Gruppen anhaken, von Hand Impulse geben und die Schrittzahl eintragen; die Übereinstimmung wird sofort markiert; Nullen beginnt bei 0. „Lesen stoppen“ oder Verlassen der Seite hält die Ergebnisse der angehakten Gruppen fest; verpasste Schritte lassen sie durchfallen.",
-   "de_of": "2018de86"
+   "zh": "读取时四组计数随脉冲实时变。A 或 B 变一次算 1 步，1 个完整脉冲 = 4 步。勾要测的组，手动送脉冲，把送了几步填进来，对上没有当场标出；可清零。点「停止读取」或离开这一页时按勾了的组记结果，漏数不是 0 算不对。",
+   "en": "While reading, the four counts follow the pulses live. A or B changing once = 1 step; one full pulse = 4 steps. Tick the groups to test, send pulses by hand and type how many steps you sent; the match is marked at once; Reset starts from 0. 'Stop reading' or leaving this page keeps the ticked groups' results; missed steps fail them.",
+   "en_of": "4bbbe071",
+   "de": "Beim Lesen folgen die vier Zählerstände den Impulsen live. A oder B wechselt einmal = 1 Schritt; ein voller Impuls = 4 Schritte. Zu prüfende Gruppen anhaken, von Hand Impulse geben und die Schrittzahl eintragen; die Übereinstimmung wird sofort markiert; Nullen beginnt bei 0. „Lesen stoppen“ oder Verlassen der Seite hält die Ergebnisse der angehakten Gruppen fest; verpasste Schritte lassen sie durchfallen.",
+   "de_of": "4bbbe071"
   },
   "dio.load_hint_live": {
-   "zh": "勾要测的路，点「输出」：只有勾了的路满占空比开着。量 24 V 电源和端子之间的压降填进「测量值」，按「压降上限」标对错（清空就只记录），没填的路不判。点「停止输出」或离开这一页时八路全关，按勾了且填了的路记结果。",
-   "en": "Tick the channels and press 'Output': only the ticked ones are on at full duty. Measure the drop between the 24 V supply and the terminal and type it under 'Measured'; it is marked against 'Drop limit' (empty: only recorded), a blank channel is not judged. 'Stop output' or leaving the page turns all eight off and keeps the results of the ticked channels that have a value.",
-   "en_of": "e1257eb4",
-   "de": "Kanäle anhaken und „Ausgeben“ drücken: nur die angehakten sind voll eingeschaltet. Den Abfall zwischen 24-V-Versorgung und Klemme messen und unter „Messwert“ eintragen; er wird gegen „Grenze Spannungsabfall“ markiert (leer: nur festgehalten), ein leerer Kanal wird nicht bewertet. „Ausgabe stoppen“ oder Verlassen der Seite schaltet alle acht aus und hält die Ergebnisse der angehakten Kanäle mit Wert fest.",
-   "de_of": "e1257eb4"
+   "zh": "勾要测的路，点「输出」，勾了的路一直开着。\n「测量值」填的数 = 供电电压 − DO 端子电压。例：供电 20 V，端子量到 19.9 V，填 0.1。也可以万用表一支表笔接电源正极、一支接 DO 端子，读数直接填。\n这个数 ≤「压降上限」算过；上限清空就只记录不判。没填的路不判。\n点「停止输出」或离开这一页时八路全关，勾了且填了的路记结果。",
+   "en": "Tick the channels and press 'Output'; the ticked ones stay on.\nThe number under 'Measured' = supply voltage − DO terminal voltage. Example: supply 20 V, terminal 19.9 V: type 0.1. Or put one meter probe on the supply + and the other on the DO terminal and type the reading.\nIt passes when ≤ 'Drop limit'; an empty limit only records. A blank channel is not judged.\n'Stop output' or leaving the page turns all eight off and records the ticked channels that have a value.",
+   "en_of": "bc48fa69",
+   "de": "Kanäle anhaken und „Ausgeben“ drücken; die angehakten bleiben an.\nDie Zahl unter „Messwert“ = Versorgungsspannung − Spannung an der DO-Klemme. Beispiel: Versorgung 20 V, Klemme 19,9 V: 0,1 eintragen. Oder eine Messspitze an Versorgung +, die andere an die DO-Klemme, und den Messwert eintragen.\nBestanden, wenn ≤ „Grenze Spannungsabfall“; leere Grenze: nur festgehalten. Ein leerer Kanal wird nicht bewertet.\n„Ausgabe stoppen“ oder Verlassen der Seite schaltet alle acht aus und hält die angehakten Kanäle mit Wert fest.",
+   "de_of": "bc48fa69"
   },
   "dio.blink_hint_live": {
-   "zh": "勾要测的路，点「输出」：勾了的路翻够次数后自己停。把每路数到几次填进来，按判据标对错。点「停止输出」或离开这一页时按勾了的路记结果。",
-   "en": "Tick the channels and press 'Output': the ticked ones toggle the set number of times and stop. Type how many toggles you counted on each; it is marked against the criterion. 'Stop output' or leaving the page keeps the ticked channels' results.",
-   "en_of": "6123ba9a",
-   "de": "Kanäle anhaken und „Ausgeben“ drücken: die angehakten schalten die festgelegte Anzahl um und hören auf. Pro Kanal die gezählten Umschaltungen eintragen; sie werden gegen das Kriterium markiert. „Ausgabe stoppen“ oder Verlassen der Seite hält die Ergebnisse der angehakten Kanäle fest.",
-   "de_of": "6123ba9a"
+   "zh": "勾要测的路，点「输出」：勾了的路翻够次数后自己停。开→关、关→开各算 1 次，灯亮 3 次就是 6 次。把每路数到几次填进来，按判据标对错。点「停止输出」或离开这一页时按勾了的路记结果。",
+   "en": "Tick the channels and press 'Output': the ticked ones toggle the set number of times and stop. Each on→off or off→on counts 1, so lit 3 times = 6. Type how many you counted on each; it is marked against the criterion. 'Stop output' or leaving the page keeps the ticked channels' results.",
+   "en_of": "bd4c261f",
+   "de": "Kanäle anhaken und „Ausgeben“ drücken: die angehakten schalten die festgelegte Anzahl um und hören auf. Jedes Ein→Aus oder Aus→Ein zählt 1, 3-mal geleuchtet = 6. Pro Kanal die gezählte Anzahl eintragen; sie wird gegen das Kriterium markiert. „Ausgabe stoppen“ oder Verlassen der Seite hält die Ergebnisse der angehakten Kanäle fest.",
+   "de_of": "bd4c261f"
   },
   "dio.blink_now": {
    "zh": "板子已翻 {n} / {of} 次",
@@ -10657,11 +10853,11 @@
    "de_of": "e7228c7d"
   },
   "dio.pwm_hint_live": {
-   "zh": "只在研发测试。勾要输出的路，每路填频率和占空比，点「输出」；用示波器看，每路选对不对。点「停止输出」或离开这一页时八路全关，按勾了的路记结果。",
-   "en": "R&D test only. Tick the channels, give each a frequency and duty and press 'Output'; look on the scope and pick right or wrong per channel. 'Stop output' or leaving the page turns all eight off and keeps the ticked channels' results.",
-   "en_of": "d12a0404",
-   "de": "Nur im Entwicklungstest. Kanäle anhaken, je Frequenz und Tastverhältnis eintragen und „Ausgeben“ drücken; am Oszilloskop ansehen und je Kanal richtig oder falsch wählen. „Ausgabe stoppen“ oder Verlassen der Seite schaltet alle acht aus und hält die Ergebnisse der angehakten Kanäle fest.",
-   "de_of": "d12a0404"
+   "zh": "勾要输出的路，每路填频率和占空比，点「输出」；用示波器看，每路选对不对。点「停止输出」或离开这一页时八路全关，按勾了的路记结果。",
+   "en": "Tick the channels, give each a frequency and duty and press 'Output'; look on the scope and pick right or wrong per channel. 'Stop output' or leaving the page turns all eight off and keeps the ticked channels' results.",
+   "en_of": "f346443a",
+   "de": "Kanäle anhaken, je Frequenz und Tastverhältnis eintragen und „Ausgeben“ drücken; am Oszilloskop ansehen und je Kanal richtig oder falsch wählen. „Ausgabe stoppen“ oder Verlassen der Seite schaltet alle acht aus und hält die Ergebnisse der angehakten Kanäle fest.",
+   "de_of": "f346443a"
   },
   "dio.col.scope": {
    "zh": "示波器上看",
@@ -11902,6 +12098,13 @@
    "de": "Externes Messgerät",
    "de_of": "542c6bdf"
   },
+  "lib.peer.self": {
+   "zh": "回环线束",
+   "en": "Loop-back harness",
+   "en_of": "a57be907",
+   "de": "Rückschleifen-Kabelbaum",
+   "de_of": "a57be907"
+  },
   "param.high": {
    "zh": "该为高的 DI（如 1,3；全低填 none）",
    "en": "DIs that should read high (e.g. 1,3; none if all low)",
@@ -12154,13 +12357,6 @@
    "de": "Zyklisch schalten",
    "de_of": "94394e2c"
   },
-  "cfg.src_both": {
-   "zh": "对端：每一项写着用标准机、上位机还是外部仪器（工装测试不问人）",
-   "en": "Peer: each item says whether it uses the reference board, this PC or an outside instrument (the fixture tests ask nobody)",
-   "en_of": "943a3d3e",
-   "de": "Gegenstelle: Bei jeder Prüfung steht, ob sie das Referenzgerät, diesen PC oder ein externes Messgerät nutzt (die Vorrichtungstests fragen niemanden)",
-   "de_of": "943a3d3e"
-  },
   "cfg.run.expect_once": {
    "zh": "采样 3 秒，每一帧都按设定值判，第一次不符就判不过。",
    "en": "Samples for 3 s and judges every frame against the set values; the first mismatch fails it.",
@@ -12176,11 +12372,18 @@
    "de_of": "756ba737"
   },
   "cfg.method": {
-   "zh": "对端",
-   "en": "Peer",
-   "en_of": "58e5dbe7",
-   "de": "Gegenstelle",
-   "de_of": "58e5dbe7"
+   "zh": "测试方式",
+   "en": "Test method",
+   "en_of": "8ed016b1",
+   "de": "Prüfmethode",
+   "de_of": "8ed016b1"
+  },
+  "cfg.relay_loop": {
+   "zh": "回环线束：继电器触点接本板 DI，由本板 DI 数开合次数。DI、DO 要先正常，否则继电器全算故障。",
+   "en": "Loop-back harness: the relay contacts go to this board's DI, which counts the cycles. DI and DO must work first; otherwise every relay counts as faulty.",
+   "en_of": "893c299f",
+   "de": "Rückschleifen-Kabelbaum: Die Relaiskontakte gehen auf die DI dieser Platine, die die Schaltspiele zählen. DI und DO müssen zuerst funktionieren, sonst gelten alle Relais als fehlerhaft.",
+   "de_of": "893c299f"
   },
   "wire.label": {
    "zh": "接法",
@@ -12764,11 +12967,11 @@
    "de_of": "8ba0fb39"
   },
   "line.note.wire": {
-   "zh": "人把本工位那套线接到板子上，软件一根一根认：控制口按转换器序列号认，板子 USB 按 UID 算出的序列号认，网口用板子报的 IP，标准机按它的 UID。认全了自动开始第 ① 步，不用点「接好了」。",
-   "en": "Connect this station's cables to the board; the software finds them one by one: the control port by the adapter's serial number, the board USB by the serial worked out from the UID, Ethernet by the IP the board reports, the reference board by its UID. Once all are found step ① starts by itself.",
-   "en_of": "3e52e094",
-   "de": "Die Kabel dieses Platzes an das Board stecken; die Software erkennt sie einzeln: Steuerport über die Adapter-Seriennummer, Board-USB über die aus der UID berechnete Seriennummer, Ethernet über die gemeldete IP, das Referenzboard über seine UID. Sind alle erkannt, startet Schritt ① von selbst.",
-   "de_of": "3e52e094"
+   "zh": "人把本工位那套线接到板子上，软件一根一根认：控制口按转换器序列号认，板子 USB 按 UID 算出的序列号认，网口用板子报的 IP，标准机按它的 UID。认全了方块停在「接好了」，点「开始」才做第 ① 步。",
+   "en": "Connect this station's cables to the board; the software finds them one by one: the control port by the adapter's serial number, the board USB by the serial worked out from the UID, Ethernet by the IP the board reports, the reference board by its UID. Once all are found the tile shows \"Wired\"; step ① starts when you press Start.",
+   "en_of": "d66fde60",
+   "de": "Die Kabel dieses Platzes an das Board stecken; die Software erkennt sie einzeln: Steuerport über die Adapter-Seriennummer, Board-USB über die aus der UID berechnete Seriennummer, Ethernet über die gemeldete IP, das Referenzboard über seine UID. Sind alle erkannt, zeigt die Kachel „Verkabelt“; Schritt ① beginnt erst, wenn „Start“ gedrückt wird.",
+   "de_of": "d66fde60"
   },
   "line.note.1": {
    "zh": "按模板里勾的端口和测试项自动跑，一项接一项；全部合格就自动提交，第一项不合格就停、亮板上 LED3，后面的项记「没跑」。",
@@ -12980,12 +13183,131 @@
    "de": "Diese Vorlage verwenden",
    "de_of": "274d0c6c"
   },
+  "line.tpl.export": {
+   "zh": "导出",
+   "en": "Export",
+   "en_of": "18889679",
+   "de": "Exportieren",
+   "de_of": "18889679"
+  },
+  "line.tpl.import": {
+   "zh": "导入",
+   "en": "Import",
+   "en_of": "60e2bcad",
+   "de": "Importieren",
+   "de_of": "60e2bcad"
+  },
+  "line.tpl.import_confirm": {
+   "zh": "导入会把这台电脑的 AI / AO 档位和判据方案换成文件里的；模板另存一份，不覆盖原来的。继续吗？",
+   "en": "Importing replaces this PC's AI / AO ranges and criteria plan with the ones in the file; the template is saved as a copy and nothing existing is overwritten. Go ahead?",
+   "en_of": "25a9aa66",
+   "de": "Der Import ersetzt die AI-/AO-Bereiche und den Bewertungsplan dieses PCs durch die aus der Datei; die Vorlage wird als Kopie gespeichert, nichts Vorhandenes wird überschrieben. Fortfahren?",
+   "de_of": "25a9aa66"
+  },
+  "line.tpl.import_suffix": {
+   "zh": "（导入）",
+   "en": " (imported)",
+   "en_of": "bac20481",
+   "de": " (importiert)",
+   "de_of": "bac20481"
+  },
   "go.tpl.failed": {
    "zh": "模板没存上：{detail}",
    "en": "The template was not saved: {detail}",
    "en_of": "3c61a66d",
    "de": "Die Vorlage wurde nicht gespeichert: {detail}",
    "de_of": "3c61a66d"
+  },
+  "go.tpl.import.not_ours": {
+   "zh": "这个文件不是 PortTool 导出的模板，什么都没改",
+   "en": "This file is not a template exported by PortTool; nothing was changed",
+   "en_of": "6b89e260",
+   "de": "Diese Datei ist keine von PortTool exportierte Vorlage; nichts wurde geändert",
+   "de_of": "6b89e260"
+  },
+  "go.tpl.import.newer": {
+   "zh": "这个文件是更新版本的 PortTool 导出的，这一版读不了，什么都没改",
+   "en": "This file was exported by a newer PortTool that this one cannot read; nothing was changed",
+   "en_of": "d68f7e09",
+   "de": "Diese Datei stammt von einem neueren PortTool, das diese Version nicht lesen kann; nichts wurde geändert",
+   "de_of": "d68f7e09"
+  },
+  "go.tpl.import.no_template": {
+   "zh": "文件里没有模板名字或版本，什么都没改",
+   "en": "The file has no template name or version; nothing was changed",
+   "en_of": "8c11d93f",
+   "de": "Die Datei enthält keinen Vorlagennamen oder keine Version; nichts wurde geändert",
+   "de_of": "8c11d93f"
+  },
+  "go.tpl.import.bad_cfg": {
+   "zh": "文件里的模板配置不对：{detail}。什么都没改",
+   "en": "The template settings in the file are wrong: {detail}. Nothing was changed",
+   "en_of": "2617eaea",
+   "de": "Die Vorlageneinstellungen in der Datei sind falsch: {detail}. Nichts wurde geändert",
+   "de_of": "2617eaea"
+  },
+  "go.tpl.import.bad_ranges": {
+   "zh": "文件里的档位不对：{channel} 不能是「{range}」。什么都没改",
+   "en": "A range in the file is wrong: {channel} cannot be \"{range}\". Nothing was changed",
+   "en_of": "e7cab811",
+   "de": "Ein Bereich in der Datei ist falsch: {channel} kann nicht „{range}“ sein. Nichts wurde geändert",
+   "de_of": "e7cab811"
+  },
+  "go.tpl.import.bad_plan": {
+   "zh": "文件里的判据方案读不了：{detail}。什么都没改",
+   "en": "The criteria plan in the file cannot be read: {detail}. Nothing was changed",
+   "en_of": "1779d30f",
+   "de": "Der Bewertungsplan in der Datei ist nicht lesbar: {detail}. Nichts wurde geändert",
+   "de_of": "1779d30f"
+  },
+  "go.tpl.import.busy": {
+   "zh": "有工位正在测试，测完再导入；什么都没改",
+   "en": "A station is testing; import once it is done. Nothing was changed",
+   "en_of": "58f333b6",
+   "de": "Ein Arbeitsplatz testet gerade; nach dem Test importieren. Nichts wurde geändert",
+   "de_of": "58f333b6"
+  },
+  "go.tpl.import.tpl_same": {
+   "zh": "模板「{name}」v{ver}：这台电脑已有一样的，没有另存",
+   "en": "Template \"{name}\" v{ver}: this PC already has the same one, no copy made",
+   "en_of": "901ab728",
+   "de": "Vorlage „{name}“ v{ver}: dieser PC hat schon dieselbe, keine Kopie angelegt",
+   "de_of": "901ab728"
+  },
+  "go.tpl.import.tpl_new": {
+   "zh": "模板：另存为「{name}」，原来的模板没动",
+   "en": "Template: saved as \"{name}\"; existing templates are unchanged",
+   "en_of": "234ec986",
+   "de": "Vorlage: gespeichert als „{name}“; vorhandene Vorlagen bleiben unverändert",
+   "de_of": "234ec986"
+  },
+  "go.tpl.import.plan_same": {
+   "zh": "判据方案 {file}：这台电脑已有一样的，已选用",
+   "en": "Criteria plan {file}: this PC already has the same one; it is now in use",
+   "en_of": "e7b33c43",
+   "de": "Bewertungsplan {file}: dieser PC hat schon denselben; er wird jetzt verwendet",
+   "de_of": "e7b33c43"
+  },
+  "go.tpl.import.plan_new": {
+   "zh": "判据方案 {file}：已放进 plans 文件夹并选用",
+   "en": "Criteria plan {file}: put in the plans folder and now in use",
+   "en_of": "97d2634d",
+   "de": "Bewertungsplan {file}: in den Ordner plans gelegt und wird jetzt verwendet",
+   "de_of": "97d2634d"
+  },
+  "go.tpl.import.plan_renamed": {
+   "zh": "判据方案：这台电脑已有一个不一样的 {was}，导入的存成 {file} 并选用",
+   "en": "Criteria plan: this PC already has a different {was}, so the imported one was saved as {file} and is now in use",
+   "en_of": "6c02ddb2",
+   "de": "Bewertungsplan: dieser PC hat schon ein anderes {was}; der importierte wurde als {file} gespeichert und wird jetzt verwendet",
+   "de_of": "6c02ddb2"
+  },
+  "go.tpl.import.ranges": {
+   "zh": "AI / AO 档位：已换成文件里的",
+   "en": "AI / AO ranges: replaced with the ones in the file",
+   "en_of": "52bd2375",
+   "de": "AI-/AO-Bereiche: durch die aus der Datei ersetzt",
+   "de_of": "52bd2375"
   },
   "tpl.age.grp.nowire": {
    "zh": "不用接线",
@@ -13002,53 +13324,81 @@
    "de_of": "0a48ede5"
   },
   "tpl.age.grp.peer": {
-   "zh": "要对端（没回应，超时算不合格）",
-   "en": "Needs a far end (no answer in time fails)",
-   "en_of": "a375047f",
-   "de": "Braucht eine Gegenstelle (keine Antwort rechtzeitig = nicht bestanden)",
-   "de_of": "a375047f"
-  },
-  "tpl.age.eth_loop": {
-   "zh": "网口芯片内部回环：网口 PHY 自己发、自己收",
-   "en": "Ethernet chip loop-back: the PHY sends and receives by itself",
-   "en_of": "5ef441c2",
-   "de": "Ethernet-Chip-Rückschleife: der PHY sendet und empfängt selbst",
-   "de_of": "5ef441c2"
+   "zh": "要另接（电阻、交换机、总线、电脑）",
+   "en": "Needs something else connected (resistor, switch, bus, PC)",
+   "en_of": "5c8f6065",
+   "de": "Braucht weiteren Anschluss (Widerstand, Switch, Bus, PC)",
+   "de_of": "5c8f6065"
   },
   "tpl.age.knx": {
-   "zh": "KNX：接老化车上的 KNX 总线收发帧",
-   "en": "KNX: send and receive frames on the aging cart's KNX bus",
-   "en_of": "953f20e7",
-   "de": "KNX: Telegramme auf dem KNX-Bus des Alterungswagens senden und empfangen",
-   "de_of": "953f20e7"
+   "zh": "KNX：接带电源的 KNX 总线，没有总线电源就不勾；老化中只发不判，第 ⑤ 步判",
+   "en": "KNX: connect a powered KNX bus, untick if there is none; only sends during aging, judged in step ⑤",
+   "en_of": "c602662b",
+   "de": "KNX: einen KNX-Bus mit Spannungsversorgung anschließen, ohne ihn abwählen; sendet während der Alterung nur, bewertet in Schritt ⑤",
+   "de_of": "c602662b"
   },
-  "tpl.age.rs485_pair": {
-   "zh": "RS485：和相邻板对接，互发互收",
-   "en": "RS485: wired to the neighbouring board, both send and receive",
-   "en_of": "d8572ee9",
-   "de": "RS485: mit dem Nachbarboard verbunden, beide senden und empfangen",
-   "de_of": "d8572ee9"
+  "tpl.age.rs485": {
+   "zh": "RS485：A/B 间接 120 Ω，板子之间不连；老化中只发不判，第 ⑤ 步判",
+   "en": "RS485: 120 Ω across A/B, boards not wired to each other; only sends during aging, judged in step ⑤",
+   "en_of": "30a7fad3",
+   "de": "RS485: 120 Ω zwischen A/B, Boards nicht miteinander verbunden; sendet während der Alterung nur, bewertet in Schritt ⑤",
+   "de_of": "30a7fad3"
   },
-  "tpl.age.can_pair": {
-   "zh": "CAN：和相邻板对接（两端各 120 Ω），互发互收",
-   "en": "CAN: wired to the neighbouring board (120 Ω at each end), both send and receive",
-   "en_of": "4f64e612",
-   "de": "CAN: mit dem Nachbarboard verbunden (je 120 Ω an beiden Enden), beide senden und empfangen",
-   "de_of": "4f64e612"
+  "tpl.age.can": {
+   "zh": "CAN：CANH/CANL 间接 120 Ω；老化中只发不判，第 ⑤ 步判",
+   "en": "CAN: 120 Ω across CANH/CANL; only sends during aging, judged in step ⑤",
+   "en_of": "c78d7042",
+   "de": "CAN: 120 Ω zwischen CANH/CANL; sendet während der Alterung nur, bewertet in Schritt ⑤",
+   "de_of": "c78d7042"
   },
-  "tpl.age.eth_rj45": {
-   "zh": "网口：插 RJ45 回环插头，自发自收",
-   "en": "Ethernet: an RJ45 loop-back plug, sends and receives itself",
-   "en_of": "e3889056",
-   "de": "Ethernet: RJ45-Rückschleifstecker, sendet und empfängt selbst",
-   "de_of": "e3889056"
+  "tpl.age.eth": {
+   "zh": "网口：接交换机；链路一直在、发送不出错",
+   "en": "Ethernet: connect to a switch; the link stays up and sending has no errors",
+   "en_of": "0f9b67ed",
+   "de": "Ethernet: an einen Switch anschließen; Verbindung bleibt bestehen, Senden ohne Fehler",
+   "de_of": "0f9b67ed"
   },
   "tpl.age.usb": {
-   "zh": "USB：电脑当主机，收发",
-   "en": "USB: the PC as host, send and receive",
-   "en_of": "581d7861",
-   "de": "USB: der PC als Host, senden und empfangen",
-   "de_of": "581d7861"
+   "zh": "USB：",
+   "en": "USB:",
+   "en_of": "48470b57",
+   "de": "USB:",
+   "de_of": "48470b57"
+  },
+  "tpl.age.usb.off": {
+   "zh": "不接",
+   "en": "Not connected",
+   "en_of": "5f180535",
+   "de": "Nicht angeschlossen",
+   "de_of": "5f180535"
+  },
+  "tpl.age.usb.run": {
+   "zh": "USB 陪跑",
+   "en": "USB run-along",
+   "en_of": "bf5847c1",
+   "de": "USB-Mitlauf",
+   "de_of": "bf5847c1"
+  },
+  "tpl.age.usb_note": {
+   "zh": "USB 陪跑：各板经 USB 扩展坞接到老化房外的电脑，那台电脑上的 PortTool 一直读，老化中判；不接：老化中 USB 不运行、不判。第 ⑤ 步照测 USB。",
+   "en": "USB run-along: each board goes through a USB hub to a PC outside the aging room whose PortTool keeps reading; judged during aging. Not connected: USB does not run or get judged during aging. Step ⑤ tests USB either way.",
+   "en_of": "5e67eb6e",
+   "de": "USB-Mitlauf: jedes Board über einen USB-Hub an einen PC außerhalb des Alterungsraums, dessen PortTool ständig liest; während der Alterung bewertet. Nicht angeschlossen: USB läuft während der Alterung nicht und wird nicht bewertet. Schritt ⑤ prüft USB in jedem Fall.",
+   "de_of": "5e67eb6e"
+  },
+  "tpl.age.relay": {
+   "zh": "继电器间隔 (秒)",
+   "en": "Relay interval (s)",
+   "en_of": "4c559455",
+   "de": "Relaisabstand (s)",
+   "de_of": "4c559455"
+  },
+  "tpl.age.relay_note": {
+   "zh": "默认 10；隔多久换下一路继电器合一次，继电器有机械寿命，不宜太勤",
+   "en": "default 10; how often the next relay closes; relays wear out, so not too often",
+   "en_of": "195da006",
+   "de": "Standard 10; wie oft das nächste Relais schließt; Relais verschleißen, also nicht zu oft",
+   "de_of": "195da006"
   },
   "tpl.age.dur": {
    "zh": "老化时长",
@@ -13057,6 +13407,20 @@
    "de": "Alterungsdauer",
    "de_of": "1de9b0fc"
   },
+  "tpl.age.unit.min": {
+   "zh": "分钟",
+   "en": "minutes",
+   "en_of": "28bf227b",
+   "de": "Minuten",
+   "de_of": "28bf227b"
+  },
+  "tpl.age.unit.hour": {
+   "zh": "小时",
+   "en": "hours",
+   "en_of": "99f6904f",
+   "de": "Stunden",
+   "de_of": "99f6904f"
+  },
   "tpl.age.temp_max": {
    "zh": "温度上限 (℃)",
    "en": "Temperature limit (°C)",
@@ -13064,26 +13428,19 @@
    "de": "Temperaturgrenze (°C)",
    "de_of": "7893c1d9"
   },
+  "tpl.age.temp_note": {
+   "zh": "默认 60；只管老化，功能测试照旧用判据方案",
+   "en": "default 60; aging only, the function test keeps the criteria plan's",
+   "en_of": "796ef265",
+   "de": "Standard 60; nur für die Alterung, der Funktionstest nutzt weiter den Bewertungsplan",
+   "de_of": "796ef265"
+  },
   "tpl.note.aging": {
-   "zh": "板子不接电脑，按勾的项一轮轮跑；不合格按端口编号闪 LED3，并记在板子上。",
-   "en": "Without a PC the board runs the ticked items round after round; a failure blinks LED3 by port number and is recorded on the board.",
-   "en_of": "644fb501",
-   "de": "Ohne PC läuft das Board die angehakten Punkte Runde um Runde; ein Fehler blinkt LED3 nach Anschlussnummer und wird auf dem Board gespeichert.",
-   "de_of": "644fb501"
-  },
-  "tpl.why.plan": {
-   "zh": "限值取判据方案",
-   "en": "limits come from the criteria plan",
-   "en_of": "9e472c16",
-   "de": "Grenzwerte kommen aus dem Bewertungsplan",
-   "de_of": "9e472c16"
-  },
-  "tpl.why.fw": {
-   "zh": "固件还没做",
-   "en": "not in the firmware yet",
-   "en_of": "e703b7c3",
-   "de": "noch nicht in der Firmware",
-   "de_of": "e703b7c3"
+   "zh": "板子不接电脑，勾上的项同时一直跑，每 10 s 判一轮；不合格按端口编号闪 LED3，并记在板子上。",
+   "en": "Without a PC the board runs all ticked items at once, judged every 10 s; a failure blinks LED3 by port number and is recorded on the board.",
+   "en_of": "b4a8694b",
+   "de": "Ohne PC läuft das Board alle angehakten Punkte gleichzeitig, bewertet alle 10 s; ein Fehler blinkt LED3 nach Anschlussnummer und wird auf dem Board gespeichert.",
+   "de_of": "b4a8694b"
   },
   "tpl.why.undef": {
    "zh": "还没定义",
@@ -13217,6 +13574,20 @@
    "en_of": "d1191760",
    "de": "Demoprogramm",
    "de_of": "d1191760"
+  },
+  "tpl.user.dur": {
+   "zh": "测试时长",
+   "en": "Test time",
+   "en_of": "7cfbcffc",
+   "de": "Testdauer",
+   "de_of": "7cfbcffc"
+  },
+  "tpl.user.follow": {
+   "zh": "勾了哪些端口和项、测试方式、参数都跟「① 功能测试」一样，这里只能看；要改去 ①。",
+   "en": "Which ports and items are ticked, the test methods and the parameters are the same as in 「① Functional test」; here they can only be viewed. Change them in ①.",
+   "en_of": "1e451c34",
+   "de": "Angekreuzte Ports und Punkte, Testarten und Parameter sind dieselben wie in „① Funktionstest“; hier nur zur Ansicht. Ändern in ①.",
+   "de_of": "1e451c34"
   },
   "conn.wiring": {
    "zh": "接线",

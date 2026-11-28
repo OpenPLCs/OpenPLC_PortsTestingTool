@@ -38,6 +38,7 @@ function anaPortCard(port) {
   card.appendChild(anaRangesBlock(p, chans));
   card.appendChild(anaCalBlock(p, chans));
   card.appendChild(anaMeasBlock(p, chans));
+  infoButton(card, hd, "port:" + p);
   return card;
 }
 
@@ -168,7 +169,7 @@ function anaCalChan(it) {
   const act = T(ao ? "ana.cal.out" : "ana.cal.take");
   const tbl = el("table", "gtab anapts");
   const hr = el("tr");
-  for (const h of [T("ana.col.pt", { u }), T("ana.col.measured"), T("ana.col.err_ref", { tol: CAL_REF_TOL_PCT }), act]) { hr.appendChild(el("th", null, h)); }
+  for (const h of [T("ana.col.pt", { u }), T(ao ? "ana.col.measured_ao" : "ana.col.measured_ai"), T("ana.col.err_ref", { tol: CAL_REF_TOL_PCT }), act]) { hr.appendChild(el("th", null, h)); }
   tbl.appendChild(hr);
   pts.forEach((v, i) => {
     const key = it.id + "|" + i;
@@ -191,7 +192,7 @@ function anaCalChan(it) {
     let meas = null;
     if (!ao && typeof r.raw === "number") { meas = anaNominal(r.raw, c); got.appendChild(el("b", "gotval", anaFmt(meas, u))); }
     if (ao) {
-      const typed = el("input"); typed.className = "pt"; typed.dataset.anagot = key; typed.type = "number"; typed.step = "any";
+      const typed = el("input"); typed.className = "pt"; typed.dataset.anagot = key; typed.type = "text"; typed.inputMode = "decimal";
       typed.disabled = !!anaCardBusy;
       got.appendChild(memoCell(typed, "met|" + key, () => anaTyped[key], x => { anaTyped[key] = x; }));
       typed.onchange = () => { if (!typed.classList.contains("badcell")) { renderRight(); } };
@@ -226,7 +227,7 @@ function anaCalChan(it) {
   fb.disabled = !!anaCardBusy;
   fb.onclick = () => anaFit(it);
   fit.appendChild(fb);
-  fit.appendChild(el("span", "hint", T("ana.fit_method")));
+  fit.appendChild(expl(el("span", "hint", T("ana.fit_method"))));
   const res = anaRes[it.id];
   if (res && res.fit && res.fit.known) {
     fit.appendChild(el("b", "calkb", T("ui.fitBox.final", { k: res.fit.fit.gain.toFixed(5), b: res.fit.fit.offset.toFixed(4), unit: res.fit.unit })));
@@ -401,7 +402,7 @@ function anaMeasBlock(p, chans) {
   const tol = liveTol(p, 1);
   const devHead = tol === undefined ? T("ana.col.dev_pct") : T("ana.col.dev_lim", { tol });
   const heads = p === "ain"
-    ? [T("ana.col.ch"), T("ana.col.kb"), T("lib.live.col.raw_ai"), T("ana.col.conv"), T("ana.col.target"), devHead, T("lib.live.col.match")]
+    ? [T("ana.col.ch"), T("ana.col.kb"), T("lib.live.col.raw_ai"), T("ana.col.conv"), T("ana.col.target_ai"), devHead, T("lib.live.col.match")]
     : [T("ana.col.ch"), T("ana.col.kb"), T("ana.col.target"), T("ana.col.board_out"), T("ana.col.actual"), devHead, T("lib.live.col.match")];
   const tbl = el("table", "gtab anameas");
   const hr = el("tr");
@@ -436,7 +437,7 @@ function anaMeasRow(it, lv) {
   tr.appendChild(el("td", "mono", anaChannel(it)));
   tr.appendChild(el("td", "mono", anaKbText(a, lv))).dataset.anakb = String(ch);
 
-  const tgt = el("input"); tgt.className = "pt"; tgt.type = "number"; tgt.step = "any"; tgt.dataset.anatarget = it.id;
+  const tgt = el("input"); tgt.className = "pt"; tgt.type = "text"; tgt.inputMode = "decimal"; tgt.dataset.anatarget = it.id;
   const def = anaParse(anaDefaultPoints(it))[0];
   if (def !== undefined) { tgt.placeholder = String(def); }
   const ttd = el("td");
@@ -461,7 +462,7 @@ function anaMeasRow(it, lv) {
     const out = typeof a.set === "number" && typeof a.raw === "number" && typeof a.value === "number"
       ? a.raw + " mV → " + a.value.toFixed(a.unit === "mV" ? 0 : 3) + " " + a.unit : "-";
     tr.appendChild(el("td", "mono", out)).dataset.aoval = String(ch);
-    const typed = el("input"); typed.className = "pt"; typed.type = "number"; typed.step = "any"; typed.dataset.anaactual = it.id;
+    const typed = el("input"); typed.className = "pt"; typed.type = "text"; typed.inputMode = "decimal"; typed.dataset.anaactual = it.id;
     const atd = el("td");
     atd.appendChild(memoCell(typed, "act|" + it.id, () => (anaMeas[it.id] || {}).actual, x => { (anaMeas[it.id] = anaMeas[it.id] || {}).actual = x; }));
     typed.addEventListener("input", () => { if (!typed.classList.contains("badcell")) { rdRef("aout", "", ch, (anaMeas[it.id] || {}).actual ?? ""); } });
@@ -567,7 +568,7 @@ function anaNoiseBlock(chans) {
   clr.onclick = () => { anaNoiseClear(); renderRight(); };
   hd.appendChild(clr);
   box.appendChild(hd);
-  box.appendChild(el("div", "hint", T("ana.noise.hint")));
+  box.appendChild(expl(el("div", "hint", T("ana.noise.hint"))));
 
   const tbl = el("table", "gtab ananoisetab");
   const hr = el("tr");

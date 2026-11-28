@@ -65,7 +65,7 @@ func (s *Server) handleItems(w http.ResponseWriter, r *http.Request) {
 			"id": it.ID, "port": it.Port, "channel": it.Channel,
 			"name": m(it.Name), "goal": m(it.Goal), "how": m(it.How),
 			"targets": it.Targets, "params": it.Params, "once": it.Once, "once_rd": it.OnceRD,
-			"stages": it.Stages, "peers": it.ConfigPeers(), "rd_peers": it.RDPeers(), "asks": it.Asks(), "default_off": defaultOff(it),
+			"stages": it.Stages, "peers": it.ConfigPeers(), "loop": it.Offers(ptitems.PeerSelf), "rd_peers": it.RDPeers(), "asks": it.Asks(), "default_off": defaultOff(it),
 			"exclusive": it.Exclusive, "criteria": crit,
 			"ref": it.Ref, "human": it.Human, "live": it.Live, "load": it.Load, "watch_s": it.WatchS, "recover": it.Recover,
 			"choices": it.Choices, "limits": it.Limits, "ranges": it.Ranges,
