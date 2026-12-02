@@ -35,69 +35,45 @@ async function sdfCall(what, path, opt) {
   } finally { sdfBusy = ""; renderRight(); }
 }
 
-function sdfPanel() {
-  const card = el("div", "item anacard sdfcard"); card.dataset.sdfile = "1";
-  const head = el("div", "ih");
-  head.appendChild(el("b", null, T("sdf.title")));
-  head.appendChild(el("span", "sp"));
-  const lb = el("label", null, T("sdf.via") + " ");
-  const sel = el("select"); sel.dataset.sdf = "via";
-  for (const v of ["eth", "usb"]) { const o = el("option", null, T(SDF_VIA[v])); o.value = v; o.selected = v === sdfVia; sel.appendChild(o); }
-  sel.onchange = () => { sdfVia = sel.value; };
-  sel.disabled = !!sdfBusy;
-  lb.appendChild(sel); head.appendChild(lb);
-  card.appendChild(head);
-  card.appendChild(sdfPutBlock());
-  card.appendChild(sdfListBlock());
-  return card;
+// A Preact window (decision 207): the name being typed and the file chosen stay across redraws.
+function SdfPanel() {
+  const busy = !!sdfBusy;
+  return html`<div class="item anacard sdfcard" data-sdfile="1">
+    <div class="ih">
+      <b>${T("sdf.title")}</b><span class="sp"></span>
+      <label>${T("sdf.via") + " "}<select data-sdf="via" disabled=${busy} value=${sdfVia}
+        onChange=${e => { sdfVia = e.currentTarget.value; }}>${["eth", "usb"].map(v => html`<option value=${v}>${T(SDF_VIA[v])}</option>`)}</select></label>
+    </div>
+    <${SdfPut} busy=${busy}/>
+    <${SdfList} busy=${busy}/>
+  </div>`;
 }
 
-function sdfPutBlock() {
-  const blk = el("div", "anablk");
-  const kh = el("div", "khead");
-  kh.appendChild(el("b", null, T("sdf.put.title")));
-  blk.appendChild(kh);
-  blk.appendChild(el("div", "hint", T("sdf.put.what")));
-
-  const row = el("div", "row");
-  row.appendChild(el("span", null, T("sdf.put.file")));
-  const file = el("input"); file.type = "file"; file.dataset.sdf = "file";
-  file.onchange = () => { sdfPick = file.files[0] || null; if (sdfPick && !sdfName) { sdfName = sdfPick.name; } renderRight(); };
-  row.appendChild(file);
-  if (sdfPick) { row.appendChild(el("span", "hint", sdfPick.name + ", " + sdfSize(sdfPick.size))); }
-  row.appendChild(el("span", null, T("sdf.put.name")));
-  const name = el("input"); name.dataset.sdf = "name"; name.value = sdfName; name.style.width = "180px";
-  name.oninput = () => { sdfName = name.value; };
-  name.onchange = () => renderRight();
-  row.appendChild(name);
-  const go = el("button", "primary", T("sdf.put.go")); go.dataset.sdf = "put";
-  go.disabled = !!sdfBusy || !sdfPick;
-  go.onclick = sdfDoPut;
-  row.appendChild(go);
-  blk.appendChild(row);
-  if (sdfName && !sdfNameOk(sdfName)) { blk.appendChild(el("div", "hint bad", T("sdf.name_rule"))); }
-  if (sdfBusy === "put") { blk.appendChild(el("div", "hint", T("sdf.put.running", { via: T(SDF_VIA[sdfVia]) }))); }
-
+function SdfPut({ busy }) {
   const r = sdfPut;
-  if (r && !r.error) {
-    const tbl = el("table", "gtab crit");
-    const hr = el("tr");
-    for (const h of [T("shell.item.col.item"), T("shell.item.col.want"), T("shell.item.col.got")]) { hr.appendChild(el("th", null, h)); }
-    tbl.appendChild(hr);
-    const line = (what, want, got, ok) => {
-      const tr = el("tr", ok ? "ok" : "bad");
-      tr.appendChild(el("td", null, what)); tr.appendChild(el("td", null, want));
-      tr.appendChild(el("td", null, (ok ? "✅ " : "❌ ") + got));
-      tbl.appendChild(tr);
-    };
-    line(T("sdf.row.bytes"), String(r.bytes), String(r.wrote), r.wrote === r.bytes);
-    line(T("sdf.row.crc"), T("sdf.crc.pc", { crc: r.want_crc }), T("sdf.crc.board", { crc: r.got_crc }), r.want_crc === r.got_crc);
-    blk.appendChild(tbl);
-    blk.appendChild(el("div", "hint", T("sdf.put.rate", { kbps: r.kbps.toFixed(1), via: T(SDF_VIA[r.via]) })));
-  } else if (r && r.error) {
-    blk.appendChild(el("div", "hint bad", r.error));
-  }
-  return blk;
+  const pick = e => { sdfPick = e.currentTarget.files[0] || null; if (sdfPick && !sdfName) { sdfName = sdfPick.name; } renderRight(); };
+  const line = (what, want, got, ok) => html`<tr class=${ok ? "ok" : "bad"}><td>${what}</td><td>${want}</td><td>${(ok ? "✅ " : "❌ ") + got}</td></tr>`;
+  return html`<div class="anablk">
+    <div class="khead"><b>${T("sdf.put.title")}</b></div>
+    <div class="hint">${T("sdf.put.what")}</div>
+    <div class="row">
+      <span>${T("sdf.put.file")}</span>
+      <input type="file" data-sdf="file" onChange=${pick}/>
+      ${sdfPick ? html`<span class="hint">${sdfPick.name + ", " + sdfSize(sdfPick.size)}</span>` : null}
+      <span>${T("sdf.put.name")}</span>
+      <input data-sdf="name" style="width:180px" value=${sdfName} onInput=${e => { sdfName = e.currentTarget.value; }} onChange=${() => renderRight()}/>
+      <button class="primary" data-sdf="put" disabled=${busy || !sdfPick} onClick=${sdfDoPut}>${T("sdf.put.go")}</button>
+    </div>
+    ${sdfName && !sdfNameOk(sdfName) ? html`<div class="hint bad">${T("sdf.name_rule")}</div>` : null}
+    ${sdfBusy === "put" ? html`<div class="hint">${T("sdf.put.running", { via: T(SDF_VIA[sdfVia]) })}</div>` : null}
+    ${r && !r.error ? [html`<table class="gtab crit"><tbody>
+        <tr>${[T("shell.item.col.item"), T("shell.item.col.want"), T("shell.item.col.got")].map(h => html`<th>${h}</th>`)}</tr>
+        ${line(T("sdf.row.bytes"), String(r.bytes), String(r.wrote), r.wrote === r.bytes)}
+        ${line(T("sdf.row.crc"), T("sdf.crc.pc", { crc: r.want_crc }), T("sdf.crc.board", { crc: r.got_crc }), r.want_crc === r.got_crc)}
+      </tbody></table>`,
+      html`<div class="hint">${T("sdf.put.rate", { kbps: r.kbps.toFixed(1), via: T(SDF_VIA[r.via]) })}</div>`]
+      : r && r.error ? html`<div class="hint bad">${r.error}</div>` : null}
+  </div>`;
 }
 
 async function sdfDoPut() {
@@ -109,59 +85,32 @@ async function sdfDoPut() {
   if (!sdfPut.error) { sdfList(); }
 }
 
-function sdfListBlock() {
-  const blk = el("div", "anablk");
-  const kh = el("div", "khead");
-  kh.appendChild(el("b", null, T("sdf.ls.title")));
-  kh.appendChild(el("span", "sp"));
-  const refresh = el("button", null, T("sdf.ls.refresh")); refresh.dataset.sdf = "ls";
-  refresh.disabled = !!sdfBusy; refresh.onclick = sdfList;
-  kh.appendChild(refresh);
-  const eject = el("button", null, T("sdf.eject")); eject.dataset.sdf = "eject";
-  eject.disabled = !!sdfBusy; eject.onclick = sdfEject;
-  kh.appendChild(eject);
-  blk.appendChild(kh);
-  blk.appendChild(el("div", "hint", T("sdf.ls.what")));
-
-  if (sdfFiles && sdfFiles.error) { blk.appendChild(el("div", "hint bad", sdfFiles.error)); return blk; }
-  if (sdfFiles && sdfFiles.ejected) { blk.appendChild(el("div", "hint", T("sdf.ejected"))); }
-  const files = (sdfFiles && sdfFiles.files) || null;
-  if (files && !files.length) { blk.appendChild(el("div", "hint", T("sdf.ls.empty"))); }
-  if (files && files.length) {
-    const tbl = el("table", "gtab");
-    const hr = el("tr");
-    for (const h of [T("sdf.col.name"), T("sdf.col.size"), T("sdf.col.time"), T("sdf.col.act")]) { hr.appendChild(el("th", null, h)); }
-    tbl.appendChild(hr);
-    for (const f of files) {
-      const tr = el("tr"); tr.dataset.sdfile = f.name;
-      tr.appendChild(el("td", null, f.name));
-      tr.appendChild(el("td", null, sdfSize(f.size)));
-      tr.appendChild(el("td", null, f.date + " " + f.time));
-      const td = el("td");
-      const view = el("button", null, T("sdf.view")); view.disabled = !!sdfBusy; view.onclick = () => sdfShow(f.name);
-      const save = el("button", null, T("sdf.save")); save.disabled = !!sdfBusy; save.onclick = () => sdfSave(f.name);
-      const del = el("button", null, T("sdf.rm")); del.disabled = !!sdfBusy; del.onclick = () => sdfRemove(f.name);
-      td.appendChild(view); td.appendChild(save); td.appendChild(del);
-      tr.appendChild(td);
-      tbl.appendChild(tr);
-    }
-    blk.appendChild(tbl);
-  }
-  if (sdfBusy.startsWith("get:")) { blk.appendChild(el("div", "hint", T("sdf.get.running", { name: sdfBusy.slice(4) }))); }
-  const v = sdfView;
-  if (v) {
-    if (v.error) { blk.appendChild(el("div", "hint bad", v.error)); }
-    else {
-      const ok = v.board_crc === v.got_crc;
-      blk.appendChild(el("div", "hint " + (ok ? "" : "bad"),
-        T(ok ? "sdf.view.ok" : "sdf.view.bad", { name: v.name, size: sdfSize(v.size), crc: v.board_crc, got: v.got_crc })));
-      const pre = el("pre", "mono events", v.text !== undefined ? v.text : v.hex);
-      pre.dataset.sdfview = v.name;
-      blk.appendChild(pre);
-      if (v.truncated) { blk.appendChild(el("div", "hint", T("sdf.view.cut"))); }
-    }
-  }
-  return blk;
+function SdfList({ busy }) {
+  const files = (sdfFiles && sdfFiles.files) || null, v = sdfView;
+  const ok = v && !v.error && v.board_crc === v.got_crc;
+  return html`<div class="anablk">
+    <div class="khead"><b>${T("sdf.ls.title")}</b><span class="sp"></span>
+      <button data-sdf="ls" disabled=${busy} onClick=${sdfList}>${T("sdf.ls.refresh")}</button>
+      <button data-sdf="eject" disabled=${busy} onClick=${sdfEject}>${T("sdf.eject")}</button></div>
+    <div class="hint">${T("sdf.ls.what")}</div>
+    ${sdfFiles && sdfFiles.error ? html`<div class="hint bad">${sdfFiles.error}</div>` : [
+      sdfFiles && sdfFiles.ejected ? html`<div class="hint">${T("sdf.ejected")}</div>` : null,
+      files && !files.length ? html`<div class="hint">${T("sdf.ls.empty")}</div>` : null,
+      files && files.length ? html`<table class="gtab"><tbody>
+        <tr>${[T("sdf.col.name"), T("sdf.col.size"), T("sdf.col.time"), T("sdf.col.act")].map(h => html`<th>${h}</th>`)}</tr>
+        ${files.map(f => html`<tr data-sdfile=${f.name}>
+          <td>${f.name}</td><td>${sdfSize(f.size)}</td><td>${f.date + " " + f.time}</td>
+          <td><button disabled=${busy} onClick=${() => sdfShow(f.name)}>${T("sdf.view")}</button><button disabled=${busy}
+            onClick=${() => sdfSave(f.name)}>${T("sdf.save")}</button><button disabled=${busy} onClick=${() => sdfRemove(f.name)}>${T("sdf.rm")}</button></td>
+        </tr>`)}</tbody></table>` : null,
+      sdfBusy.startsWith("get:") ? html`<div class="hint">${T("sdf.get.running", { name: sdfBusy.slice(4) })}</div>` : null,
+      v && v.error ? html`<div class="hint bad">${v.error}</div>` : null,
+      v && !v.error ? [html`<div class=${"hint " + (ok ? "" : "bad")}>${
+          T(ok ? "sdf.view.ok" : "sdf.view.bad", { name: v.name, size: sdfSize(v.size), crc: v.board_crc, got: v.got_crc })}</div>`,
+        html`<pre class="mono events" data-sdfview=${v.name}>${v.text !== undefined ? v.text : v.hex}</pre>`,
+        v.truncated ? html`<div class="hint">${T("sdf.view.cut")}</div>` : null] : null,
+    ]}
+  </div>`;
 }
 
 async function sdfList() { sdfFiles = await sdfCall("ls", "/api/sd/ls"); }

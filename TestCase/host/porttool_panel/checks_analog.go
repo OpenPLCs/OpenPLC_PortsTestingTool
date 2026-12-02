@@ -108,7 +108,7 @@ func checkAnalogCards(p *Page) {
 		strings.Contains(cls(p, `#itemcards button[data-rdout="aout"]`), "primary"),
 		"the AO card has one 开始 on 实测, in the start colour, and no card-wide 开始读取 (decision 151)")
 	check(card.L(`input[data-rdtick^="aout|"]`).Count() == 0, "AO 实测 has no ticks: both channels (decision 151)")
-	check(p.Eval("!libRunning()").Truthy(), "opening the AO page outputs nothing")
+	check(p.Eval("!(libRunning() || (libData.open || []).length)").Truthy(), "opening the AO page outputs nothing")
 	if try(func() { p.WaitSel(`select[data-range="AO1"]`, 10000) }) != nil {
 		check(false, "the AO card shows the registered range", "no range select")
 		return
@@ -129,7 +129,11 @@ func checkAnalogCards(p *Page) {
 	check(strings.Contains(text, "JP1") && strings.Contains(text, "V_DAC") && strings.Contains(text, "2.5 V"),
 		"the AO1 range block shows its jumpers, formula and the 2.5 V warning", cut(text, 300))
 	sel.Select("i20") // the calibration checks below are in mA
-	p.Wait(800)
+	// The save waits for the board, which the start-up adapter matching may still hold for a few seconds.
+	try(func() {
+		p.WaitFunc("() => ((anaState || {}).channels || {}).AO1 && anaState.channels.AO1.range === 'i20'", nil, 15000)
+	})
+	p.Wait(300)
 	text = card.L(`[data-anablk="range"] [data-rng="AO1"]`).Text()
 	check(strings.Contains(text, "1024") && strings.Contains(text, "开（电流档）"), "choosing 0-20 mA switches the jumpers and the formula", cut(text, 300))
 	var pts []string
@@ -295,7 +299,7 @@ func checkAiReadPoints(p *Page, sim func(string)) {
 	var prev any
 	for _, v := range []int{2500, 5000, 7500} { // 3-6 points (PORTTOOL-FLOW.md C.3.6)
 		if try(func() {
-			p.WaitFunc("id => libData.ask && libData.ask.id !== id && !document.querySelector('#libask').hidden", prev, 15000)
+			p.WaitFunc("id => libData.ask && libData.ask.id !== id && !(document.querySelector('#libask') || { hidden: true }).hidden", prev, 15000)
 		}) != nil {
 			check(false, fmt.Sprintf("the AI1 read asks for the %d mV point", v), cut(p.Eval("libData.states['ain.read1'] || null").String(), 300))
 			p.Eval("libStop()")
@@ -335,7 +339,7 @@ func checkAiBlocks(p *Page, sim func(string), calOK bool, kbShown func(string) b
 		p.Eval("(libState('ain.live') || {}).outcome !== 'PASS'").Truthy(),
 		"and 实测 is stopped")
 	p.L(`#itemcards button[data-anaread="cal"]`).Click()
-	anaWait(p, "() => !libRunning() && !rdLive('ain')", "校准's 停止 ends the reading", "() => libState('ain.live')", nil, 0)
+	anaWait(p, "() => !(libRunning() || (libData.open || []).length) && !rdLive('ain')", "校准's 停止 ends the reading", "() => libState('ain.live')", nil, 0)
 
 	// ---- range registration persists per UID on the simulated board
 	p.WaitSel(`select[data-range="AI1"]`, 10000)
@@ -417,16 +421,20 @@ func checkAiBlocks(p *Page, sim func(string), calOK bool, kbShown func(string) b
 		"and the switch is back on 片内 2.5 V", vrefBox, nil, 0)
 	p.Eval("() => { delete window.confirm; }")
 
-	// ---- leaving and coming back (decision 137): leaving stops and records both
-	// channels, the round is kept, the values stay, nothing reads until a 开始
+	// ---- leaving and coming back (decisions 137, 204): the reading stays open on
+	// the AO page; 全部停止 ends it and records both channels, the round is kept,
+	// the values stay, nothing reads until a 开始
 	anaPick(p, "aout")
+	check(p.Eval("!!rdLive('ain')").B() && strings.Contains(p.L(`#lports [data-portopen="ain"]`).Text(), "读取中"),
+		"switching to AO keeps 实测 reading; the port list marks AI 读取中", p.L("#lports").Text())
+	p.L("#stopall").Click()
 	ai1 := "x.outcome === 'PASS'"
 	if realBoard {
 		ai1 = "!!x.outcome" // a real AI1 reads whatever is wired; only that it was judged counts
 	}
 	anaWait(p, "() => { const s = libState('ain.live') || {}; const c = s.chans || []; return !s.running && c.length === 2"+
 		" && c.some(x => x.ch === 1 && "+ai1+") && c.some(x => x.ch === 2 && x.outcome === 'STOPPED'); }",
-		"leaving the AI page stops 实测 and records both channels: AI1 judged, AI2 without a target stopped",
+		"全部停止 ends 实测 and records both channels: AI1 judged, AI2 without a target stopped",
 		"() => libState('ain.live')", nil, 0)
 	n0 = anaStarts(p, "ain")
 	anaPick(p, "ain")
@@ -487,12 +495,12 @@ func checkAoCalibrated(p *Page) {
 	// Each target in its range's unit: AO1 mV, AO2 mA.
 	p.Eval("() => { libEdits['aout.load'] = { out1: '1000', out2: '10' }; libStartOnly(['aout.load']); }")
 	if try(func() {
-		p.WaitFunc("() => libData.ask && !document.querySelector('#libask').hidden", nil, 15000)
+		p.WaitFunc("() => libData.ask && !(document.querySelector('#libask') || { hidden: true }).hidden", nil, 15000)
 		first := p.Eval("libData.ask.id").v
 		p.L(`#libask input[data-ask="value"]`).Fill("1000")
 		p.L(`#libask [data-ask="ok"]`).Click()
 		// AO2's question follows at once: wait for its id, not for the box to close.
-		p.WaitFunc("id => libData.ask && libData.ask.id !== id && !document.querySelector('#libask').hidden", first, 15000)
+		p.WaitFunc("id => libData.ask && libData.ask.id !== id && !(document.querySelector('#libask') || { hidden: true }).hidden", first, 15000)
 	}) != nil {
 		check(false, "the AO load asks for AO1's and AO2's readings",
 			p.Eval("[libData.states['aout.load'] || null, itemPeer['rd|aout.load'] || '', "+

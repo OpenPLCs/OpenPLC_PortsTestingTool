@@ -12,13 +12,15 @@ const KNXWIN_WHY = { sim: "knxwin.why.sim", unsupported: "knxwin.why.unsupported
 const KNXWIN_APCI = { write: "knxwin.apci.write", read: "knxwin.apci.read", response: "knxwin.apci.response" };
 const KNXWIN_CRC = { raw: "knxwin.crc.raw", inv: "knxwin.crc.inv", bad: "knxwin.crc.bad" };
 
-let knxWin = { id: null, st: null, shown: false, paused: false, filter: "", wasRunning: false };
+// f: each side's send form as typed (31/7/255 is the quiet corner of the
+// address space, as the board's own default); v: the live state the table
+// shows, held while paused.
+let knxWin = { id: null, st: null, shown: false, paused: false, filter: "", wasRunning: false, v: null,
+  f: { board: { ga: "31/7/255", value: "1", src: "", every: "", count: "" },
+       pc: { ga: "31/7/255", value: "1", every: "", count: "" } } };
 
-function knxWinBuild() {
-  return anaWinBuild({ win: knxWin, id: "knxwin", p: "kw", title: "knxwin.title", hint: "knxwin.hint",
-    filter: "knxwin.filter", endTip: "anawin.tip.end_knx", stop: "knx_stop", clear: "knx_clear",
-    form: knxWinForm, draw: knxWinDraw });
-}
+const KNXWIN_CFG = { win: knxWin, id: "knxwin", p: "kw", title: "knxwin.title", hint: "knxwin.hint",
+  filter: "knxwin.filter", endTip: "anawin.tip.end_knx", stop: "knx_stop", clear: "knx_clear", draw: f => knxWinDraw(f) };
 
 // The page's check of one KNX send (decision 171): "" when fine. The
 // addresses are checked by the server.
@@ -28,33 +30,59 @@ function knxWinCheck(value, every, count) {
   return anaWinCheckRepeat(every, count, 100);
 }
 
-function knxWinForm(side, act) {
-  const f = el("div", "cwform");
-  f.dataset.kwside = side;
-  f.appendChild(el("b", null, T(side === "board" ? "knxwin.send.board" : "knxwin.send.pc")));
-  const field = (name, label, size, value) => anaWinField(f, "kw", name, label, size, value);
-  // 31/7/255 is the quiet corner of the address space, as the board's own default.
-  const ga = field("ga", "knxwin.f.ga", 9, "31/7/255"), val = field("value", "knxwin.f.value", 3, "1");
-  const src = side === "board" ? field("src", "knxwin.f.src", 10, "") : null;
-  if (src) { src.placeholder = "15.15.250"; }
-  const every = field("every", "knxwin.f.every", 6), count = field("count", "canwin.f.count", 5);
-  const go = el("button", "primary", T("canwin.send"));
-  go.dataset.kwsend = side;
-  go.onclick = () => anaWinSend(knxWin, knxWinDraw, act, knxWinCheck(val.value, every.value, count.value),
-    { op: "knx_send", side, ga: ga.value, value: val.value, src: src ? src.value : "",
-      every: Number(every.value) || 0, count: Number(count.value) || 1 });
+function KnxForm({ side, s, off }) {
+  const f = knxWin.f[side];
+  const act = body => anaWinAct(knxWin, knxWinDraw, body);
+  const field = (name, label, size, ph) => html`<label>${T(label) + " "}<input data-kw=${name} size=${size} placeholder=${ph}
+    disabled=${off} value=${f[name]} onInput=${e => { f[name] = e.currentTarget.value; }}/></label>`;
+  const send = () => anaWinSend(knxWin, knxWinDraw, act, knxWinCheck(f.value, f.every, f.count),
+    { op: "knx_send", side, ga: f.ga, value: f.value, src: side === "board" ? f.src : "",
+      every: Number(f.every) || 0, count: Number(f.count) || 1 });
   // No stop of its own: 停止发包 at the top stops both sides.
-  f.appendChild(go);
-  const rep = el("div", "hint"); rep.dataset.kwrepeat = side;
-  f.appendChild(rep);
-  return f;
+  return html`<div class="cwform" data-kwside=${side}>
+    <b>${T(side === "board" ? "knxwin.send.board" : "knxwin.send.pc")}</b>
+    ${field("ga", "knxwin.f.ga", 9)}${field("value", "knxwin.f.value", 3)}
+    ${side === "board" ? field("src", "knxwin.f.src", 10, "15.15.250") : null}
+    ${field("every", "knxwin.f.every", 6)}${field("count", "canwin.f.count", 5)}
+    <button class="primary" data-kwsend=${side} disabled=${off} onClick=${send}>${T("canwin.send")}</button>
+    <div class="hint" data-kwrepeat=${side}>${s.every ? T("knxwin.repeating", { every: s.every, left: s.left }) : ""}</div>
+  </div>`;
 }
 
 // Called by libLive for the knx.live card on every redraw.
-function knxWinCard(it, st) { return anaWinCard(knxWin, "knx", "knxwin.summary", knxWinDraw, it, st); }
+const KnxWinCard = ({ it, st }) => html`<${AnaWinCard} win=${knxWin} kind="knx" summary=${a => T("knxwin.summary", a)} draw=${knxWinDraw} it=${it} st=${st}/>`;
+
+function KnxTable({ v }) {
+  const want = knxWin.filter;
+  const rows = (v.rows || []).filter(r => !want || (r.dst || "").startsWith(want));
+  return [
+    rows.length ? null : html`<div class="hint">${T("knxwin.none")}</div>`,
+    html`<table class="quad live cw"><tbody>
+      <tr>${["canwin.col.time", "canwin.col.who", "canwin.col.dir", "knxwin.col.src", "knxwin.col.dst",
+        "knxwin.col.type", "knxwin.col.value", "knxwin.col.crc", "canwin.col.match"].map(h => html`<th>${T(h)}</th>`)}</tr>
+      ${rows.slice().reverse().map(r => {
+        let m = r.match ? T(KNXWIN_MATCH[r.match] || "canwin.match.wait", { got: r.got || "-" }) : "";
+        if (r.con) { m += (m ? "; " : "") + T(r.con === "ok" ? "knxwin.con.ok" : "knxwin.con.fail"); }
+        const bad = (r.match && r.match !== "wait" && r.match !== "ok" && r.match !== "self") || r.con === "fail";
+        return html`<tr data-kwrow=${r.side + "-" + r.dir} data-match=${r.match || ""}>
+          <td class="mono">${(r.ms / 1000).toFixed(3)}</td>
+          <td>${T(r.side === "board" ? "canwin.who.board" : "knxwin.who.pc")}</td>
+          <td>${T(r.dir === "tx" ? "canwin.dir.tx" : "canwin.dir.rx")}</td>
+          <td class="mono">${r.src || "-"}</td>
+          <td class="mono">${r.dst || "-"}</td>
+          <td>${r.dst ? T(KNXWIN_APCI[r.apci] || "knxwin.apci.other") : "-"}</td>
+          <td class="mono">${r.value || "-"}</td>
+          <td class=${r.crc === "bad" ? "bad" : undefined} title=${r.raw || undefined}>${r.crc ? T(KNXWIN_CRC[r.crc] || "knxwin.crc.bad") : ""}</td>
+          <td class=${r.match === "ok" && !bad ? "ok" : bad ? "bad" : undefined}>${m}</td>
+        </tr>`;
+      })}
+    </tbody></table>`,
+    v.dropped ? html`<div class="hint">${T("knxwin.dropped", { n: v.dropped })}</div>` : null,
+  ];
+}
 
 function knxWinDraw(force) {
-  const w = $("#knxwin") || knxWinBuild();
+  const w = anaWinHost("knxwin", knxWin);
   // st is null before the item's first run: an empty window that says why it cannot send.
   const st = knxWin.st || { live: {}, running: false };
   w.hidden = !knxWin.shown;
@@ -62,65 +90,24 @@ function knxWinDraw(force) {
   const v = st.live.knx || {}, run = !!st.running;
   const b = v.board || {}, p = v.pc || {};
   w.dataset.running = run ? "1" : "0";
-  anaWinErr(w, knxWin, "kw", run);
-  for (const n of w.querySelectorAll("button, input, select")) {
-    if (n.id === "kwclose" || n.id === "kwpause" || n.id === "kwfilter") { continue; }
-    const pcSide = n.closest('[data-kwside="pc"]');
-    n.disabled = !run || (!!pcSide && !p.open);
-  }
-
-  const status = $("#kwstatus");
-  status.textContent = "";
-  status.appendChild(el("div", b.bus && b.bus !== "ok" ? "bad" : null, T("knxwin.board_status", {
-    bus: T(KNXWIN_BUS[b.bus] || "knxwin.bus.unknown"), tx: b.tx || 0, rx: b.rx || 0,
-    raw: b.crc_raw || 0, inv: b.crc_inv || 0, crcbad: b.crc_bad || 0, acks: b.acks || 0, other: b.ack_other || 0,
-    partial: b.partial || 0, chars: b.bad_chars || 0, pulses: b.pulses || 0, dropped: b.dropped || 0,
-    w: b.w_avg || 0, d: b.d_avg || 0 })));
-  const pc = p.open
-    ? el("div", null, T("knxwin.pc_status", { name: p.name || "-", emi: p.emi || "-", tx: p.tx || 0, rx: p.rx || 0,
-        ok: p.con_ok || 0, fail: p.con_fail || 0 }))
-    : el("div", "bad", T("knxwin.pc_closed", { why: T(KNXWIN_WHY[p.why] || "knxwin.why.none") }) + (p.detail ? " (" + p.detail + ")" : ""));
-  pc.dataset.kwpcWhy = p.open ? "" : (p.why || "none");
-  status.appendChild(pc);
-  for (const [side, s] of [["board", b], ["pc", p]]) {
-    const r = w.querySelector('[data-kwrepeat="' + side + '"]');
-    r.textContent = s.every ? T("knxwin.repeating", { every: s.every, left: s.left }) : "";
-  }
-  $("#kwsum").textContent = T("knxwin.summary", { ok: v.matched || 0, miss: v.missing || 0, bad: v.bad || 0 });
-  if (knxWin.paused && !force) { return; }
-
-  const host = $("#kwtable");
-  host.textContent = "";
-  const tbl = el("table", "quad live cw");
-  const tr = el("tr");
-  for (const h of ["canwin.col.time", "canwin.col.who", "canwin.col.dir", "knxwin.col.src", "knxwin.col.dst",
-    "knxwin.col.type", "knxwin.col.value", "knxwin.col.crc", "canwin.col.match"]) { tr.appendChild(el("th", null, T(h))); }
-  tbl.appendChild(tr);
-  const want = knxWin.filter;
-  const rows = (v.rows || []).filter(r => !want || (r.dst || "").startsWith(want));
-  for (const r of rows.slice().reverse()) {
-    const row = el("tr");
-    row.dataset.kwrow = r.side + "-" + r.dir;
-    row.dataset.match = r.match || "";
-    row.appendChild(el("td", "mono", (r.ms / 1000).toFixed(3)));
-    row.appendChild(el("td", null, T(r.side === "board" ? "canwin.who.board" : "knxwin.who.pc")));
-    row.appendChild(el("td", null, T(r.dir === "tx" ? "canwin.dir.tx" : "canwin.dir.rx")));
-    row.appendChild(el("td", "mono", r.src || "-"));
-    row.appendChild(el("td", "mono", r.dst || "-"));
-    row.appendChild(el("td", null, r.dst ? T(KNXWIN_APCI[r.apci] || "knxwin.apci.other") : "-"));
-    row.appendChild(el("td", "mono", r.value || "-"));
-    const crc = el("td", r.crc === "bad" ? "bad" : null, r.crc ? T(KNXWIN_CRC[r.crc] || "knxwin.crc.bad") : "");
-    if (r.raw) { crc.title = r.raw; }
-    row.appendChild(crc);
-    let m = r.match ? T(KNXWIN_MATCH[r.match] || "canwin.match.wait", { got: r.got || "-" }) : "";
-    if (r.con) { m += (m ? "; " : "") + T(r.con === "ok" ? "knxwin.con.ok" : "knxwin.con.fail"); }
-    const bad = (r.match && r.match !== "wait" && r.match !== "ok" && r.match !== "self") || r.con === "fail";
-    row.appendChild(el("td", r.match === "ok" && !bad ? "ok" : bad ? "bad" : null, m));
-    tbl.appendChild(row);
-  }
-  if (!rows.length) { host.appendChild(el("div", "hint", T("knxwin.none"))); }
-  host.appendChild(tbl);
-  if (v.dropped) { host.appendChild(el("div", "hint", T("knxwin.dropped", { n: v.dropped }))); }
+  // Paused: the table keeps the rows it had, the rest follows.
+  if (!knxWin.paused || force || !knxWin.v) { knxWin.v = v; }
+  const status = [
+    html`<div class=${b.bus && b.bus !== "ok" ? "bad" : undefined}>${T("knxwin.board_status", {
+      bus: T(KNXWIN_BUS[b.bus] || "knxwin.bus.unknown"), tx: b.tx || 0, rx: b.rx || 0,
+      raw: b.crc_raw || 0, inv: b.crc_inv || 0, crcbad: b.crc_bad || 0, acks: b.acks || 0, other: b.ack_other || 0,
+      partial: b.partial || 0, chars: b.bad_chars || 0, pulses: b.pulses || 0, dropped: b.dropped || 0,
+      w: b.w_avg || 0, d: b.d_avg || 0 })}</div>`,
+    p.open
+      ? html`<div data-kwpc-why="">${T("knxwin.pc_status", { name: p.name || "-", emi: p.emi || "-", tx: p.tx || 0, rx: p.rx || 0,
+          ok: p.con_ok || 0, fail: p.con_fail || 0 })}</div>`
+      : html`<div class="bad" data-kwpc-why=${p.why || "none"}>${
+          T("knxwin.pc_closed", { why: T(KNXWIN_WHY[p.why] || "knxwin.why.none") }) + (p.detail ? " (" + p.detail + ")" : "")}</div>`,
+  ];
+  const cfg = Object.assign({}, KNXWIN_CFG, { sum: T("knxwin.summary", { ok: v.matched || 0, miss: v.missing || 0, bad: v.bad || 0 }) });
+  pvRender(html`<${AnaWinShell} cfg=${cfg} run=${run} status=${status}
+    forms=${[html`<${KnxForm} side="board" s=${b} off=${!run}/>`, html`<${KnxForm} side="pc" s=${p} off=${!run || !p.open}/>`]}
+    table=${html`<${KnxTable} v=${knxWin.v}/>`}/>`, w);
 }
 
 // ---- the connection block's KNX USB interface row ----
@@ -133,32 +120,23 @@ async function knxUsbLoad(body) {
 }
 
 function knxConnRow() {
-  const row = connRow("knxusb", "conn.knxusb", "conn.knxusb_d");
-  const { r, v } = row;
-  const k = knxUsbInfo || {};
+  const k = knxUsbInfo || {}, d = { key: "knxusb", label: "conn.knxusb", title: "conn.knxusb_d", vals: [] };
   const devs = k.devices || [];
-  if (k.unsupported) {
-    connMark(row, false, T("knxwin.why.unsupported"));   // connzone.js
-    return r;
-  }
+  if (k.unsupported) { return Object.assign(d, { why: T("knxwin.why.unsupported") }); }
   if (devs.length && k.pick) {
-    const i = devs.findIndex(d => d.path === k.pick);
+    const i = devs.findIndex(x => x.path === k.pick);
     const label = (k.labels || [])[i] || k.pick;
-    const shown = connShort(row, label);   // connzone.js; a long name ends in an ellipsis
-    shown.title = label;
-    shown.dataset.knxusbPick = k.pick;
+    // A long name ends in an ellipsis; the whole of it is on its hover.
+    d.vals.push(html`<span class="mono" title=${label} data-knxusb-pick=${k.pick}>${label}</span>`);
   }
   if (devs.length > 1 || (devs.length && !k.pick)) {
-    const sel = connSelect("knxusb", devs.map((d, i) => ({ name: d.path, label: (k.labels || [])[i] || d.path })), k.pick);
-    v.appendChild(sel);
-    const use = el("button", null, T("conn.knxusb_use"));
-    use.onclick = () => knxUsbLoad({ pick: sel.value });
-    v.appendChild(use);
+    const choices = devs.map((x, i) => ({ name: x.path, label: (k.labels || [])[i] || x.path }));
+    d.vals.push(html`<${ConnSelect} k="knxusb" choices=${choices} preferred=${k.pick}/>`,
+      html`<button onClick=${() => knxUsbLoad({ pick: connPick.knxusb && choices.some(o => o.name === connPick.knxusb) ? connPick.knxusb : (k.pick && choices.some(o => o.name === k.pick) ? k.pick : choices[0].name) })}>${T("conn.knxusb_use")}</button>`);
   }
   // Green once an interface is chosen; 重试 lists them again (decision 170).
-  const why = k.error || (devs.length ? "" : T("conn.knxusb_none"));
-  connMark(row, !!k.pick && !k.error, why, () => knxUsbLoad({ rescan: true }));
-  return r;
+  return Object.assign(d, { ok: !!k.pick && !k.error, why: k.error || (devs.length ? "" : T("conn.knxusb_none")),
+    retry: () => knxUsbLoad({ rescan: true }) });
 }
 
 // After every script has run: the reply redraws through connzone.js, loaded later.

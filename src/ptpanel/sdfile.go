@@ -38,7 +38,7 @@ func (s *Server) sdfileRoutes(mux *http.ServeMux) {
 // sdfBoard is the connected board when nothing else is using it.
 func (s *Server) sdfBoard() (*ptboard.Board, msg, bool) {
 	s.mu.Lock()
-	b, timed := s.board, s.run != nil
+	b := s.board
 	s.mu.Unlock()
 	if b == nil {
 		return nil, m("go.sdf.not_connected"), false
@@ -46,7 +46,7 @@ func (s *Server) sdfBoard() (*ptboard.Board, msg, bool) {
 	s.full.mu.Lock()
 	full := s.full.running
 	s.full.mu.Unlock()
-	if timed || full || s.libBusy() {
+	if full || s.portBusy("sd") {
 		return nil, m("go.sdf.busy"), false
 	}
 	s.waitIPProbe()

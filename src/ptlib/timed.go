@@ -342,6 +342,11 @@ watch:
 
 	// Outputs off first, then wait for rounds still in flight: they end
 	// quickly once their ports are stopped.
+	if ended == nil { // no hold started: the sessions opened so far are this run's to stop
+		for _, port := range contPorts {
+			_, _ = e.Board.Send("pt.stop "+port, ptboard.ExpectOne, ptboard.DefaultTimeout)
+		}
+	}
 	switch {
 	case holdEnded:
 	case isFail:

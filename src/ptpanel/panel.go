@@ -72,6 +72,8 @@ type Server struct {
 	// The "持续" run in flight, if any: the PC's own clock for it, and the
 	// goroutine renewing the board's deadman. See hold.go.
 	run *timedRun
+	// Held while a timed run joins or leaves the shared deadman (decision 205).
+	holdMu sync.Mutex
 
 	// The far ends of the loop=link sessions, keyed by the board's port name;
 	// a loop=link counter only closes when one is bound.

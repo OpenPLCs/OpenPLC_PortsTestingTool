@@ -30,55 +30,30 @@ let replugTick = 0;
 
 function matchTerm(k) { return (((connInfo.match || {}).terms) || {})[k] || null; }
 
-function connRow(key, label, title) {
-  const r = el("div", "crow");
-  r.dataset.conn = key;
-  r.title = T(title);
-  r.appendChild(el("span", "cl", T(label)));
-  const v = el("span", "cv");
-  r.appendChild(v);
-  const dot = el("span", "dot");
-  r.appendChild(dot);
-  return { r, v, dot };
+// A row of the connection zone: { key, label, title (keys), vals: short values ({ text, full,
+// attrs }) or vnodes, ok, why, retry, busy, count, cls }. Its state is its dot only (decision 170):
+// green when connected or found, gray otherwise, the reason on hover; a gray row offers 重试
+// when retry is given, disabled while busy. A short value's full text goes on the hover (decision 190).
+function ConnRow({ d }) {
+  const [trying, setTrying] = useState(false);
+  const vals = d.vals || [];
+  const tips = [T(d.title)].concat(vals.filter(x => x && x.text !== undefined && x.full && x.full !== x.text).map(x => x.full), d.why ? [d.why] : []);
+  const retry = async () => { setTrying(true); try { await d.retry(); } finally { setTrying(false); } };
+  return html`<div class=${"crow" + (d.cls ? " " + d.cls : "")} data-conn=${d.key} title=${tips.join("\n")}>
+    <span class="cl">${T(d.label)}</span>
+    <span class="cv">${vals.map(x => x && x.text !== undefined ? html`<span class="mono" ...${x.attrs || {}}>${x.text}</span>` : x)}${
+      !d.ok && d.retry ? html`<button data-retry=${d.key} title=${d.why || undefined} disabled=${!!d.busy || trying} onClick=${retry}>${T("conn.retry")}</button>` : null}</span>
+    <span class=${"dot" + (d.ok ? " ok" : "")} title=${d.why || undefined}></span>
+    ${d.count !== undefined ? html`<div class="ccount" data-linkcounts=${d.key}>${d.count}</div>` : null}
+  </div>`;
 }
 
-// A row shows a short value; the full one goes on its hover (decision 190).
-function connShort(row, short, full) {
-  const s = el("span", "mono", short);
-  row.v.appendChild(s);
-  if (full && full !== short) { row.r.title = row.r.title + "\n" + full; }
-  return s;
-}
-
-// A row's state is its dot only (decision 170): green when connected or
-// found, gray otherwise, the reason on hover. A gray row offers 重试 when
-// retry is given; busy shows it disabled.
-function connMark(row, ok, why, retry, busy) {
-  row.dot.classList.toggle("ok", !!ok);
-  if (why) {
-    row.dot.title = why;
-    row.r.title = row.r.title + "\n" + why;
-  }
-  if (ok || !retry) { return; }
-  const b = el("button", null, T("conn.retry"));
-  b.dataset.retry = row.r.dataset.conn;
-  if (why) { b.title = why; }
-  b.disabled = !!busy;
-  b.onclick = async () => { b.disabled = true; await retry(); };
-  row.v.appendChild(b);
-}
-
-function connSelect(key, choices, preferred) {
-  const sel = el("select");
-  for (const o of choices) {
-    const op = el("option", null, o.label);
-    op.value = o.name;
-    sel.appendChild(op);
-  }
-  const want = connPick[key] || preferred;
-  if (want && choices.some(o => o.name === want)) { sel.value = want; }
-  sel.onchange = () => { connPick[key] = sel.value; };
-  return sel;
+// A dropdown kept across redraws: connPick holds the choice.
+function ConnSelect({ k, choices, preferred }) {
+  const want = connPick[k] || preferred;
+  const cur = want && choices.some(o => o.name === want) ? want : (choices[0] || {}).name;
+  return html`<select value=${cur} onChange=${e => { connPick[k] = e.currentTarget.value; }}>${
+    choices.map(o => html`<option value=${o.name}>${o.label}</option>`)}</select>`;
 }
 
 // Serial ports other than the control port; the simulated board never stands
@@ -88,46 +63,30 @@ function adapterChoices() {
 }
 
 function linkConnRow(c) {
-  const row = connRow(c.k, c.name, c.d);
-  const { r, v } = row;
-  if (!state.connected) {
-    connMark(row, false, T("conn.need_control"));
-    return r;
-  }
+  const d = { key: c.k, label: c.name, title: c.d, vals: [] };
+  if (!state.connected) { return Object.assign(d, { why: T("conn.need_control") }); }
   const p = (state.ports || []).find(x => x.name === c.k);
-  if (!p || p.loop !== "link") {
-    connMark(row, false, T("conn.no_port"));
-    return r;
-  }
+  if (!p || p.loop !== "link") { return Object.assign(d, { why: T("conn.no_port") }); }
   // Chosen in the registration, opened only by a test (decision 168): the
   // counts show while one has it open, and a failure turns the row gray with
   // the error on hover.
   const open = linkNow(c.k);
   const peerWhy = open && open.error ? T("conn.peer_err", { error: open.error }) : "";
-  const mark = (ok, why, retry, busy) => {
-    connMark(row, ok && !peerWhy, peerWhy || why, retry, busy);
-    if (!open) { return; }
-    const n = el("div", "ccount");
-    n.dataset.linkcounts = c.k;
-    n.textContent = linkCounts(open);
-    r.appendChild(n);
-  };
+  const mark = (ok, why, retry, busy) => Object.assign(d, { ok: ok && !peerWhy, why: peerWhy || why, retry, busy,
+    count: open ? linkCounts(open) : undefined });
   if (c.k === "eth") {
     // Found by the server right after connecting (boardip.go), not from a test.
     const ip = connInfo.boardIP || state.boardIP || {};
     const again = async () => { connInfo = await api("/api/conn", { ip: true }); refreshConnRows(true); };
     if (!ip.addr) {
       const probing = ip.state === "probing";
-      v.dataset.ethip = "";
-      mark(false, probing ? T("conn.eth_probing") : (ip.why || T("conn.eth_probing")), again, probing);
-      return r;
+      d.vals.push(html`<span data-ethip=""></span>`);
+      return mark(false, probing ? T("conn.eth_probing") : (ip.why || T("conn.eth_probing")), again, probing);
     }
     const fr = reads.eth;
     const addr = ip.addr + ":" + ((fr && fr.fields && fr.fields.port) || "5000");
-    const shown = connShort(row, ip.addr, addr + (ip.sim ? " " + T("conn.eth_sim") : ""));
-    shown.dataset.ethip = ip.addr;
-    mark(true, "", again);
-    return r;
+    d.vals.push({ text: ip.addr, full: addr + (ip.sim ? " " + T("conn.eth_sim") : ""), attrs: { "data-ethip": ip.addr } });
+    return mark(true, "", again);
   }
   const mt = matchTerm(c.k);
   const m = connInfo.match || {};
@@ -138,27 +97,35 @@ function linkConnRow(c) {
   };
   // The simulated board plays its own peers: what matching found is all there is.
   if (mt && mt.ok && m.sim) {
-    connShort(row, mt.com).dataset.matched = c.k;
-    mark(true, mt.why, rematch);
-    return r;
+    d.vals.push({ text: mt.com, attrs: { "data-matched": c.k } });
+    return mark(true, mt.why, rematch);
   }
   if (c.k === "usb") {
     const serial = (connInfo.usb || {}).board_serial || "";
     const found = usbFound();
-    if (found && serial) { connShort(row, serial); }
-    mark(found, found ? "" : T("conn.usb_unseen"), async () => { await loadPorts(); refreshConnRows(true); });
-    return r;
+    if (found && serial) { d.vals.push({ text: serial }); }
+    return mark(found, found ? "" : T("conn.usb_unseen"), async () => { await loadPorts(); refreshConnRows(true); });
   }
   const was = (((state.saved || {}).peers || {})[c.k] || {}).com || "";
-  if (was) { connShort(row, was).dataset.bound = c.k; }
-  // A port plugged in while the row waits is bound to it (「手选时拔插」):
-  // CANables only to CAN, other serial ports only to RS485.
-  const fits = o => c.k === "rs485" ? !o.canable : !!o.canable;
-  const fresh = mt && !mt.ok && !was ? freshPorts.filter(n => adapterChoices().some(o => o.name === n && fits(o))).pop() : null;
-  if (fresh) { api("/api/link", { port: c.k, com: fresh }).then(() => refreshState()); }
+  if (was) { d.vals.push({ text: was, attrs: { "data-bound": c.k } }); }
   const why = (mt && mt.why) || m.error || (!adapterChoices().length ? T("conn.no_adapter") : "");
-  mark(!!was || !!(mt && mt.ok), why, rematch, !!m.running);
-  return r;
+  return mark(!!was || !!(mt && mt.ok), why, rematch, !!m.running);
+}
+
+// A port plugged in while a row waits is bound to it (「手选时拔插」):
+// CANables only to CAN, other serial ports only to RS485.
+function bindFreshPorts() {
+  if (!state.connected) { return; }
+  for (const k of ["rs485", "can"]) {
+    const p = (state.ports || []).find(x => x.name === k);
+    if (!p || p.loop !== "link") { continue; }
+    const mt = matchTerm(k), m = connInfo.match || {};
+    if (mt && mt.ok && m.sim) { continue; }
+    const was = (((state.saved || {}).peers || {})[k] || {}).com || "";
+    const fits = o => k === "rs485" ? !o.canable : !!o.canable;
+    const fresh = mt && !mt.ok && !was ? freshPorts.filter(n => adapterChoices().some(o => o.name === n && fits(o))).pop() : null;
+    if (fresh) { api("/api/link", { port: k, com: fresh }).then(() => refreshState()); }
+  }
 }
 
 // The board under test's own USB port is on this PC (by its USB serial,
@@ -206,104 +173,86 @@ function linkCounts(b) { return T("conn.peer_counts", { rx_lines: b.rxLines || 0
 
 // Connected from the registration; 设置标准机 once it is (C.3.6 「标准机设置页」).
 function refConnRow() {
-  const row = connRow("ref", "conn.ref", "conn.ref_d");
-  const ref = connInfo.ref || {};
+  const ref = connInfo.ref || {}, d = { key: "ref", label: "conn.ref", title: "conn.ref_d", vals: [] };
   if (ref.connected) {
-    connShort(row, ref.port, ref.port + (ref.firmware ? " · " + ref.firmware : ""));
-    const set = el("button", null, T("refpg.open")); set.dataset.refopen = "1";
-    set.onclick = () => openRefPage();
-    row.v.appendChild(set);
-  } else {
-    closeRefPage();
-    if (typeof stageCfgs !== "undefined" && stageCfgs && stageCfgs.ref_unused) { connShort(row, T("conn.ref_unused")); }
+    d.vals.push({ text: ref.port, full: ref.port + (ref.firmware ? " · " + ref.firmware : "") },
+      html`<button data-refopen="1" onClick=${() => openRefPage()}>${T("refpg.open")}</button>`);
+  } else if (typeof stageCfgs !== "undefined" && stageCfgs && stageCfgs.ref_unused) {
+    d.vals.push({ text: T("conn.ref_unused") });
   }
-  connMark(row, ref.connected && !ref.error, ref.error || "");
-  return row.r;
+  return Object.assign(d, { ok: ref.connected && !ref.error, why: ref.error || "" });
 }
 
 function stlinkConnRow() {
-  const row = connRow("stlink", "conn.stlink", "conn.stlink_d");
-  const st = connInfo.stlink || {};
+  const st = connInfo.stlink || {}, d = { key: "stlink", label: "conn.stlink", title: "conn.stlink_d", vals: [] };
   const checking = !st.checked || st.busy;
   const found = !checking && (st.probes || []).length > 0;
   if (found) {
     const p = st.probes[0];
-    connShort(row, T("conn.stlink_in"), (p.board || "ST-Link") + " · " + p.sn);
+    d.vals.push({ text: T("conn.stlink_in"), full: (p.board || "ST-Link") + " · " + p.sn });
   }
   const why = checking ? T("conn.stlink_checking") : found ? "" : (st.error || T("conn.stlink_none"));
-  connMark(row, found, why, async () => {
+  return Object.assign(d, { ok: found, why, busy: checking, retry: async () => {
     connInfo = await api("/api/conn", { stlink: true });
     refreshConnRows(true);
-  }, checking);
-  return row.r;
+  } });
 }
 
-function reservedConnRow() {
-  const row = connRow("instrument", "conn.instrument", "conn.instrument_d");
-  row.r.classList.add("reserved");
-  connShort(row, T("conn.reserved"));
-  return row.r;
-}
+const reservedConnRow = () => ({ key: "instrument", label: "conn.instrument", title: "conn.instrument_d", cls: "reserved",
+  vals: [{ text: T("conn.reserved") }] });
 
 // Station 1's control port as registered, and the board on it (C.3.6 「左 · 接线」).
-function renderCtlRow() {
-  const host = $("#ctlrow"); host.textContent = "";
-  const row = connRow("control", "line.gear.control", "conn.rs232_d");
+function ctlConnRow() {
+  const d = { key: "control", label: "line.gear.control", title: "conn.rs232_d", vals: [] };
   const reg = rdRec.control || "";
-  if (!reg) {
-    connShort(row, T("conn.ctl_unreg"));
-    connMark(row, false, "");
-  } else {
-    let txt = reg === "sim" ? T("line.set.sim") : reg;
-    if (state.connected) {
-      txt += "\u3000" + T("conn.ctl_board", { uid: tail8((connInfo.usb || {}).board_uid || rdTile.uid), fw: state.firmware || "?" });
-    }
-    connShort(row, txt, txt).dataset.ctl = reg;
-    connMark(row, state.connected && !state.linkError, state.connected ? (state.linkError || "") : T("conn.ctl_wait"));
+  if (!reg) { d.vals.push({ text: T("conn.ctl_unreg") }); return d; }
+  let txt = reg === "sim" ? T("line.set.sim") : reg;
+  if (state.connected) {
+    txt += "\u3000" + T("conn.ctl_board", { uid: tail8((connInfo.usb || {}).board_uid || rdTile.uid), fw: state.firmware || "?" });
   }
-  host.appendChild(row.r);
+  d.vals.push({ text: txt, attrs: { "data-ctl": reg } });
+  return Object.assign(d, { ok: state.connected && !state.linkError, why: state.connected ? (state.linkError || "") : T("conn.ctl_wait") });
 }
 
-// 「电脑上看到的板子」: the board on the control port or behind the ST-Link
-// (line.go rdAttach), and other OpenPLC boards on USB, by their USB serial.
-function renderSeen() {
-  const box = $("#seenbox"); box.textContent = "";
-  box.appendChild(el("div", "cghead", T("conn.seen")));
+// 「连着电脑的板子」: the real board on the control port or behind the ST-Link
+// (line.go rdAttach), and other OpenPLC boards on USB, by their USB serial; the
+// simulated board is not listed.
+function SeenBoards() {
   const t = rdTile || {}, u = connInfo.usb || {}, rows = [];
   const needs = t.state === "needflash" || t.state === "flashing";
-  if (state.connected) {
-    rows.push({ uid: tail8(u.board_uid || t.uid), via: state.port === "sim" ? T("line.set.sim") : state.port,
+  if (state.connected && state.port !== "sim") {
+    rows.push({ uid: u.board_uid || t.uid || "", via: state.port,
       fw: fwText({ fw: state.firmware, want: state.port === "sim" ? "" : t.want }), ok: !needs, flash: needs });
-  } else if (needs) {
-    rows.push({ uid: tail8(t.uid), via: t.uid ? t.port : "ST-Link", fw: fwText(t), ok: false, flash: true });
+  } else if (!state.connected && needs) {
+    rows.push({ uid: t.uid || "", via: t.uid ? t.port : "ST-Link", fw: fwText(t), ok: false, flash: true });
   }
   const mine = (u.board_serial || "").toUpperCase(), refS = (u.ref_serial || "").toUpperCase();
-  for (const p of allPorts || []) {
+  // Until the connected board's USB serial is known, its own USB port would pass for another board.
+  for (const p of state.connected && !mine ? [] : allPorts || []) {
     const s = (p.serial || "").toUpperCase();
     if (p.unavailable || !s || !/0483:5740/i.test(p.label || "") || s === mine || s === refS) { continue; }
-    rows.push({ uid: s, via: "USB", fw: T("conn.seen.usb_fw"), ok: false });
+    // Not connected to it, so what it runs is unknown.
+    rows.push({ uid: s, via: p.name, fw: "", ok: false });
   }
-  if (!rows.length) { box.appendChild(el("div", "hint", T("conn.board.none"))); return; }
-  for (const x of rows) {
-    const r = el("div", "seenrow");
-    r.appendChild(el("span", "dot" + (x.ok ? " ok" : "")));
-    r.appendChild(el("span", "mono", x.uid));
-    r.appendChild(el("span", "hint", x.via));
-    r.appendChild(el("span", x.ok ? "" : "bad", x.fw));
-    if (x.flash) {
-      const b = el("button", null, T(t.state === "flashing" ? "conn.seen.flashing" : "conn.seen.flash"));
-      b.dataset.flash = "1";
-      b.disabled = t.state === "flashing" || !t.want;
-      b.title = t.want ? T("conn.seen.flash_hint", { v: t.want }) : T("line.why.no_image");
-      b.onclick = async () => {
-        b.disabled = true;
-        const j = await api("/api/line/act", { n: 1, act: "flash" });
-        if (j.error) { showMessage(j.error, true); }
-      };
-      r.appendChild(b);
-    } else { r.appendChild(el("span")); }
-    box.appendChild(r);
-  }
+  const flash = async () => {
+    const j = await api("/api/line/act", { n: 1, act: "flash" });
+    if (j.error) { showMessage(j.error, true); }
+  };
+  return [html`<div class="cghead">${T("conn.seen")}</div>`,
+    !rows.length ? html`<div class="hint">${T("conn.board.none")}</div>` : rows.map(x => html`<div class="seenrow">
+      <span class=${"dot" + (x.ok ? " ok" : "")}></span><span class="mono">${x.uid}</span><span class="hint">${x.via}</span>
+      <span class=${x.ok ? "" : "bad"}>${x.fw}</span>
+      ${x.flash ? html`<${FlashBtn} t=${t} onFlash=${flash}/>` : html`<span></span>`}
+    </div>`)];
+}
+
+// 烧写 on a seen board: disabled once pressed until the tile says it is flashing.
+function FlashBtn({ t, onFlash }) {
+  const [pressed, setPressed] = useState(false);
+  return html`<button data-flash="1" disabled=${pressed || t.state === "flashing" || !t.want}
+    title=${t.want ? T("conn.seen.flash_hint", { v: t.want }) : T("line.why.no_image")}
+    onClick=${() => { setPressed(true); onFlash(); }}>${t.state === "flashing" ? T("conn.seen.flashing")
+      : boardNewer(t) ? T("line.btn.replace", { v: t.want }) : T("conn.seen.flash")}</button>`;
 }
 
 // Station 1's tile and registration, once a second with the connection rows.
@@ -327,8 +276,8 @@ $("#connzone").onclick = e => {
   gearModal(1, afterGear);
 };
 
-// Redrawn only when what it shows changed, so an open dropdown is not pulled
-// away from under the mouse once a second.
+// The whole zone is one Preact window; a redraw only patches what changed, so an
+// open dropdown stays open. What follows a change (the shell, a fresh port) runs only then.
 let refWasConnected = false;
 
 function refreshConnRows(force) {
@@ -338,37 +287,47 @@ function refreshConnRows(force) {
     (allPorts || []).map(p => p.name), connInfo.ref, connInfo.stlink, eth, LANG, rdTile, rdRec, state.firmware, state.linkError,
     connInfo.match ? [connInfo.match.running, connInfo.match.at, connInfo.match.error] : null, freshPorts,
     !!(typeof stageCfgs !== "undefined" && stageCfgs && stageCfgs.ref_unused), connInfo.usb || null]);
-  if (!force && sig === connSig) { return; }
-  connSig = sig;
-  // The AI / AO / DI / DO cards' default peer follows the reference board
-  // (defaultPeer in shell.js, decision 112).
-  const refNow = !!(connInfo.ref || {}).connected;
-  if (refNow !== refWasConnected) { refWasConnected = refNow; if (state.connected) { renderShell(); } }
-  renderSeen();
-  renderCtlRow();
-  const host = $("#connrows");
-  host.textContent = "";
-  // Grouped by machine (decision 163): the board under test, the reference
-  // board, this PC's devices; the group's name heads it.
-  const group = (k, title, rows) => {
-    const g = el("div", "cgroup"); g.dataset.cgroup = k;
-    g.appendChild(el("div", "cghead", T(title)));
-    for (const r of rows) { g.appendChild(r); }
-    host.appendChild(g);
-  };
-  group("dut", "line.gear.blk.dut", CONN_LINKS.map(linkConnRow));
-  group("ref", "line.gear.blk.ref", [refConnRow()]);
-  group("pc", "line.gear.blk.pc", [knxConnRow(), stlinkConnRow(), reservedConnRow()]);   // knxConnRow: knxwin.js
+  if (force || sig !== connSig) {
+    connSig = sig;
+    // The AI / AO / DI / DO cards' default peer follows the reference board
+    // (defaultPeer in shell.js, decision 112).
+    const refNow = !!(connInfo.ref || {}).connected;
+    if (refNow !== refWasConnected) { refWasConnected = refNow; if (state.connected) { renderShell(); } }
+    if (!refNow) { closeRefPage(); }
+    bindFreshPorts();
+  }
+  pvRender(html`<${ConnZone}/>`, $("#connzone"));
 }
 
-function renderClock() {
-  const box = $("#boardclock");
+// The clock line under the control port.
+function BoardClock() {
   const c = connInfo.clock;
-  box.classList.remove("bad");
-  if (!state.connected) { box.textContent = ""; return; }
-  if (!c) { box.textContent = T("conn.clock_wait"); return; }
-  if (c.error) { box.classList.add("bad"); box.textContent = T("conn.clock_err", { error: c.error }); return; }
-  box.textContent = T("conn.clock", { date: c.date, time: c.time }) + (c.init ? "" : " " + T("conn.clock_unset"));
+  const text = !state.connected ? "" : !c ? T("conn.clock_wait") : c.error ? T("conn.clock_err", { error: c.error })
+    : T("conn.clock", { date: c.date, time: c.time }) + (c.init ? "" : " " + T("conn.clock_unset"));
+  return html`<div id="boardclock" class=${"sub mono" + (state.connected && c && c.error ? " bad" : "")}>${text}</div>`;
+}
+
+// Grouped by machine (decision 163): the board under test, the reference
+// board, this PC's devices; the group's name heads it.
+function ConnZone() {
+  const group = (k, title, rows) => html`<div class="cgroup" data-cgroup=${k}><div class="cghead">${T(title)}</div>${
+    rows.map(d => html`<${ConnRow} key=${d.key} d=${d}/>`)}</div>`;
+  return [
+    html`<div class="step stepn">${T("conn.wiring")}</div>`,
+    html`<div id="seenbox"><${SeenBoards}/></div>`,
+    html`<div id="connbox">
+      <div class="step stepn">${T("html.step1")}</div>
+      <div id="ctlrow"><${ConnRow} d=${ctlConnRow()}/></div>
+      <${BoardClock}/>
+    </div>`,
+    html`<div class="step stepn">${T("conn.title")}</div>`,
+    html`<div class="hint">${T("conn.title_hint")}</div>`,
+    html`<div id="connrows">
+      ${group("dut", "line.gear.blk.dut", CONN_LINKS.map(linkConnRow))}
+      ${group("ref", "line.gear.blk.ref", [refConnRow()])}
+      ${group("pc", "line.gear.blk.pc", [knxConnRow(), stlinkConnRow(), reservedConnRow()])}
+    </div>`,
+  ];
 }
 
 // Once a second: the server reads the board's time at most that often and
@@ -381,18 +340,11 @@ async function pollConn() {
     await pollStation1();
     // Station 1 connects and drops by itself (line.go rdAttach).
     if ("connected" in connInfo && connInfo.connected !== !!state.connected) { await refreshState(); }
-    renderClock();
     // A finished match may have bound RS485 on the server: take the state with it.
     const at = (connInfo.match || {}).at || 0;
     if (at && at !== matchSeenAt) { matchSeenAt = at; matchBase = null; freshPorts = []; await refreshState(); }
-    refreshConnRows(false);
+    refreshConnRows(false);   // the clock and the counts change every second
     watchReplug();
-    // Counts change every second: rewritten in place, not by a redraw that
-    // would close an open dropdown on another row.
-    for (const n of document.querySelectorAll("#connrows [data-linkcounts]")) {
-      const b = linkNow(n.dataset.linkcounts);
-      if (b) { n.textContent = linkCounts(b); }
-    }
   } catch (e) { /* the panel process went away; the next poll says so */ }
   connPolling = false;
 }

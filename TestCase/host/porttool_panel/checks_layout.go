@@ -80,38 +80,11 @@ func runChecks(p *Page, com string) {
 	check(strings.Contains(strings.ToLower(status), "porttool") || regexp.MustCompile(`\d+\.\d+\.\d+`).MatchString(status),
 		"the header shows the firmware version the board reported", status)
 
-	checkFiveBlocks(p)
-	checkLeftResize(p)
-	checkConnZone(p)
-	checkCfgItemNotes(p)
-	checkRdHasCfgItems(p)
-	checkStageConfigs(p)
-	checkItemRunner(p)
-	checkRelayRd(p)
-	checkLsePage(p)
-	checkEveryPort(p, com)
-	checkCtrlCounts(p)
-	checkNothingInEnglish(p)
-	checkRunLogShown(p) // after the sweep: it leaves temp's card STOPPED
-	checkTimedReadable(p)
-	checkLogPane(p)
-	checkWhichLimits(p)
-
-	checkPeerBinding(p)
-	checkPeerErrorLine(p)
-	checkAbsentField(p)
-	checkCanPeer(p)
-	checkDoutBlink(p)
-	checkCanWindow(p, com)
-	checkAnalogCards(p)
-	checkKnxFrames(p)
-	checkKnxPortVerdict(p)
-	checkKnxWindow(p, com)
-	checkRs232Baud(p)
-	checkRecoverCards(p, com)
-	checkLiveCards(p, com)
-	// Last: it rewires the simulated adapters and runs matching three times.
-	checkAdapterMatch(p, com)
+	for _, g := range checkGroups(com) {
+		if onlyWants(g.name) {
+			g.run(p)
+		}
+	}
 
 	// ---------------------------------------------------- disconnect
 	Section("clearing the registration")
@@ -291,7 +264,7 @@ func checkFiveBlocks(p *Page) {
 		rows.Nth(i).Click()
 	}
 	p.Wait(300)
-	p.WaitFunc("() => !libRunning() && !rdStarting && !rdBusy", nil, 15000)
+	p.WaitFunc("() => !(libRunning() || (libData.open || []).length) && !rdStarting && !rdBusy", nil, 15000)
 	// The port header in two halves (PORTTOOL-FLOW.md C.3.6 「页头和日志」); nothing tested yet.
 	hl, hr := p.L("#rtop .phl").Box(), p.L("#rtop .phr").Box()
 	check(p.L("#rtop .phl h2").Count() == 1 && strings.Contains(p.L("#rtop .phl .sub").Text(), "端子") &&
@@ -617,13 +590,24 @@ func checkSharedRange(p *Page) {
 
 // checkConnZone: the connection block and the log column
 // (PORTTOOL-FLOW.md C.3.6 "连接区").
-func checkConnZone(p *Page) {
+func checkConnZone(p *Page, com string) {
 	Section("connection block")
 	check(p.L("#connzone #ctlrow .crow").Count() == 1 && p.L("#connzone #boardclock").Count() == 1,
 		"step one is one row, the registered control port, with the board time under it")
 	seen := p.L("#seenbox").Text()
-	check(strings.Contains(seen, "电脑上看到的板子") && p.L("#seenbox .seenrow").Count() >= 1,
-		"the column starts with the boards this PC sees, the connected one among them", seen)
+	if isSim(com) {
+		check(strings.Contains(seen, "连着电脑的板子") && !strings.Contains(seen, "模拟板"),
+			"the column starts with the boards connected to this PC; the simulated board is not one", seen)
+	} else {
+		// The UID arrives with the first poll after connecting.
+		re := regexp.MustCompile(`[0-9A-F]{24}\s*` + com)
+		for end := time.Now().Add(10 * time.Second); !re.MatchString(seen) && time.Now().Before(end); {
+			p.Wait(300)
+			seen = p.L("#seenbox").Text()
+		}
+		check(strings.Contains(seen, "连着电脑的板子") && re.MatchString(seen),
+			"the column starts with the boards connected to this PC: the connected one by its UID and port", seen)
+	}
 	p.WaitSel("#connrows .crow", 0)
 	keys := attrs(p.L("#connrows .crow"), "data-conn")
 	check(eqStrings(keys, "usb", "eth", "rs485", "can", "ref", "knxusb", "stlink", "instrument"),
@@ -655,7 +639,7 @@ func checkConnZone(p *Page) {
 	}
 
 	ver := p.L("#toolver").Text()
-	check(regexp.MustCompile(`上位机 \d+\.\d+\.\d+`).MatchString(ver), "the header names the panel's own version (decision 112)", ver)
+	check(regexp.MustCompile(`PC \d+\.\d+\.\d+`).MatchString(ver), "the header names the panel's own version (decision 112)", ver)
 	// The 网口 row finds the board's address without a network test; the
 	// simulated board's is this PC's 127.0.0.1 and says so on hover (C.3.6 「网口」,
 	// short values only, decision 190).
@@ -685,4 +669,53 @@ func checkConnZone(p *Page) {
 	p.Wait(100)
 	n := p.L("#log > *").Count()
 	check(n <= 3, "clearing empties the log", fmt.Sprintf("%d lines left", n))
+}
+
+// checkGroup is one --only group: checks that only make sense together
+// (a sweep and what reads its results) share one.
+type checkGroup struct {
+	name, what string
+	run        func(p *Page)
+}
+
+// checkGroups are runChecks' checks in their order; the last rewires the
+// simulated adapters and runs matching three times.
+func checkGroups(com string) []checkGroup {
+	return []checkGroup{
+		{"layout", "five blocks, left column width, connection zone", func(p *Page) { checkFiveBlocks(p); checkLeftResize(p); checkConnZone(p, com) }},
+		{"config", "configuration pages, their item notes, R&D has their items", func(p *Page) {
+			checkCfgItemNotes(p)
+			checkRdHasCfgItems(p)
+			checkStageConfigs(p)
+		}},
+		{"runner", "R&D Start / Stop of item cards", checkItemRunner},
+		{"relay", "the relay card in R&D", checkRelayRd},
+		{"lse", "the crystal page", checkLsePage},
+		{"sweep", "every port once, then what reads its results", func(p *Page) {
+			checkEveryPort(p, com)
+			checkCtrlCounts(p)
+			checkNothingInEnglish(p)
+			checkRunLogShown(p)
+		}},
+		{"timed", "timed runs, ports side by side", func(p *Page) { checkTimedReadable(p); checkPortsSideBySide(p) }},
+		{"log", "the log pane", checkLogPane},
+		{"limits", "which limits judge", checkWhichLimits},
+		{"peer", "peer ports, errors, a field judged only when reported", func(p *Page) {
+			checkPeerBinding(p)
+			checkPeerErrorLine(p)
+			checkAbsentField(p)
+		}},
+		{"can", "CAN card and analyser window", func(p *Page) { checkCanPeer(p); checkCanWindow(p, com) }},
+		{"dout", "the R&D DO card", checkDoutBlink},
+		{"analog", "the R&D AI / AO cards", checkAnalogCards},
+		{"knx", "KNX frames, port verdict, analyser window", func(p *Page) {
+			checkKnxFrames(p)
+			checkKnxPortVerdict(p)
+			checkKnxWindow(p, com)
+		}},
+		{"rs232", "the RS232 baud", checkRs232Baud},
+		{"recover", "pull and plug back cards", func(p *Page) { checkRecoverCards(p, com) }},
+		{"dio", "the R&D DI / DO sessions, leave and come back", func(p *Page) { checkLiveCards(p, com) }},
+		{"match", "adapter matching", func(p *Page) { checkAdapterMatch(p, com) }},
+	}
 }

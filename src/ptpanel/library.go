@@ -19,6 +19,7 @@ import (
 
 	"PortTool/src/calstore"
 	"PortTool/src/ptboard"
+	"PortTool/src/pthold"
 	"PortTool/src/ptitems"
 	"PortTool/src/ptlib"
 	"PortTool/src/ptplan"
@@ -32,18 +33,78 @@ import (
 )
 
 type libState struct {
-	mu       sync.Mutex
-	running  bool
+	mu      sync.Mutex
+	states  map[string]ptlib.State
+	items   map[string]ptitems.Item // every item run on this connection, for the port verdicts
+	ended   msg                     // how the last run holding the whole board ended
+	endedOn map[string]msg          // how the last R&D run on each port page ended
+	// The runs going, by R&D port page; "" is a run holding the whole board
+	// (fixture tests, configurations). R&D pages run side by side (decision 205).
+	runs map[string]*libRun
+}
+
+// libRun is one Start: an R&D port page's run or card session, or a run
+// holding the whole board.
+type libRun struct {
+	key      string
 	stage    string
 	duration string
 	started  time.Time
 	dur      time.Duration
 	cancel   context.CancelFunc
 	userStop bool
-	states   map[string]ptlib.State
-	items    map[string]ptitems.Item // every item run on this connection, for the port verdicts
-	ended    msg                     // how the last run ended
-	eng      *ptlib.Engine           // the running engine, for live card actions
+	eng      *ptlib.Engine
+	ids      map[string]bool // its items
+	ports    map[string]bool // the board ports its ticked items open
+	live     string          // the R&D card session it is, if one (decision 204)
+}
+
+// rdLiveIDs are the R&D card sessions that may stay open while other ports are shown.
+var rdLiveIDs = map[string]bool{"ain.live": true, "din.quad": true, "aout.manual": true, "dout.manual": true}
+
+// liveStart is the one R&D card session a start opens, or "" for an ordinary run.
+func liveStart(stage, duration string, picks []ptlib.Pick) string {
+	if stage != string(ptitems.RD) || duration != "once" {
+		return ""
+	}
+	id := ""
+	for _, p := range picks {
+		if !p.On {
+			continue
+		}
+		if id != "" || !rdLiveIDs[p.ID] {
+			return ""
+		}
+		id = p.ID
+	}
+	return id
+}
+
+// tickedPorts are the board ports a run's ticked items open; on the
+// loop-back harness the reference side's sessions run on this board too.
+func tickedPorts(items []ptitems.Item, picks []ptlib.Pick) map[string]bool {
+	on, self := map[string]bool{}, map[string]bool{}
+	for _, p := range picks {
+		on[p.ID] = on[p.ID] || p.On
+		self[p.ID] = self[p.ID] || (p.On && p.Peer == ptitems.PeerSelf)
+	}
+	out := map[string]bool{}
+	for _, it := range items {
+		if !on[it.ID] {
+			continue
+		}
+		out[it.Port] = true
+		ts := it.Targets
+		if self[it.ID] {
+			ts = append(append([]ptitems.Target(nil), ts...), it.Ref...)
+		}
+		for _, t := range ts {
+			if t.Session != "" {
+				out[t.Session] = true
+			}
+		}
+	}
+	return out
 }
 
 func (s *Server) libRoutes(mux *http.ServeMux) {
@@ -128,53 +189,60 @@ func (s *Server) canPeer(port string) func(int) (ptlib.CANPeer, error) {
 }
 
 // panelHold is ptlib.Holder on hold.go's continuous run: same deadman, same
-// reset and silence watch, same fault lamp (PORTTOOL-FLOW.md C.3.1).
+// reset and silence watch, same fault lamp (PORTTOOL-FLOW.md C.3.1). own: an
+// R&D run, whose fault stops only its own ports (decision 205).
 type panelHold struct {
 	s       *Server
 	b       *ptboard.Board
-	run     *timedRun
+	own     bool
+	u       *holdUser
 	stopWhy func() msg
 }
 
 func (h *panelHold) Start(ports []string, dur time.Duration) (<-chan struct{}, error) {
-	h.s.mu.Lock()
-	busy := h.s.run != nil
-	h.s.mu.Unlock()
-	if busy {
-		return nil, errors.New("a continuous test is already running")
+	u, err := h.s.joinHold(h.b, ports, dur, h.own)
+	if err != nil {
+		return nil, err
 	}
-	h.s.startTimedRun(h.b, ports, dur)
-	h.s.mu.Lock()
-	h.run = h.s.run
-	h.s.mu.Unlock()
-	if h.run == nil {
-		return nil, errors.New("the continuous run ended as it started")
-	}
-	return h.run.done, nil
+	h.u = u
+	return u.ended, nil
 }
 
 func (h *panelHold) Why() string {
-	if h.run == nil {
+	if h.u == nil {
 		return ""
 	}
-	return h.run.why.English()
+	return h.u.why.English()
 }
 
 // Fault and Stop release the board themselves when no hold was started (a
-// session refused before it): stopTimedRun only releases a running one.
+// session refused before it) and the run holds the whole board.
 func (h *panelHold) Fault(why string) {
-	if h.run == nil {
-		h.s.releaseBoard(h.b)
+	w := m("go.reason.text", "text", why)
+	switch {
+	case h.u != nil && h.own:
+		h.s.leaveHold(h.b, h.u, w, true)
+	case h.own:
+		h.s.say(m("go.alert.fault", "why", w))
+		_, _ = h.b.Send(ptproto.LEDFaultOn, ptboard.ExpectOne, pthold.Timeout)
+	default:
+		if h.u == nil {
+			h.s.releaseBoard(h.b)
+		}
+		_ = h.s.raiseFault(h.b, w)
 	}
-	_ = h.s.raiseFault(h.b, m("go.reason.text", "text", why))
 }
 
 func (h *panelHold) Stop() {
-	if h.run == nil {
+	switch {
+	case h.u != nil && h.own:
+		h.s.leaveHold(h.b, h.u, h.stopWhy(), false)
+	case h.own:
+	case h.u == nil:
 		h.s.releaseBoard(h.b)
-		return
+	default:
+		h.s.stopTimedRun(h.stopWhy())
 	}
-	h.s.stopTimedRun(h.stopWhy())
 }
 
 // libPlan is the plan the criteria come from.
@@ -284,7 +352,7 @@ func (s *Server) newEngine(b *ptboard.Board, port string, caps ptproto.Caps, pla
 	eng := &ptlib.Engine{
 		Board: b, Caps: caps, Plan: plan, Items: items, StopOnFail: stopOnFail,
 		Runner:        s.libRunner(b, port),
-		Hold:          &panelHold{s: s, b: b, stopWhy: stopWhy},
+		Hold:          &panelHold{s: s, b: b, own: !stopOnFail, stopWhy: stopWhy},
 		Analog:        s.AnalogSource(),
 		AnalogNominal: s.AnalogNominal(),
 		RefAnalog:     s.RefAnalogSource(),
@@ -335,17 +403,16 @@ func (s *Server) newEngine(b *ptboard.Board, port string, caps ptproto.Caps, pla
 			return nil, err
 		}
 		eng.Runner = s.libRunner(nb, port)
-		eng.Hold = &panelHold{s: s, b: nb, stopWhy: stopWhy}
+		if h, ok := eng.Hold.(*panelHold); ok {
+			h.b = nb
+		}
 		return nb, nil
 	}
 	return eng
 }
 
-// beginLib marks a run as started and forgets the previous results of its items.
-func (s *Server) beginLib(stage, duration string, dur time.Duration, items []ptitems.Item, cancel context.CancelFunc) {
-	l := &s.lib
-	l.mu.Lock()
-	defer l.mu.Unlock()
+// forgetItems registers a run's items and forgets their previous results; l.mu held.
+func (l *libState) forgetItems(items []ptitems.Item) {
 	if l.states == nil {
 		l.states = map[string]ptlib.State{}
 		l.items = map[string]ptitems.Item{}
@@ -354,14 +421,79 @@ func (s *Server) beginLib(stage, duration string, dur time.Duration, items []pti
 		delete(l.states, it.ID)
 		l.items[it.ID] = it
 	}
-	l.running, l.stage, l.duration, l.dur = true, stage, duration, dur
-	l.started, l.cancel, l.userStop, l.ended = time.Now(), cancel, false, msg{}
 }
 
-func (s *Server) endLib(ended msg) {
-	s.lib.mu.Lock()
-	s.lib.running, s.lib.cancel, s.lib.ended, s.lib.eng = false, nil, ended, nil
-	s.lib.mu.Unlock()
+// beginWhole marks a run holding the whole board as started and forgets the
+// previous results of its items.
+func (s *Server) beginWhole(stage string, items []ptitems.Item, cancel context.CancelFunc) *libRun {
+	run := &libRun{stage: stage, started: time.Now(), cancel: cancel, ids: map[string]bool{}}
+	for _, it := range items {
+		run.ids[it.ID] = true
+	}
+	l := &s.lib
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.forgetItems(items)
+	if l.runs == nil {
+		l.runs = map[string]*libRun{}
+	}
+	l.runs[""], l.ended = run, msg{}
+	return run
+}
+
+// claimRun registers an R&D page's run, or says why it cannot start: one run
+// per page, and no port opened by two runs at once (decision 205).
+func (s *Server) claimRun(run *libRun, items []ptitems.Item) msg {
+	l := &s.lib
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.runs[""] != nil || (run.key == "" && len(l.runs) > 0) {
+		return m("lib.err.busy")
+	}
+	if l.runs[run.key] != nil {
+		return m("lib.err.port_busy", "port", portName(run.key))
+	}
+	for _, pi := range ptitems.Ports {
+		o := l.runs[pi.Port]
+		if o == nil {
+			continue
+		}
+		for _, p := range ptitems.Ports {
+			if run.ports[p.Port] && o.ports[p.Port] {
+				return m("lib.err.live_port", "port", portName(p.Port), "by", portName(o.key))
+			}
+		}
+	}
+	l.forgetItems(items)
+	if l.runs == nil {
+		l.runs = map[string]*libRun{}
+	}
+	l.runs[run.key] = run
+	if run.key == "" {
+		l.ended = msg{}
+	} else {
+		delete(l.endedOn, run.key)
+	}
+	return msg{}
+}
+
+// endRun takes a finished run off the board.
+func (s *Server) endRun(run *libRun, ended msg) {
+	l := &s.lib
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.runs[run.key] == run {
+		delete(l.runs, run.key)
+	}
+	switch {
+	case run.key == "":
+		l.ended = ended
+	case run.live == "":
+		if l.endedOn == nil {
+			l.endedOn = map[string]msg{}
+		}
+		l.endedOn[run.key] = ended
+	}
 }
 
 // clearLib forgets every item result and port verdict.
@@ -371,10 +503,26 @@ func (s *Server) clearLib() {
 	s.lib.mu.Unlock()
 }
 
+// libBusy: a run or a card session is open.
 func (s *Server) libBusy() bool {
 	s.lib.mu.Lock()
 	defer s.lib.mu.Unlock()
-	return s.lib.running
+	return len(s.lib.runs) > 0
+}
+
+// portBusy: a run holds the whole board or opens port.
+func (s *Server) portBusy(port string) bool {
+	s.lib.mu.Lock()
+	defer s.lib.mu.Unlock()
+	if s.lib.runs[""] != nil {
+		return true
+	}
+	for _, r := range s.lib.runs {
+		if r.ports[port] {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) handleLibStart(w http.ResponseWriter, r *http.Request) {
@@ -392,7 +540,7 @@ func (s *Server) handleLibStart(w http.ResponseWriter, r *http.Request) {
 	s.waitIPProbe() // its eth session must be stopped before ours start
 	s.waitMatch()   // it holds the CANable and the serial adapters open
 	s.mu.Lock()
-	b, port, caps, timed := s.board, s.portNam, s.caps, s.run != nil
+	b, port, caps := s.board, s.portNam, s.caps
 	s.mu.Unlock()
 	s.full.mu.Lock()
 	full := s.full.running
@@ -400,12 +548,6 @@ func (s *Server) handleLibStart(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case b == nil:
 		writeJSON(w, 200, map[string]any{"error": m("go.cmd.no_board")})
-		return
-	case s.libBusy():
-		writeJSON(w, 200, map[string]any{"error": m("lib.err.busy")})
-		return
-	case timed:
-		writeJSON(w, 200, map[string]any{"error": m("go.hold.already")})
 		return
 	case full:
 		writeJSON(w, 200, map[string]any{"error": m("go.full.busy")})
@@ -427,13 +569,19 @@ func (s *Server) handleLibStart(w http.ResponseWriter, r *http.Request) {
 	for _, it := range all {
 		byID[it.ID] = it
 	}
+	rd := body.Stage == string(ptitems.RD)
 	var items []ptitems.Item
 	ticked := 0
+	key := ""
 	for _, p := range body.Items {
 		it, ok := byID[p.ID]
 		if !ok || !it.In(ptitems.Stage(body.Stage)) {
 			writeJSON(w, 200, map[string]any{"error": m("lib.err.unknown_item", "item", p.ID)})
 			return
+		}
+		// An R&D run is filed under its port page: the first ticked item's port (decision 205).
+		if rd && key == "" && p.On {
+			key = it.Port
 		}
 		items = append(items, it)
 		if p.On {
@@ -454,21 +602,33 @@ func (s *Server) handleLibStart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	s.beginLib(body.Stage, body.Duration, dur, items, cancel)
+	run := &libRun{key: key, stage: body.Stage, duration: body.Duration, started: time.Now(), dur: dur,
+		cancel: cancel, ids: map[string]bool{}, ports: tickedPorts(items, body.Items),
+		live: liveStart(body.Stage, body.Duration, body.Items)}
+	for _, it := range items {
+		run.ids[it.ID] = true
+	}
+	if why := s.claimRun(run, items); why.Key != "" {
+		cancel()
+		writeJSON(w, 200, map[string]any{"error": why})
+		return
+	}
 	stopWhy := func() msg {
 		s.lib.mu.Lock()
 		defer s.lib.mu.Unlock()
-		if s.lib.userStop {
+		if run.userStop {
 			return m("go.reason.you_stopped")
 		}
 		return m("go.reason.time_up")
 	}
-	eng := s.newEngine(b, port, caps, plan, items, body.Stage != string(ptitems.RD), stopWhy)
-	eng.RD = body.Stage == string(ptitems.RD)
+	eng := s.newEngine(b, port, caps, plan, items, !rd, stopWhy)
+	eng.RD = rd
 	s.lib.mu.Lock()
-	s.lib.eng = eng
+	run.eng = eng
 	s.lib.mu.Unlock()
-	s.say(m("lib.started", "n", ticked))
+	if run.live == "" {
+		s.say(m("lib.started", "n", ticked))
+	}
 	go func() {
 		defer cancel()
 		rep, err := eng.Run(ctx, body.Items, dur)
@@ -481,10 +641,22 @@ func (s *Server) handleLibStart(w http.ResponseWriter, r *http.Request) {
 		default:
 			ended = libSummary(rep)
 		}
-		s.say(ended)
-		s.endLib(ended)
+		if run.live == "" {
+			s.say(ended)
+		}
+		s.endRun(run, ended)
 	}()
 	writeJSON(w, 200, map[string]any{"started": true, "lib": s.libJSON()})
+}
+
+// portName is the panel's name of a board port, for messages.
+func portName(port string) any {
+	for _, p := range ptitems.Ports {
+		if p.Port == port {
+			return m(p.Label)
+		}
+	}
+	return port
 }
 
 // libSummary is the log line for a finished run.
@@ -510,21 +682,40 @@ func pickMsg(err error, byID map[string]ptitems.Item) msg {
 	return m(pickText[pe.Code], "item", name(pe.Item), "other", name(pe.Other), "param", pe.Param, "why", pe.Why)
 }
 
+// handleLibStop stops an R&D page's run when port names it, otherwise every
+// run but the card sessions, which are ended from their cards.
 func (s *Server) handleLibStop(w http.ResponseWriter, r *http.Request) {
-	s.stopLib()
+	var body struct {
+		Port string `json:"port"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	s.stopRuns(func(run *libRun) bool {
+		if body.Port != "" {
+			return run.key == body.Port
+		}
+		return run.live == ""
+	})
 	writeJSON(w, 200, s.libJSON())
 }
 
-// stopLib stops a running item run; a no-op otherwise.
-func (s *Server) stopLib() {
+// stopRuns stops the runs pick chooses.
+func (s *Server) stopRuns(pick func(*libRun) bool) {
 	s.lib.mu.Lock()
-	cancel := s.lib.cancel
-	s.lib.userStop = true
+	var cancels []context.CancelFunc
+	for _, run := range s.lib.runs {
+		if pick(run) {
+			run.userStop = true
+			cancels = append(cancels, run.cancel)
+		}
+	}
 	s.lib.mu.Unlock()
-	if cancel != nil {
-		cancel()
+	for _, c := range cancels {
+		c()
 	}
 }
+
+// stopLib stops every run and card session; a no-op otherwise.
+func (s *Server) stopLib() { s.stopRuns(func(*libRun) bool { return true }) }
 
 func (s *Server) handleLib(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.libJSON()) }
 
@@ -561,7 +752,12 @@ func (s *Server) handleLibLive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.lib.mu.Lock()
-	eng := s.lib.eng
+	var eng *ptlib.Engine
+	for _, run := range s.lib.runs {
+		if run.ids[body.ID] && run.eng != nil {
+			eng = run.eng
+		}
+	}
 	s.lib.mu.Unlock()
 	if eng == nil {
 		writeJSON(w, 200, map[string]any{"error": m("lib.live.not_running")})
@@ -602,6 +798,18 @@ func (s *Server) libJSON() map[string]any {
 		logPath = s.run.log.path
 	}
 	s.mu.Unlock()
+	// timing is a run's clock and log, for its Start note and timed cards.
+	timing := func(r *libRun, out map[string]any) {
+		el := time.Since(r.started)
+		out["stage"], out["duration"], out["elapsed_s"] = r.stage, r.duration, int(el.Seconds())
+		if r.dur > 0 {
+			out["left_s"] = int(max(0, (r.dur - el).Seconds()))
+			out["total_s"] = int(r.dur.Seconds())
+		}
+		if logPath != "" && r.dur != 0 {
+			out["log"] = logPath // shown under Start for the whole run (decision 106)
+		}
+	}
 
 	l := &s.lib
 	l.mu.Lock()
@@ -659,18 +867,36 @@ func (s *Server) libJSON() map[string]any {
 	for _, it := range l.items {
 		items = append(items, it)
 	}
-	out := map[string]any{"running": l.running, "stage": l.stage, "duration": l.duration,
-		"states": states, "ports": ptlib.PortVerdicts(items, list), "ended": l.ended}
-	if l.running {
-		el := time.Since(l.started)
-		out["elapsed_s"] = int(el.Seconds())
-		if l.dur > 0 {
-			out["left_s"] = int(max(0, (l.dur - el).Seconds()))
-			out["total_s"] = int(l.dur.Seconds())
+	// open: the ports with a card session; runs: every R&D page's run (decision 205).
+	open := []string{}
+	runs := map[string]any{}
+	endedOn := map[string]any{}
+	for _, p := range ptitems.Ports {
+		if r := l.runs[p.Port]; r != nil {
+			row := map[string]any{"live": r.live != ""}
+			timing(r, row)
+			runs[p.Port] = row
+			if r.live != "" {
+				open = append(open, p.Port)
+			}
 		}
-		if logPath != "" {
-			out["log"] = logPath // shown under Start for the whole run (decision 106)
+		if e, ok := l.endedOn[p.Port]; ok {
+			endedOn[p.Port] = e
 		}
+	}
+	out := map[string]any{"states": states, "ports": ptlib.PortVerdicts(items, list), "ended": l.ended,
+		"open": open, "runs": runs, "ended_on": endedOn}
+	// running: a run that is not a card session; the fields beside it describe
+	// the whole-board run, else the latest such R&D run.
+	var cur *libRun
+	for _, r := range l.runs {
+		if r.live == "" && (cur == nil || r.key == "" || (cur.key != "" && r.started.After(cur.started))) {
+			cur = r
+		}
+	}
+	out["running"] = cur != nil
+	if cur != nil {
+		timing(cur, out)
 	}
 	l.mu.Unlock()
 
@@ -719,7 +945,7 @@ func (s *Server) runItems(ctx context.Context, picks []ItemPick, timed bool) ptr
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s.beginLib("full", "", 0, items, cancel)
+	run := s.beginWhole("full", items, cancel)
 	up := stageTimeUp(ctx)
 	stopWhy := func() msg {
 		select {
@@ -756,7 +982,7 @@ func (s *Server) runItems(ctx context.Context, picks []ItemPick, timed bool) ptr
 	}
 	eng.TimeUp = up
 	rep, err := eng.Run(runCtx, lp, dur)
-	s.endLib(msg{})
+	s.endRun(run, msg{})
 	if err != nil {
 		res.Outcome, res.Reason = ptreport.OutcomeError, err.Error()
 		return res

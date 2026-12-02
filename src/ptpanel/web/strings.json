@@ -1045,13 +1045,6 @@
    "de": "Die Punkte für die Ausgleichsgerade sind nicht lesbar.",
    "de_of": "1d539b18"
   },
-  "go.hold.already": {
-   "zh": "已经有一轮持续测试在跑了，先停掉它。",
-   "en": "A continuous test is already running; stop it first.",
-   "en_of": "2e4117e0",
-   "de": "Ein Dauerlauf läuft bereits; zuerst stoppen.",
-   "de_of": "2e4117e0"
-  },
   "go.hold.finished": {
    "zh": "[持续] 结束：{why}。所有端口已停，输出已放开。",
    "en": "[continuous] Ended: {why}. All ports stopped, outputs released.",
@@ -1494,18 +1487,18 @@
    "de_of": "b303d816"
   },
   "html.toolver": {
-   "zh": "上位机 {version}",
-   "en": "panel {version}",
-   "en_of": "1aea8c78",
-   "de": "Panel {version}",
-   "de_of": "1aea8c78"
+   "zh": "PC {version}",
+   "en": "PC {version}",
+   "en_of": "1948d702",
+   "de": "PC {version}",
+   "de_of": "1948d702"
   },
   "conn.eth_probing": {
-   "zh": "正在找板子的网口地址（最多 15 秒）……",
-   "en": "Looking up the board's network address (up to 15 s) …",
-   "en_of": "6840970a",
-   "de": "Suche die Netzwerkadresse der Platine (bis zu 15 s) …",
-   "de_of": "6840970a"
+   "zh": "正在找板子的网口地址（≤ 15 秒）……",
+   "en": "Looking up the board's network address (≤ 15 s) …",
+   "en_of": "e392131c",
+   "de": "Suche die Netzwerkadresse der Platine (≤ 15 s) …",
+   "de_of": "e392131c"
   },
   "conn.eth_no_address": {
    "zh": "板子 15 秒内没拿到地址：查网线插没插；电脑和板子直连、没有 DHCP 服务器时，要给板子设固定地址",
@@ -1829,6 +1822,13 @@
    "de": "Arbeitsplatz einstellen",
    "de_of": "3e3965c1"
   },
+  "line.btn.replace": {
+   "zh": "换成本包的 {v}",
+   "en": "Replace with this package's {v}",
+   "en_of": "ad79394d",
+   "de": "Durch {v} aus diesem Paket ersetzen",
+   "de_of": "ad79394d"
+  },
   "line.btn.upgrade": {
    "zh": "升级到 {v}",
    "en": "Upgrade to {v}",
@@ -1926,6 +1926,13 @@
    "en_of": "0420c472",
    "de": "Keine Fixture-Firmware",
    "de_of": "0420c472"
+  },
+  "line.fw.newer": {
+   "zh": "{v}（比本包新）",
+   "en": "{v} (newer than this package)",
+   "en_of": "e5df3350",
+   "de": "{v} (neuer als dieses Paket)",
+   "de_of": "e5df3350"
   },
   "line.fw.old": {
    "zh": "{v}（旧）",
@@ -2572,18 +2579,18 @@
    "de_of": "a18bbff4"
   },
   "op.eq": {
-   "zh": "要等于",
-   "en": "must equal",
-   "en_of": "ca836a1e",
-   "de": "muss gleich sein",
-   "de_of": "ca836a1e"
+   "zh": "==",
+   "en": "==",
+   "en_of": "6947818a",
+   "de": "==",
+   "de_of": "6947818a"
   },
   "op.ne": {
-   "zh": "不能是",
-   "en": "must not be",
-   "en_of": "db5ed8c7",
-   "de": "darf nicht sein",
-   "de_of": "db5ed8c7"
+   "zh": "!=",
+   "en": "!=",
+   "en_of": "d066fc08",
+   "de": "!=",
+   "de_of": "d066fc08"
   },
   "param.baud": {
    "zh": "波特率",
@@ -2880,11 +2887,11 @@
    "de_of": "f8a1c5e7"
   },
   "ui.applyState.connected": {
-   "zh": "已连上 <b>{port}</b>　固件 {firmware}",
-   "en": "Connected <b>{port}</b>　firmware {firmware}",
-   "en_of": "b7747880",
-   "de": "Verbunden <b>{port}</b>　Firmware {firmware}",
-   "de_of": "b7747880"
+   "zh": "已连上 <b>{port}</b>　Bd {firmware}",
+   "en": "Connected <b>{port}</b>　Bd {firmware}",
+   "en_of": "6eef36f7",
+   "de": "Verbunden <b>{port}</b>　Bd {firmware}",
+   "de_of": "6eef36f7"
   },
   "ui.bandwidthWarning.1": {
    "zh": "这些端口一起跑要占控制口 {pct}%（{used} 字节/秒，线只有 {line_bytes_per_sec}）。**把周期调大一点，或者少勾几个。**\n线一堵，板子的主循环就慢下来，所有端口的采样周期会一起失准，而且不会有任何报错。",
@@ -2908,18 +2915,18 @@
    "de_of": "bfa06abc"
   },
   "ui.checkCN.3": {
-   "zh": "{f} 要不小于 {min}{unit}",
-   "en": "{f} must be at least {min}{unit}",
-   "en_of": "17010513",
-   "de": "{f} muss mindestens {min}{unit} sein",
-   "de_of": "17010513"
+   "zh": "{f} ≥ {min}{unit}",
+   "en": "{f} ≥ {min}{unit}",
+   "en_of": "29681f2c",
+   "de": "{f} ≥ {min}{unit}",
+   "de_of": "29681f2c"
   },
   "ui.checkCN.4": {
-   "zh": "{f} 要不大于 {max}{unit}",
-   "en": "{f} must be at most {max}{unit}",
-   "en_of": "c6f3e1b6",
-   "de": "{f} darf höchstens {max}{unit} sein",
-   "de_of": "c6f3e1b6"
+   "zh": "{f} ≤ {max}{unit}",
+   "en": "{f} ≤ {max}{unit}",
+   "en_of": "e2ff53f7",
+   "de": "{f} ≤ {max}{unit}",
+   "de_of": "e2ff53f7"
   },
   "ui.checkCN.5": {
    "zh": "{f} 必须一次都没有",
@@ -4609,11 +4616,11 @@
    "de_of": "4a91a40e"
   },
   "lib.item.relay.cycle.how": {
-   "zh": "勾要测的继电器，每路填吸合多久、断开多久和总开合次数\n触点上接负载，板子自己计时、计数，跑满就停\n负载实际开合的次数等于设定次数才算过",
-   "en": "Tick the relays to test and give each its on time, off time and total number of cycles\nWith a load on the contacts, the board times and counts by itself and stops when done\nIt passes if the load actually switched the set number of times",
-   "en_of": "401d67eb",
-   "de": "Die zu prüfenden Relais ankreuzen und für jedes Einschaltdauer, Ausschaltdauer und Gesamtzahl der Schaltspiele angeben\nMit einer Last an den Kontakten misst die Platine Zeit und zählt selbst und hört am Ende auf\nBestanden, wenn die Last tatsächlich so oft geschaltet hat wie eingestellt",
-   "de_of": "401d67eb"
+   "zh": "勾要测的继电器，每路填吸合多久、断开多久和总开合次数\n触点上接负载，板子自己计时、计数，跑满就停\n负载实际开合次数 == 设定次数才算过",
+   "en": "Tick the relays to test and give each its on time, off time and total number of cycles\nWith a load on the contacts, the board times and counts by itself and stops when done\nIt passes if the load's actual cycles == the set number",
+   "en_of": "575faa4b",
+   "de": "Die zu prüfenden Relais ankreuzen und für jedes Einschaltdauer, Ausschaltdauer und Gesamtzahl der Schaltspiele angeben\nMit einer Last an den Kontakten misst die Platine Zeit und zählt selbst und hört am Ende auf\nBestanden, wenn tatsächliche Schaltspiele der Last == eingestellte Anzahl",
+   "de_of": "575faa4b"
   },
   "lib.item.temp.read.name": {
    "zh": "两路温度",
@@ -5406,6 +5413,76 @@
    "de": "Es läuft bereits ein Test; zuerst stoppen.",
    "de_of": "1a978edb"
   },
+  "lib.err.port_busy": {
+   "zh": "{port} 已经在测了，先停掉它。",
+   "en": "{port} is already being tested; stop it first.",
+   "en_of": "3aeaee7f",
+   "de": "{port} wird bereits geprüft; zuerst stoppen.",
+   "de_of": "3aeaee7f"
+  },
+  "lib.err.live_port": {
+   "zh": "{port} 正被「{by}」的测试用着，这一项也要用它：先停掉那边，或点端口列表上方的「全部停止」。",
+   "en": "{port} is in use by the {by} test and this item needs it too: stop that one first, or use \"Stop all\" above the port list.",
+   "en_of": "f802c35f",
+   "de": "{port} wird vom Test an {by} benutzt und dieser Punkt braucht ihn auch: den zuerst stoppen oder „Alle stoppen“ über der Anschlussliste.",
+   "de_of": "f802c35f"
+  },
+  "shell.port.st_out": {
+   "zh": "输出中",
+   "en": "Output on",
+   "en_of": "eefc5d30",
+   "de": "Ausgabe an",
+   "de_of": "eefc5d30"
+  },
+  "shell.port.st_read": {
+   "zh": "读取中",
+   "en": "Reading",
+   "en_of": "b21b631c",
+   "de": "Liest",
+   "de_of": "b21b631c"
+  },
+  "shell.port.st_test": {
+   "zh": "测试中",
+   "en": "Testing",
+   "en_of": "cf7e9e25",
+   "de": "Prüft",
+   "de_of": "cf7e9e25"
+  },
+  "shell.port.st_test_left": {
+   "zh": "测试中 剩 {left}",
+   "en": "Testing, {left} left",
+   "en_of": "b19ff857",
+   "de": "Prüft, noch {left}",
+   "de_of": "b19ff857"
+  },
+  "shell.port.keep": {
+   "zh": "开着，换端口也不停",
+   "en": "On; switching ports leaves it on",
+   "en_of": "5c2e8123",
+   "de": "An; bleibt beim Anschlusswechsel an",
+   "de_of": "5c2e8123"
+  },
+  "shell.stop_all": {
+   "zh": "全部停止",
+   "en": "Stop all",
+   "en_of": "502a8891",
+   "de": "Alle stoppen",
+   "de_of": "502a8891"
+  },
+  "shell.stop_all_n": {
+   "zh": "全部停止（{n}）",
+   "en": "Stop all ({n})",
+   "en_of": "88a52f92",
+   "de": "Alle stoppen ({n})",
+   "de_of": "88a52f92"
+  },
+  "shell.stop_all_tip": {
+   "zh": "停掉所有端口上的测试；开着的输出和读数按勾了的路记下结果",
+   "en": "Stops the tests on every port; open outputs and readings record their ticked rows",
+   "en_of": "f74c2789",
+   "de": "Stoppt die Prüfungen an allen Anschlüssen; offene Ausgaben und Lesungen halten ihre angehakten Zeilen fest",
+   "de_of": "f74c2789"
+  },
   "lib.err.plan": {
    "zh": "判据方案读不了：{detail}",
    "en": "The criteria plan cannot be read: {detail}",
@@ -5841,11 +5918,11 @@
    "de_of": "d2054637"
   },
   "ana.why.no_fit": {
-   "zh": "先记下至少 3 个点再「拟合」，得出 k、b",
-   "en": "Take at least 3 points and 'Fit' first to get k, b",
-   "en_of": "de1d0ac4",
-   "de": "Zuerst mindestens 3 Punkte aufnehmen und „Anpassen“, um k, b zu erhalten",
-   "de_of": "de1d0ac4"
+   "zh": "先记下 ≥ 3 个点再「拟合」，得出 k、b",
+   "en": "Take ≥ 3 points and 'Fit' first to get k, b",
+   "en_of": "cec507ad",
+   "de": "Zuerst ≥ 3 Punkte aufnehmen und „Anpassen“, um k, b zu erhalten",
+   "de_of": "cec507ad"
   },
   "ana.why.store": {
    "zh": "「存到本地」现在用不了：{why}",
@@ -6016,11 +6093,11 @@
    "de_of": "acc8e8b3"
   },
   "go.stagecfg.bad_aging": {
-   "zh": "老化时长要填一个大于 0 的整数（最长 1000 小时），没有保存",
-   "en": "The aging time must be a whole number above 0 (at most 1000 hours); nothing was saved",
-   "en_of": "ff6652ba",
-   "de": "Die Alterungsdauer muss eine ganze Zahl größer 0 sein (höchstens 1000 Stunden); nichts gespeichert",
-   "de_of": "ff6652ba"
+   "zh": "老化时长要填一个 > 0 的整数（≤ 1000 小时），没有保存",
+   "en": "The aging time must be a whole number > 0 (≤ 1000 hours); nothing was saved",
+   "en_of": "45fd1c06",
+   "de": "Die Alterungsdauer muss eine ganze Zahl > 0 sein (≤ 1000 Stunden); nichts gespeichert",
+   "de_of": "45fd1c06"
   },
   "go.stagecfg.bad_temp": {
    "zh": "温度上限要填 1 到 {max} 之间的整数（℃），没有保存",
@@ -6912,18 +6989,18 @@
    "de_of": "bdbc15b3"
   },
   "anawin.err.data": {
-   "zh": "数据要填十六进制，每个字节两位，最多 8 个字节，比如 11 22 33；空格可有可无。",
-   "en": "The data is hexadecimal, two digits per byte, at most 8 bytes, for example 11 22 33; spaces are optional.",
-   "en_of": "1f07fd10",
-   "de": "Die Daten sind hexadezimal, zwei Ziffern pro Byte, höchstens 8 Bytes, zum Beispiel 11 22 33; Leerzeichen sind optional.",
-   "de_of": "1f07fd10"
+   "zh": "数据要填十六进制，每个字节两位，≤ 8 个字节，比如 11 22 33；空格可有可无。",
+   "en": "The data is hexadecimal, two digits per byte, ≤ 8 bytes, for example 11 22 33; spaces are optional.",
+   "en_of": "9a1e3204",
+   "de": "Die Daten sind hexadezimal, zwei Ziffern pro Byte, ≤ 8 Bytes, zum Beispiel 11 22 33; Leerzeichen sind optional.",
+   "de_of": "9a1e3204"
   },
   "anawin.err.every": {
-   "zh": "次数大于 1 时要填间隔，最小 {min} ms。只发一次就把次数填 1。",
-   "en": "When the count is more than 1, fill in an interval of at least {min} ms. To send once, set the count to 1.",
-   "en_of": "81d13f3a",
-   "de": "Bei einer Anzahl über 1 ein Intervall von mindestens {min} ms eintragen. Für einmaliges Senden die Anzahl auf 1 setzen.",
-   "de_of": "81d13f3a"
+   "zh": "次数 > 1 时要填间隔，≥ {min} ms。只发一次就把次数填 1。",
+   "en": "When the count is > 1, fill in an interval ≥ {min} ms. To send once, set the count to 1.",
+   "en_of": "9f3c2b1a",
+   "de": "Bei einer Anzahl > 1 ein Intervall ≥ {min} ms eintragen. Für einmaliges Senden die Anzahl auf 1 setzen.",
+   "de_of": "9f3c2b1a"
   },
   "anawin.err.count": {
    "zh": "次数要填 1 到 {max} 之间的整数。",
@@ -7409,11 +7486,11 @@
    "de_of": "2e336ea4"
   },
   "canwin.f.data_tip": {
-   "zh": "十六进制，最多 8 字节，空格可有可无",
-   "en": "hexadecimal, up to 8 bytes, spaces optional",
-   "en_of": "08f61ea8",
-   "de": "hexadezimal, bis 8 Bytes, Leerzeichen optional",
-   "de_of": "08f61ea8"
+   "zh": "十六进制，≤ 8 字节，空格可有可无",
+   "en": "hexadecimal, ≤ 8 bytes, spaces optional",
+   "en_of": "df0d0eca",
+   "de": "hexadezimal, ≤ 8 Bytes, Leerzeichen optional",
+   "de_of": "df0d0eca"
   },
   "canwin.rep": {
    "zh": "连续发",
@@ -7969,11 +8046,11 @@
    "de_of": "815a26e6"
   },
   "ana.fit_need": {
-   "zh": "至少要 3 个点有实测值才能拟合。",
-   "en": "At least 3 points need a measured value before fitting.",
-   "en_of": "421a44c5",
-   "de": "Zum Anpassen brauchen mindestens 3 Punkte einen Messwert.",
-   "de_of": "421a44c5"
+   "zh": "要 ≥ 3 个点有实测值才能拟合。",
+   "en": "≥ 3 points need a measured value before fitting.",
+   "en_of": "429b9e23",
+   "de": "Zum Anpassen brauchen ≥ 3 Punkte einen Messwert.",
+   "de_of": "429b9e23"
   },
   "ana.col.target": {
    "zh": "目标值",
@@ -8009,20 +8086,6 @@
    "en_of": "0956b2b1",
    "de": "Encoderzählung",
    "de_of": "0956b2b1"
-  },
-  "dio.blk.load": {
-   "zh": "带负载输出",
-   "en": "Output under load",
-   "en_of": "1cb84f78",
-   "de": "Ausgang unter Last",
-   "de_of": "1cb84f78"
-  },
-  "dio.blk.blink": {
-   "zh": "翻转计数",
-   "en": "Toggle count",
-   "en_of": "e5be3b00",
-   "de": "Umschaltzählung",
-   "de_of": "e5be3b00"
   },
   "dio.blk.pwm": {
    "zh": "PWM 方波（示波器看）",
@@ -8284,11 +8347,11 @@
    "de_of": "9e93bdcc"
   },
   "sdf.name_rule": {
-   "zh": "卡上的名字只能用英文字母、数字和普通符号，最多 64 个字符，不能有 / \\ : * ? \" < > |（板子的文件系统不认中文名）",
-   "en": "The name on the card may use only English letters, digits and plain symbols, up to 64 characters, without / \\ : * ? \" < > | (the board's file system cannot store Chinese names)",
-   "en_of": "45e4d748",
-   "de": "Der Name auf der Karte darf nur englische Buchstaben, Ziffern und einfache Zeichen enthalten, höchstens 64 Zeichen, ohne / \\ : * ? \" < > | (das Dateisystem der Platine kann keine chinesischen Namen speichern)",
-   "de_of": "45e4d748"
+   "zh": "卡上的名字只能用英文字母、数字和普通符号，≤ 64 个字符，不能有 / \\ : * ? \" < > |（板子的文件系统不认中文名）",
+   "en": "The name on the card may use only English letters, digits and plain symbols, ≤ 64 characters, without / \\ : * ? \" < > | (the board's file system cannot store Chinese names)",
+   "en_of": "9629d299",
+   "de": "Der Name auf der Karte darf nur englische Buchstaben, Ziffern und einfache Zeichen enthalten, ≤ 64 Zeichen, ohne / \\ : * ? \" < > | (das Dateisystem der Platine kann keine chinesischen Namen speichern)",
+   "de_of": "9629d299"
   },
   "sdf.put.running": {
    "zh": "正在经{via}写入……",
@@ -8508,11 +8571,11 @@
    "de_of": "568aa7eb"
   },
   "go.sdf.too_big": {
-   "zh": "文件太大，一次最多 {mb} MB。",
-   "en": "The file is too large; at most {mb} MB at a time.",
-   "en_of": "434a47ed",
-   "de": "Die Datei ist zu groß; höchstens {mb} MB auf einmal.",
-   "de_of": "434a47ed"
+   "zh": "文件太大，一次 ≤ {mb} MB。",
+   "en": "The file is too large; ≤ {mb} MB at a time.",
+   "en_of": "86f16d60",
+   "de": "Die Datei ist zu groß; ≤ {mb} MB auf einmal.",
+   "de_of": "86f16d60"
   },
   "go.sdf.put_done": {
    "zh": "SD 卡写入 {name}：{bytes} 字节，通过={ok}",
@@ -8522,11 +8585,11 @@
    "de_of": "4e307a18"
   },
   "go.sdf.err.name": {
-   "zh": "卡上的名字不行：只能用英文字母、数字和普通符号，最多 64 个字符，不能有 / \\ : * ? \" < > |。",
-   "en": "The name on the card is not allowed: English letters, digits and plain symbols only, up to 64 characters, without / \\ : * ? \" < > |.",
-   "en_of": "134085e8",
-   "de": "Der Name auf der Karte ist nicht erlaubt: nur englische Buchstaben, Ziffern und einfache Zeichen, höchstens 64 Zeichen, ohne / \\ : * ? \" < > |.",
-   "de_of": "134085e8"
+   "zh": "卡上的名字不行：只能用英文字母、数字和普通符号，≤ 64 个字符，不能有 / \\ : * ? \" < > |。",
+   "en": "The name on the card is not allowed: English letters, digits and plain symbols only, ≤ 64 characters, without / \\ : * ? \" < > |.",
+   "en_of": "04073454",
+   "de": "Der Name auf der Karte ist nicht erlaubt: nur englische Buchstaben, Ziffern und einfache Zeichen, ≤ 64 Zeichen, ohne / \\ : * ? \" < > |.",
+   "de_of": "04073454"
   },
   "go.sdf.err.size": {
    "zh": "板子没收到文件大小。",
@@ -8640,12 +8703,26 @@
    "de": "Die Platine meldete einen unbekannten Fehler: {detail}",
    "de_of": "d4a31d75"
   },
+  "html.bd_newer": {
+   "zh": "（本包带 {want}，板上较新）",
+   "en": "(this package ships {want}; the board is newer)",
+   "en_of": "0f2ffad0",
+   "de": "(dieses Paket bringt {want}; die Platine ist neuer)",
+   "de_of": "0f2ffad0"
+  },
+  "html.bd_older": {
+   "zh": "（本包带 {want}，板上较旧）",
+   "en": "(this package ships {want}; the board is older)",
+   "en_of": "13ef0653",
+   "de": "(dieses Paket bringt {want}; die Platine ist älter)",
+   "de_of": "13ef0653"
+  },
   "html.ver_mismatch": {
-   "zh": "上位机 {tool} 和固件 {firmware} 不是一套：前两位要一样，换成同一版本的上位机或固件",
-   "en": "Panel {tool} and firmware {firmware} are not a set: the first two numbers must match; use the panel or firmware of the same version",
-   "en_of": "9c7f96ec",
-   "de": "Oberfläche {tool} und Firmware {firmware} gehören nicht zusammen: die ersten beiden Zahlen müssen gleich sein; Oberfläche oder Firmware derselben Version verwenden",
-   "de_of": "9c7f96ec"
+   "zh": "PC {tool} 和 Bd {firmware} 不是一套：前两位要一样，换成同一版本的 PortTool 或固件",
+   "en": "PC {tool} and Bd {firmware} are not a set: the first two numbers must match; use PortTool or firmware of the same version",
+   "en_of": "93a9aa13",
+   "de": "PC {tool} und Bd {firmware} gehören nicht zusammen: die ersten beiden Zahlen müssen gleich sein; PortTool oder Firmware derselben Version verwenden",
+   "de_of": "93a9aa13"
   },
   "go.full.step_n": {
    "zh": "测试步 {n}",
@@ -9166,18 +9243,18 @@
    "de_of": "c28373aa"
   },
   "cfg.crit.relay": {
-   "zh": "勾了的几路对应的 DO 一直开着，继电器触点接到标准机 DI；标准机数到的每路实际开合次数要等于设定次数，板子自己报的次数不算。不过时分不清是 DO 坏还是继电器坏，要单独检查 DO、继电器。",
-   "en": "The DO of each ticked relay stays on and the relay's contact feeds the reference board's DI; the cycles the reference board counts on each relay must equal the set number, the board's own count does not count. A failure does not tell a broken DO from a broken relay: check each on its own.",
-   "en_of": "505f79f1",
-   "de": "Der DO jedes angehakten Relais bleibt an, der Relaiskontakt führt auf einen DI der Referenzplatine; die von der Referenzplatine gezählten Schaltspiele jedes Relais müssen der eingestellten Anzahl entsprechen, die eigene Zählung der Platine zählt nicht. Ein Fehlschlag unterscheidet nicht zwischen defektem DO und defektem Relais: beide einzeln prüfen.",
-   "de_of": "505f79f1"
+   "zh": "勾了的几路对应的 DO 一直开着，继电器触点接到标准机 DI；标准机数到的每路实际开合次数 == 设定次数，板子自己报的次数不算。不过时分不清是 DO 坏还是继电器坏，要单独检查 DO、继电器。",
+   "en": "The DO of each ticked relay stays on and the relay's contact feeds the reference board's DI; the cycles the reference board counts on each relay == the set number, the board's own count does not count. A failure does not tell a broken DO from a broken relay: check each on its own.",
+   "en_of": "5b03c62d",
+   "de": "Der DO jedes angehakten Relais bleibt an, der Relaiskontakt führt auf einen DI der Referenzplatine; die von der Referenzplatine gezählten Schaltspiele jedes Relais == eingestellte Anzahl, die eigene Zählung der Platine zählt nicht. Ein Fehlschlag unterscheidet nicht zwischen defektem DO und defektem Relais: beide einzeln prüfen.",
+   "de_of": "5b03c62d"
   },
   "cfg.crit.relay_loop": {
-   "zh": "勾了的几路对应的 DO 一直开着，继电器触点接到本板 DI；本板 DI 数到的每路实际开合次数要等于设定次数，板子自己报的次数不算。DI、DO 不正常时继电器全算故障。",
-   "en": "The DO of each ticked relay stays on and the relay's contact feeds this board's DI; the cycles this board's DI counts on each relay must equal the set number, the board's own count does not count. If DI or DO is broken, every relay counts as faulty.",
-   "en_of": "b495f8ce",
-   "de": "Der DO jedes angehakten Relais bleibt an, der Relaiskontakt führt auf einen DI dieser Platine; die von diesem DI gezählten Schaltspiele jedes Relais müssen der eingestellten Anzahl entsprechen, die eigene Zählung der Platine zählt nicht. Sind DI oder DO defekt, gelten alle Relais als fehlerhaft.",
-   "de_of": "b495f8ce"
+   "zh": "勾了的几路对应的 DO 一直开着，继电器触点接到本板 DI；本板 DI 数到的每路实际开合次数 == 设定次数，板子自己报的次数不算。DI、DO 不正常时继电器全算故障。",
+   "en": "The DO of each ticked relay stays on and the relay's contact feeds this board's DI; the cycles this board's DI counts on each relay == the set number, the board's own count does not count. If DI or DO is broken, every relay counts as faulty.",
+   "en_of": "ece1a1ca",
+   "de": "Der DO jedes angehakten Relais bleibt an, der Relaiskontakt führt auf einen DI dieser Platine; die von diesem DI gezählten Schaltspiele jedes Relais == eingestellte Anzahl, die eigene Zählung der Platine zählt nicht. Sind DI oder DO defekt, gelten alle Relais als fehlerhaft.",
+   "de_of": "ece1a1ca"
   },
   "lib.ask.din_level": {
    "zh": "把 24 V 接到 {ch}，只接这一路",
@@ -9187,11 +9264,11 @@
    "de_of": "44efe849"
   },
   "lib.ask.din_level_hint": {
-   "zh": "板子读到只有这一路是高，就自动走下一路，不用点按钮；上一路的线拿掉才算。别的路也是高超过 {wrong} 秒（接错了路，或相邻两路短路），这一路算不过，已经过了的路不算；{wait} 秒内没看到这一路是高，也算不过。",
-   "en": "As soon as the board reads only this input high it moves to the next one by itself; no button to press. It counts once the wire is off the previous input. If another input is also high for more than {wrong} s (wrong terminal, or two inputs shorted) this input fails; inputs already passed do not count. If this input is not seen high within {wait} s it fails too.",
-   "en_of": "0932e51f",
-   "de": "Sobald die Platine nur diesen Eingang als High liest, geht es von selbst zum nächsten; kein Knopf nötig. Es zählt erst, wenn der Draht vom vorigen Eingang ab ist. Ist ein anderer Eingang länger als {wrong} s ebenfalls High (falsche Klemme oder zwei Eingänge kurzgeschlossen), gilt dieser Eingang als nicht bestanden; bereits bestandene Eingänge zählen nicht. Wird er innerhalb von {wait} s nicht High gesehen, ebenfalls.",
-   "de_of": "0932e51f"
+   "zh": "板子读到只有这一路是高，就自动走下一路，不用点按钮；上一路的线拿掉才算。别的路也是高、持续 > {wrong} 秒（接错了路，或相邻两路短路），这一路算不过，已经过了的路不算；{wait} 秒内没看到这一路是高，也算不过。",
+   "en": "As soon as the board reads only this input high it moves to the next one by itself; no button to press. It counts once the wire is off the previous input. If another input is also high for > {wrong} s (wrong terminal, or two inputs shorted) this input fails; inputs already passed do not count. If this input is not seen high within {wait} s it fails too.",
+   "en_of": "04b6bc2d",
+   "de": "Sobald die Platine nur diesen Eingang als High liest, geht es von selbst zum nächsten; kein Knopf nötig. Es zählt erst, wenn der Draht vom vorigen Eingang ab ist. Ist ein anderer Eingang > {wrong} s ebenfalls High (falsche Klemme oder zwei Eingänge kurzgeschlossen), gilt dieser Eingang als nicht bestanden; bereits bestandene Eingänge zählen nicht. Wird er innerhalb von {wait} s nicht High gesehen, ebenfalls.",
+   "de_of": "04b6bc2d"
   },
   "lib.ask.din_now": {
    "zh": "板子现在读到：{v}",
@@ -9565,11 +9642,11 @@
    "de_of": "80bbc462"
   },
   "relay.crit.rd": {
-   "zh": "每路负载反馈的实际开合次数要等于设定次数，跑完由你数了填；板子自己报的次数不算。",
-   "en": "Each relay's load must feed back exactly the set number of cycles; you count and type it at the end. The board's own count does not count.",
-   "en_of": "5b79895f",
-   "de": "Die Last jedes Relais muss genau die eingestellte Anzahl Schaltspiele zurückmelden; du zählst und trägst sie am Ende ein. Die eigene Zählung der Platine zählt nicht.",
-   "de_of": "5b79895f"
+   "zh": "每路负载反馈的实际开合次数 == 设定次数，跑完由你数了填；板子自己报的次数不算。",
+   "en": "Each relay's load cycles fed back == the set number; you count and type it at the end. The board's own count does not count.",
+   "en_of": "13e8c970",
+   "de": "Von der Last jedes Relais zurückgemeldete Schaltspiele == eingestellte Anzahl; du zählst und trägst sie am Ende ein. Die eigene Zählung der Platine zählt nicht.",
+   "de_of": "13e8c970"
   },
   "go.full.range_mismatch": {
    "zh": "「{item}」档位不匹配，测不了：被测板 {dut} 和标准机 {ref} 要同是电压档或同是电流档。被测板的档位在功能 / 老化 / 用户级配置页的 AI / AO 卡上改，标准机的在连接区的标准机一行改",
@@ -9887,11 +9964,11 @@
    "de_of": "e7a4e207"
   },
   "refpg.di_period": {
-   "zh": "标准机 DI 采样周期（ms，至少 50）",
-   "en": "Reference DI sample period (ms, at least 50)",
-   "en_of": "520ab58d",
-   "de": "DI-Abtastperiode der Referenzplatine (ms, mindestens 50)",
-   "de_of": "520ab58d"
+   "zh": "标准机 DI 采样周期（ms，≥ 50）",
+   "en": "Reference DI sample period (ms, ≥ 50)",
+   "en_of": "114c2194",
+   "de": "DI-Abtastperiode der Referenzplatine (ms, ≥ 50)",
+   "de_of": "114c2194"
   },
   "refpg.di_settle": {
    "zh": "DI 连续几次读到同一电平才算",
@@ -10615,11 +10692,11 @@
    "de_of": "d9d3b1bf"
   },
   "lib.reason.below_min": {
-   "zh": "低于这一档能输出的最小值（约 {min}）",
-   "en": "Below the lowest value this range can output (about {min})",
-   "en_of": "7a008d11",
-   "de": "Unter dem kleinsten Wert, den dieser Bereich ausgeben kann (etwa {min})",
-   "de_of": "7a008d11"
+   "zh": "< 这一档能输出的最小值（约 {min}）",
+   "en": "< the lowest value this range can output (about {min})",
+   "en_of": "7557fe28",
+   "de": "< kleinster Wert, den dieser Bereich ausgeben kann (etwa {min})",
+   "de_of": "7557fe28"
   },
   "rd.read_failed": {
    "zh": "读数没开起来：{why}。再点「开始读取」试一次。",
@@ -10762,18 +10839,18 @@
    "de_of": "3f336578"
   },
   "ana.cal_hint_ai": {
-   "zh": "人工：点这一块的「开始」读数，把信号源调到某个点，点这一行的「记录该点」，取接着来的 8 帧读数平均当实测值，记过的行标绿。至少 3 个点后点「拟合」。",
-   "en": "By hand: press 'Start' on this block, set the source to a point and press 'Record this point' on its row; the next 8 readings are averaged as the measured value and the row turns green. With at least 3 points press 'Fit'.",
-   "en_of": "2f0bfe0c",
-   "de": "Von Hand: in diesem Block „Start“ drücken, die Quelle auf einen Punkt stellen und in seiner Zeile „Diesen Punkt aufnehmen“ drücken; die nächsten 8 Messwerte werden gemittelt, die Zeile wird grün. Ab 3 Punkten „Anpassen“ drücken.",
-   "de_of": "2f0bfe0c"
+   "zh": "人工：点这一块的「开始」读数，把信号源调到某个点，点这一行的「记录该点」，取接着来的 8 帧读数平均当实测值，记过的行标绿。≥ 3 个点后点「拟合」。",
+   "en": "By hand: press 'Start' on this block, set the source to a point and press 'Record this point' on its row; the next 8 readings are averaged as the measured value and the row turns green. With ≥ 3 points press 'Fit'.",
+   "en_of": "4924d865",
+   "de": "Von Hand: in diesem Block „Start“ drücken, die Quelle auf einen Punkt stellen und in seiner Zeile „Diesen Punkt aufnehmen“ drücken; die nächsten 8 Messwerte werden gemittelt, die Zeile wird grün. Bei ≥ 3 Punkten „Anpassen“ drücken.",
+   "de_of": "4924d865"
   },
   "ana.cal_hint_ao": {
-   "zh": "人工：点这一行的「输出该点」，板子按标称输出这个点（同一时间只有一个点在输出，再点一次取消、回 0），把表上读到的填进实测值。至少 3 个点后点「拟合」。",
-   "en": "By hand: press 'Output this point' on a row and the board outputs it (one point at a time; press again to cancel, back to 0); type the meter's reading as the measured value. With at least 3 points press 'Fit'.",
-   "en_of": "1c6bb0d0",
-   "de": "Von Hand: in einer Zeile „Diesen Punkt ausgeben“ drücken, die Platine gibt ihn aus (immer nur ein Punkt; erneut drücken bricht ab, zurück auf 0); den Messgerätewert als Messwert eintragen. Ab 3 Punkten „Anpassen“ drücken.",
-   "de_of": "1c6bb0d0"
+   "zh": "人工：点这一行的「输出该点」，板子按标称输出这个点（同一时间只有一个点在输出，再点一次取消、回 0），把表上读到的填进实测值。≥ 3 个点后点「拟合」。",
+   "en": "By hand: press 'Output this point' on a row and the board outputs it (one point at a time; press again to cancel, back to 0); type the meter's reading as the measured value. With ≥ 3 points press 'Fit'.",
+   "en_of": "e9b238d7",
+   "de": "Von Hand: in einer Zeile „Diesen Punkt ausgeben“ drücken, die Platine gibt ihn aus (immer nur ein Punkt; erneut drücken bricht ab, zurück auf 0); den Messgerätewert als Messwert eintragen. Bei ≥ 3 Punkten „Anpassen“ drücken.",
+   "de_of": "e9b238d7"
   },
   "ana.meas_hint_ai": {
    "zh": "点这一块的「开始」才读，开始时读板上 k、b。两路都测：用万用表量 AI 端子上的实际值，填进来，随时可改，误差和对错当场算（每路 ±1 % 满量程）；点「停止」或离开这一页时两路记结果。",
@@ -10830,20 +10907,6 @@
    "en_of": "4bbbe071",
    "de": "Beim Lesen folgen die vier Zählerstände den Impulsen live. A oder B wechselt einmal = 1 Schritt; ein voller Impuls = 4 Schritte. Zu prüfende Gruppen anhaken, von Hand Impulse geben und die Schrittzahl eintragen; die Übereinstimmung wird sofort markiert; Nullen beginnt bei 0. „Lesen stoppen“ oder Verlassen der Seite hält die Ergebnisse der angehakten Gruppen fest; verpasste Schritte lassen sie durchfallen.",
    "de_of": "4bbbe071"
-  },
-  "dio.load_hint_live": {
-   "zh": "勾要测的路，点「输出」，勾了的路一直开着。\n「测量值」填的数 = 供电电压 − DO 端子电压。例：供电 20 V，端子量到 19.9 V，填 0.1。也可以万用表一支表笔接电源正极、一支接 DO 端子，读数直接填。\n这个数 ≤「压降上限」算过；上限清空就只记录不判。没填的路不判。\n点「停止输出」或离开这一页时八路全关，勾了且填了的路记结果。",
-   "en": "Tick the channels and press 'Output'; the ticked ones stay on.\nThe number under 'Measured' = supply voltage − DO terminal voltage. Example: supply 20 V, terminal 19.9 V: type 0.1. Or put one meter probe on the supply + and the other on the DO terminal and type the reading.\nIt passes when ≤ 'Drop limit'; an empty limit only records. A blank channel is not judged.\n'Stop output' or leaving the page turns all eight off and records the ticked channels that have a value.",
-   "en_of": "bc48fa69",
-   "de": "Kanäle anhaken und „Ausgeben“ drücken; die angehakten bleiben an.\nDie Zahl unter „Messwert“ = Versorgungsspannung − Spannung an der DO-Klemme. Beispiel: Versorgung 20 V, Klemme 19,9 V: 0,1 eintragen. Oder eine Messspitze an Versorgung +, die andere an die DO-Klemme, und den Messwert eintragen.\nBestanden, wenn ≤ „Grenze Spannungsabfall“; leere Grenze: nur festgehalten. Ein leerer Kanal wird nicht bewertet.\n„Ausgabe stoppen“ oder Verlassen der Seite schaltet alle acht aus und hält die angehakten Kanäle mit Wert fest.",
-   "de_of": "bc48fa69"
-  },
-  "dio.blink_hint_live": {
-   "zh": "勾要测的路，点「输出」：勾了的路翻够次数后自己停。开→关、关→开各算 1 次，灯亮 3 次就是 6 次。把每路数到几次填进来，按判据标对错。点「停止输出」或离开这一页时按勾了的路记结果。",
-   "en": "Tick the channels and press 'Output': the ticked ones toggle the set number of times and stop. Each on→off or off→on counts 1, so lit 3 times = 6. Type how many you counted on each; it is marked against the criterion. 'Stop output' or leaving the page keeps the ticked channels' results.",
-   "en_of": "bd4c261f",
-   "de": "Kanäle anhaken und „Ausgeben“ drücken: die angehakten schalten die festgelegte Anzahl um und hören auf. Jedes Ein→Aus oder Aus→Ein zählt 1, 3-mal geleuchtet = 6. Pro Kanal die gezählte Anzahl eintragen; sie wird gegen das Kriterium markiert. „Ausgabe stoppen“ oder Verlassen der Seite hält die Ergebnisse der angehakten Kanäle fest.",
-   "de_of": "bd4c261f"
   },
   "dio.blink_now": {
    "zh": "板子已翻 {n} / {of} 次",
@@ -11434,11 +11497,11 @@
    "de_of": "be109050"
   },
   "lse.freq.note": {
-   "zh": "偏差是这颗晶振和主晶振的差，不代表时钟准不准；主晶振的固定误差在漂移里互相抵掉。停振、丢了捕获、漂移超过上限就不过；偏差填了上限也判；上限清空的那一项不判。",
-   "en": "The deviation is the difference between this crystal and the main crystal, not how accurate the clock is; the main crystal’s fixed error cancels out in the drift. A stopped crystal, a missed capture or a drift over its limit fails; the deviation is judged too when it has a limit; a limit left empty is not judged.",
-   "en_of": "d212b7de",
-   "de": "Die Abweichung ist der Unterschied zwischen diesem Quarz und dem Hauptquarz, nicht die Genauigkeit der Uhr; der feste Fehler des Hauptquarzes hebt sich in der Drift auf. Ein stehender Quarz, eine verpasste Erfassung oder eine Drift über ihrer Grenze gilt als nicht bestanden; die Abweichung wird ebenfalls bewertet, wenn sie eine Grenze hat; eine leere Grenze wird nicht bewertet.",
-   "de_of": "d212b7de"
+   "zh": "偏差是这颗晶振和主晶振的差，不代表时钟准不准；主晶振的固定误差在漂移里互相抵掉。停振、丢了捕获、漂移 > 上限就不过；偏差填了上限也判；上限清空的那一项不判。",
+   "en": "The deviation is the difference between this crystal and the main crystal, not how accurate the clock is; the main crystal’s fixed error cancels out in the drift. A stopped crystal, a missed capture or a drift > its limit fails; the deviation is judged too when it has a limit; a limit left empty is not judged.",
+   "en_of": "1f726894",
+   "de": "Die Abweichung ist der Unterschied zwischen diesem Quarz und dem Hauptquarz, nicht die Genauigkeit der Uhr; der feste Fehler des Hauptquarzes hebt sich in der Drift auf. Ein stehender Quarz, eine verpasste Erfassung oder eine Drift > ihre Grenze gilt als nicht bestanden; die Abweichung wird ebenfalls bewertet, wenn sie eine Grenze hat; eine leere Grenze wird nicht bewertet.",
+   "de_of": "1f726894"
   },
   "lse.error": {
    "zh": "板子报错：{e}",
@@ -11959,11 +12022,11 @@
    "de_of": "2c1840ae"
   },
   "lse.exp.drift": {
-   "zh": "不超过 {max} ppm",
-   "en": "at most {max} ppm",
-   "en_of": "f028dcb3",
-   "de": "höchstens {max} ppm",
-   "de_of": "f028dcb3"
+   "zh": "≤ {max} ppm",
+   "en": "≤ {max} ppm",
+   "en_of": "e2c53afa",
+   "de": "≤ {max} ppm",
+   "de_of": "e2c53afa"
   },
   "lse.exp.unjudged": {
    "zh": "不判",
@@ -12155,18 +12218,18 @@
    "de_of": "e5e6152a"
   },
   "cfg.crit.din_expect": {
-   "zh": "选中的每一路 DI 读到的电平等于设定值：列在「该为高的 DI」里的是高，其余是低。",
-   "en": "Each selected DI reads the set level: high for those listed under “DIs that should read high”, low for the rest.",
-   "en_of": "99c65267",
-   "de": "Jeder gewählte DI liest den Sollpegel: High für die unter „DIs, die High lesen sollen“ aufgeführten, Low für die übrigen.",
-   "de_of": "99c65267"
+   "zh": "选中的每一路 DI 读到的电平 == 设定值：列在「该为高的 DI」里的是高，其余是低。",
+   "en": "Each selected DI's level == the set level: high for those listed under “DIs that should read high”, low for the rest.",
+   "en_of": "f12cda7b",
+   "de": "Pegel jedes gewählten DI == Sollpegel: High für die unter „DIs, die High lesen sollen“ aufgeführten, Low für die übrigen.",
+   "de_of": "f12cda7b"
   },
   "cfg.crit.ain_expect": {
-   "zh": "设了设定值的每一路 AI，按板上校准值换算后和设定值相差不超过允许偏差；VREF 要正常（ok=1）。",
-   "en": "Each AI with a set value, converted with the board's calibration, stays within the tolerance of it; VREF must be fine (ok=1).",
-   "en_of": "ecac946e",
-   "de": "Jeder AI mit Sollwert bleibt, mit der Kalibrierung der Platine umgerechnet, innerhalb der Toleranz; VREF muss in Ordnung sein (ok=1).",
-   "de_of": "ecac946e"
+   "zh": "设了设定值的每一路 AI，按板上校准值换算后和设定值相差 ≤ 允许偏差；VREF 要正常（ok=1）。",
+   "en": "Each AI with a set value, converted with the board's calibration, differs from it by ≤ the tolerance; VREF must be fine (ok=1).",
+   "en_of": "c7bf1527",
+   "de": "Jeder AI mit Sollwert weicht, mit der Kalibrierung der Platine umgerechnet, um ≤ Toleranz ab; VREF muss in Ordnung sein (ok=1).",
+   "de_of": "c7bf1527"
   },
   "lib.item.din.expect.name": {
    "zh": "DI 按设定值判",
@@ -12498,18 +12561,18 @@
    "de_of": "688492bc"
   },
   "relay.crit.self": {
-   "zh": "每路本板 DI 数到的开合次数要等于设定次数。",
-   "en": "Each relay's cycles counted on this board's DI must equal the set number.",
-   "en_of": "584d92d2",
-   "de": "Die auf dem DI dieser Platine gezählten Schaltspiele jedes Relais müssen der eingestellten Zahl entsprechen.",
-   "de_of": "584d92d2"
+   "zh": "每路本板 DI 数到的开合次数 == 设定次数。",
+   "en": "Each relay's cycles counted on this board's DI == the set number.",
+   "en_of": "a13ebc5f",
+   "de": "Die auf dem DI dieser Platine gezählten Schaltspiele jedes Relais == eingestellte Zahl.",
+   "de_of": "a13ebc5f"
   },
   "relay.crit.ref": {
-   "zh": "每路标准机 DI 数到的开合次数要等于设定次数。",
-   "en": "Each relay's cycles counted on the reference board's DI must equal the set number.",
-   "en_of": "cf477df4",
-   "de": "Die auf dem DI der Referenzplatine gezählten Schaltspiele jedes Relais müssen der eingestellten Zahl entsprechen.",
-   "de_of": "cf477df4"
+   "zh": "每路标准机 DI 数到的开合次数 == 设定次数。",
+   "en": "Each relay's cycles counted on the reference board's DI == the set number.",
+   "en_of": "ae244c18",
+   "de": "Die auf dem DI der Referenzplatine gezählten Schaltspiele jedes Relais == eingestellte Zahl.",
+   "de_of": "ae244c18"
   },
   "relay.crit.ext": {
    "zh": "不判，只记录板子报的开合次数；外部仪器看结果。",
@@ -13597,11 +13660,11 @@
    "de_of": "7f12523d"
   },
   "conn.seen": {
-   "zh": "电脑上看到的板子",
-   "en": "Boards this PC sees",
-   "en_of": "d9b42b18",
-   "de": "Boards, die dieser PC sieht",
-   "de_of": "d9b42b18"
+   "zh": "连着电脑的板子",
+   "en": "Boards connected to this PC",
+   "en_of": "4835fbdd",
+   "de": "Mit diesem PC verbundene Platinen",
+   "de_of": "4835fbdd"
   },
   "conn.seen.flash": {
    "zh": "烧写",
@@ -13624,13 +13687,7 @@
    "de": "Prüf-Firmware {v} über den ST-Link von Station 1 flashen",
    "de_of": "20f651ad"
   },
-  "conn.seen.usb_fw": {
-   "zh": "不是工装固件（bootloader 或用户程序）",
-   "en": "not the fixture firmware (bootloader or a user program)",
-   "en_of": "b02ecc72",
-   "de": "nicht die Prüf-Firmware (Bootloader oder Anwenderprogramm)",
-   "de_of": "b02ecc72"
-  },
+
   "conn.ctl_unreg": {
    "zh": "没登记：点这里登记",
    "en": "Not registered: click here to register",
@@ -13665,6 +13722,48 @@
    "en_of": "33d6b0da",
    "de": "Der USB-Port des Boards ist an diesem PC nicht zu sehen: USB-Kabel einstecken und „Erneut versuchen“ drücken",
    "de_of": "33d6b0da"
+  },
+  "dio.blk.out": {
+   "zh": "输出（带负载 / 翻转）",
+   "en": "Output (under load / toggle)",
+   "en_of": "50f2f546",
+   "de": "Ausgang (unter Last / Umschalten)",
+   "de_of": "50f2f546"
+  },
+  "dio.out_hint_live": {
+   "zh": "勾要测的路，每路选「带负载」或「翻转」，点「输出」两种同时出。\n带负载：一直开着，「填的值」= 供电电压 − DO 端子电压（例：供电 20 V、端子 19.9 V 填 0.1），≤「压降上限」算过，上限清空就只记录。\n翻转：翻够次数后自己关，开→关、关→开各算 1 次（灯亮 3 次 = 6 次），「填的值」填数到几次。\n没填的路不判；点「停止输出」或「全部停止」时八路全关，勾了的路记结果。",
+   "en": "Tick the channels, pick 'Under load' or 'Toggle' for each and press 'Output': both run at once.\nUnder load: stays on; 'Typed value' = supply voltage − DO terminal voltage (supply 20 V, terminal 19.9 V: type 0.1). It passes when ≤ 'Drop limit'; an empty limit only records.\nToggle: turns off after the set number of toggles; each on→off or off→on counts 1 (lit 3 times = 6); type how many you counted.\nA blank channel is not judged; 'Stop output' or 'Stop all' turns all eight off and records the ticked channels.",
+   "en_of": "5d43c994",
+   "de": "Kanäle ankreuzen, je Kanal „Unter Last“ oder „Umschalten“ wählen und „Ausgeben“ drücken: beides läuft gleichzeitig.\nUnter Last: bleibt an; „Eingetragener Wert“ = Versorgungsspannung − DO-Klemmenspannung (Versorgung 20 V, Klemme 19,9 V: 0,1 eintragen). Bestanden bei ≤ „Spannungsabfall-Grenze“; leere Grenze zeichnet nur auf.\nUmschalten: schaltet nach der eingestellten Zahl von Wechseln ab; jedes an→aus oder aus→an zählt 1 (3-mal an = 6); die gezählte Zahl eintragen.\nLeere Kanäle werden nicht bewertet; „Ausgabe stoppen“ oder „Alle stoppen“ schaltet alle acht ab und speichert die angekreuzten Kanäle.",
+   "de_of": "5d43c994"
+  },
+  "dio.col.mode": {
+   "zh": "模式",
+   "en": "Mode",
+   "en_of": "ed0eea8f",
+   "de": "Modus",
+   "de_of": "ed0eea8f"
+  },
+  "dio.mode.load": {
+   "zh": "带负载",
+   "en": "Under load",
+   "en_of": "1c518092",
+   "de": "Unter Last",
+   "de_of": "1c518092"
+  },
+  "dio.mode.blink": {
+   "zh": "翻转",
+   "en": "Toggle",
+   "en_of": "6cf112c5",
+   "de": "Umschalten",
+   "de_of": "6cf112c5"
+  },
+  "dio.col.std_out": {
+   "zh": "填的值",
+   "en": "Typed value",
+   "en_of": "f0c041fb",
+   "de": "Eingetragener Wert",
+   "de_of": "f0c041fb"
   }
  }
 }

@@ -47,7 +47,7 @@ func pick(p *Page, item string, on bool) {
 // else a card group's Start (decision 115): kind, or the first group with
 // ticked items. While a run is going the running card's button is the Stop.
 func pressStart(p *Page, kind, item string) {
-	if p.Eval("libRunning() || libPageBusy").Truthy() {
+	if p.Eval("libRunning() || libPageBusy || !!(view === 'rd' && (libRunOn(lport) || {}).live)").Truthy() {
 		p.L("#itemcards button.stop").First().Click()
 		return
 	}
@@ -74,7 +74,7 @@ func pressStart(p *Page, kind, item string) {
 func clickStart(p *Page, b *Loc) {
 	p.Eval("() => { window.__t4lib = libData; }")
 	b.Click()
-	p.WaitFunc("() => libPageBusy || (libData !== window.__t4lib && (libData.running || libData.ended))", nil, 10000)
+	p.WaitFunc("() => libPageBusy || (libData !== window.__t4lib && (libData.running || libData.ended || (libData.ended_on || {})[lport]))", nil, 10000)
 }
 
 // runBothGroups runs the once-items (each from its own Start in R&D, decision
@@ -243,6 +243,36 @@ func checkTimedReadable(p *Page) {
 	p.L(`#itemcards select[data-shell="duration"]`).Select("once")
 }
 
+// checkPortsSideBySide (decision 205): a timed run on one R&D page leaves
+// every other page free to start; the list shows it and 全部停止 ends it.
+func checkPortsSideBySide(p *Page) {
+	Section("R&D ports run side by side")
+	p.View("rd")
+	if p.L(lport("temp")).Count() == 0 || p.L(lport("sd")).Count() == 0 {
+		check(false, "the temperature and SD ports are there to run side by side")
+		return
+	}
+	p.L(lport("temp")).Click()
+	p.Wait(200)
+	p.L(`#itemcards select[data-shell="duration"]`).Select("1")
+	pressStart(p, "", "")
+	waitJS(p, "() => !!((libData.runs || {}).temp || {}).left_s", nil, "the timed temperature run starts", "() => libData.runs")
+	p.L(lport("sd")).Click()
+	p.Wait(300)
+	check(strings.Contains(p.L(`#lports [data-portopen="temp"]`).Text(), "测试中 剩"),
+		"the list marks the temperature port 测试中 with the time left", p.L("#lports").Text())
+	b := p.L(`#itemcards button[data-start]`).First()
+	check(b.Count() > 0 && b.Enabled() && !p.Eval("libRunning()").B(), "the SD page can start while the temperature runs")
+	pressStart(p, "", "")
+	waitJS(p, "() => !!(libData.runs || {}).sd || !!(libData.ended_on || {}).sd", nil, "the SD test runs beside it", "() => libData.runs")
+	check(p.Eval("!!(libData.runs || {}).temp").B(), "the temperature run goes on beside the SD test")
+	p.L("#stopall").Click()
+	waitJS(p, "() => !Object.keys(libData.runs || {}).length", nil, "全部停止 ends every run", "() => libData.runs")
+	p.L(lport("temp")).Click()
+	p.Wait(200)
+	p.L(`#itemcards select[data-shell="duration"]`).Select("once")
+}
+
 var bannedOnCards = []string{
 	"Klemmblock", "duty", "freq", "period", "miss", "seq=", "rxlines",
 	"hold", "blink", "extloop", "loopback", "autoneg", "mismatches",
@@ -398,7 +428,9 @@ func checkAbsentField(p *Page) {
 	got := p.Eval(`() => {
         const it = catalog.items.find(i => i.id === 'rs485.peer');
         const st = {checks: [{check: {field: 'overrun', op: 'count_zero', if_present: true}, got: '', pass: true, absent: true}], values: []};
-        return [libCritTable(it, st).innerText]; }`).Strings()
+        const d = document.createElement("div");
+        pvRender(html` + "`<${LibCritTable} it=${it} st=${st}/>`" + `, d);
+        return [d.innerText]; }`).Strings()
 	check(len(got) == 1 && strings.Contains(got[0], "板子报了才判") && strings.Contains(got[0], "板子没报，不判"),
 		"RS485 「无溢出」 says it is judged only when reported, and that it was not", strings.Join(got, " | "))
 }

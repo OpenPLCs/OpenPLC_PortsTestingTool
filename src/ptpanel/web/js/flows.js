@@ -26,152 +26,118 @@ function tplSub(k) {
   if (k === "aging") { return durLabel(cfgDuration("aging")); }
   return T(k === "check" ? "tpl.why.notyet" : "tpl.why.undef");
 }
-// A greyed row: label, a disabled field showing what happens now, the reason.
-function greyRow(g, label, value, why) {
-  const inp = el("input"); inp.value = value; inp.disabled = true; inp.style.width = "120px";
-  const v = el("span"); v.append(inp, el("span", "why", " " + T(why)));
-  g.append(el("span", null, T(label)), v);
+// A card of greyed rows: label, a disabled field showing what happens now, the reason.
+const TplCard = ({ title, rows }) => html`<div class="tplcard"><b>${T(title)}</b><div class="gr">
+  ${rows.map(([label, value, why]) => [html`<span>${T(label)}</span>`,
+    html`<span><input value=${value} disabled style="width:120px"/><span class="why">${" " + T(why)}</span></span>`])}
+</div></div>`;
+// What is typed in the aging step's number cells, kept while the save is on its way.
+let tplTyped = {};
+
+// A number cell of the aging step: saved when it is left; a refused value shows the saved one again.
+function TplNum({ k, cur, onSave, ...attrs }) {
+  const shown = tplTyped[k] !== undefined ? tplTyped[k] : String(cur ?? "");
+  return html`<input type="number" ...${attrs} value=${shown} onInput=${e => { tplTyped[k] = e.currentTarget.value; }}
+    onChange=${e => { tplTyped[k] = e.currentTarget.value; if (!onSave(e.currentTarget.value.trim())) { delete tplTyped[k]; renderShell(); } }}
+    onBlur=${() => { setTimeout(() => { delete tplTyped[k]; }, 0); }}/>`;
 }
-function tplCard(title, rows) {
-  const c = el("div", "tplcard"), g = el("div", "gr");
-  c.appendChild(el("b", null, T(title)));
-  for (const r of rows) { greyRow(g, ...r); }
-  c.appendChild(g);
-  return c;
-}
-function tplAging(cards) {
-  cards.appendChild(el("div", "note", T("tpl.note.aging")));
-  const c = el("div", "tplcard"), g = el("div", "gr");
-  c.appendChild(el("b", null, T("line.step.2")));
+
+// The aging step (PORTTOOL-FLOW.md C.3.9, C.3.10), a Preact window (decision 207).
+function TplAging() {
   // Typed in: "<n>" hours or "<n>m" minutes (decision 193; agingDurSecs in stagecfg.go).
   const d = cfgDuration("aging"), mins = /m$/.test(d);
-  const num = el("input"), unit = el("select");
-  num.type = "number"; num.min = "1"; num.step = "1"; num.style.width = "80px";
-  num.value = mins ? d.slice(0, -1) : d;
-  for (const [v, k] of [["m", "tpl.age.unit.min"], ["h", "tpl.age.unit.hour"]]) {
-    const o = el("option", null, T(k)); o.value = v; o.selected = (v === "m") === mins; unit.appendChild(o);
-  }
-  const save = () => {
-    const n = num.value.trim();
-    if (!/^[1-9][0-9]*$/.test(n)) { showMessage(T("go.stagecfg.bad_aging"), true); renderShell(); return; }
-    cfgSetDuration("aging", unit.value === "m" ? n + "m" : n);
+  const saveDur = (n, unit) => {
+    if (!/^[1-9][0-9]*$/.test(n)) { showMessage(T("go.stagecfg.bad_aging"), true); return false; }
+    cfgSetDuration("aging", unit === "m" ? n + "m" : n);
+    return true;
   };
-  num.onchange = save; unit.onchange = save;
-  const dur = el("span"); dur.append(num, " ", unit);
-  g.append(el("span", null, T("tpl.age.dur")), dur);
+  const num = () => (tplTyped.agedur !== undefined ? tplTyped.agedur : mins ? d.slice(0, -1) : d).trim();
   // Only aging's limit; ① keeps the criteria plan's (decision 193; agingTemp in stagecfg.go).
-  const tmax = el("input"), tcell = el("span");
-  tmax.type = "number"; tmax.min = "1"; tmax.max = "100"; tmax.step = "1"; tmax.style.width = "80px";
-  tmax.value = String(cfgOf("aging").temp_max || "");
-  tmax.onchange = () => {
-    const n = tmax.value.trim();
-    if (!/^[1-9][0-9]*$/.test(n) || Number(n) > 100) { showMessage(T("go.stagecfg.bad_temp", { max: 100 }), true); renderShell(); return; }
+  const saveTemp = n => {
+    if (!/^[1-9][0-9]*$/.test(n) || Number(n) > 100) { showMessage(T("go.stagecfg.bad_temp", { max: 100 }), true); return false; }
     cfgChange("aging", c => { c.temp_max = Number(n); });
+    return true;
   };
-  tcell.append(tmax, el("span", "why", " " + T("tpl.age.temp_note")));
-  g.append(el("span", null, T("tpl.age.temp_max")), tcell);
-  c.appendChild(g);
-  cards.appendChild(c);
-  for (const [title, items] of AGE_GROUPS) {
-    const card = el("div", "tplcard"), hd = el("div", "th");
-    hd.appendChild(el("b", null, T(title)));
-    card.appendChild(hd);
-    for (const [key, label] of items) {
-      if (key === "usb") { card.appendChild(tplAgeUsb(label)); continue; }
-      const lab = el("label"), cb = el("input");
-      cb.type = "checkbox"; cb.dataset.agepick = key;
-      cb.checked = cfgPortOn("aging", key); cb.onchange = () => cfgSetPort("aging", key, cb.checked);
-      lab.append(cb, " " + T(label));
-      lab.style.display = "block";
-      card.appendChild(lab);
-      if (key === "dout") { card.appendChild(tplAgeRelay()); }
-    }
-    infoButton(card, hd, title);
-    cards.appendChild(card);
-  }
+  const group = ([title, items]) => {
+    const info = items.some(([key]) => key === "usb");
+    return html`<div class="tplcard" key=${title}>
+      <div class="th"><b>${T(title)}</b>${info ? [html`<span class="sp"></span>`, html`<${InfoBtn} id=${title} redraw=${renderRight}/>`] : null}</div>
+      ${items.map(([key, label]) => key === "usb" ? html`<${TplAgeUsb} label=${label} info=${title}/>` : [
+        html`<label style="display:block"><input type="checkbox" data-agepick=${key} checked=${cfgPortOn("aging", key)}
+          onChange=${e => cfgSetPort("aging", key, e.currentTarget.checked)}/>${" " + T(label)}</label>`,
+        key === "dout" ? html`<${TplAgeRelay}/>` : null])}
+    </div>`;
+  };
+  return [
+    html`<div class="note">${T("tpl.note.aging")}</div>`,
+    html`<div class="tplcard"><b>${T("line.step.2")}</b><div class="gr">
+      <span>${T("tpl.age.dur")}</span>
+      <span><${TplNum} k="agedur" cur=${mins ? d.slice(0, -1) : d} min="1" step="1" style="width:80px"
+        onSave=${n => saveDur(n, mins ? "m" : "h")}/>${" "}<select value=${mins ? "m" : "h"}
+        onChange=${e => { if (!saveDur(num(), e.currentTarget.value)) { renderShell(); } }}>${
+        [["m", "tpl.age.unit.min"], ["h", "tpl.age.unit.hour"]].map(([v, k]) => html`<option value=${v}>${T(k)}</option>`)}</select></span>
+      <span>${T("tpl.age.temp_max")}</span>
+      <span><${TplNum} k="agetemp" cur=${cfgOf("aging").temp_max || ""} min="1" max="100" step="1" style="width:80px" onSave=${saveTemp}/><span
+        class="why">${" " + T("tpl.age.temp_note")}</span></span>
+    </div></div>`,
+    ...AGE_GROUPS.map(group),
+  ];
 }
+
 // DO / relay -> DI: how often the next relay closes, seconds (agingRelay in stagecfg.go).
-function tplAgeRelay() {
-  const row = el("div", "par"), inp = el("input");
-  inp.type = "number"; inp.min = "1"; inp.max = String(AGE_RELAY_MAX); inp.step = "1"; inp.style.width = "80px";
-  inp.value = String(cfgOf("aging").relay_s || "");
-  inp.dataset.agerelay = "1";
-  inp.onchange = () => {
-    const n = inp.value.trim();
-    if (!/^[1-9][0-9]*$/.test(n) || Number(n) > AGE_RELAY_MAX) { showMessage(T("go.stagecfg.bad_relay", { max: AGE_RELAY_MAX }), true); renderShell(); return; }
+function TplAgeRelay() {
+  const save = n => {
+    if (!/^[1-9][0-9]*$/.test(n) || Number(n) > AGE_RELAY_MAX) { showMessage(T("go.stagecfg.bad_relay", { max: AGE_RELAY_MAX }), true); return false; }
     cfgChange("aging", c => { c.relay_s = Number(n); });
+    return true;
   };
-  row.append(T("tpl.age.relay") + " ", inp, el("span", "why", " " + T("tpl.age.relay_note")));
-  return row;
+  return html`<div class="par">${T("tpl.age.relay") + " "}<${TplNum} k="agerelay" cur=${cfgOf("aging").relay_s || ""} min="1"
+    max=${String(AGE_RELAY_MAX)} step="1" style="width:80px" data-agerelay="1" onSave=${save}/><span class="why">${" " + T("tpl.age.relay_note")}</span></div>`;
 }
 const AGE_RELAY_MAX = 3600;   // agingRelayMax in stagecfg.go
 // USB: not connected, or run alongside a PC outside the oven, which ticks it (decision 202).
-function tplAgeUsb(label) {
-  const row = el("div"), sel = el("select");
-  sel.dataset.ageusb = "1";
-  for (const [v, k] of [["off", "tpl.age.usb.off"], ["run", "tpl.age.usb.run"]]) {
-    const o = el("option", null, T(k)); o.value = v; o.selected = (v === "run") === cfgPortOn("aging", "usb"); sel.appendChild(o);
-  }
-  sel.onchange = () => cfgSetPort("aging", "usb", sel.value === "run");
-  row.append(T(label) + " ", sel, expl(el("div", "why", T("tpl.age.usb_note"))));
-  return row;
+function TplAgeUsb({ label, info }) {
+  return html`<div>${T(label) + " "}<select data-ageusb="1" value=${cfgPortOn("aging", "usb") ? "run" : "off"}
+    onChange=${e => cfgSetPort("aging", "usb", e.currentTarget.value === "run")}>${
+    [["off", "tpl.age.usb.off"], ["run", "tpl.age.usb.run"]].map(([v, k]) => html`<option value=${v}>${T(k)}</option>`)}</select><div
+    class=${explCls(info, "why")}>${T("tpl.age.usb_note")}</div></div>`;
 }
-function tplStep(top, host, cards) {
-  top.textContent = ""; host.textContent = "";
-  const bl = el("div", "tplblocks");
-  for (const s of TPL_SUBS) {
-    const b = el("div", "tplblk" + (s.k === view ? " cur" : ""));
-    b.dataset.tplstep = s.k;
-    b.append(el("b", null, T(s.name)), el("div", "hint", tplSub(s.k)));
-    b.onclick = () => pickView(s.k);
-    bl.appendChild(b);
-  }
-  host.appendChild(bl);
-  if (view === "aging") { tplAging(cards); return; }
+// Layer 2: one block per step.
+function TplTiles() {
+  return html`<div class="tplblocks">${TPL_SUBS.map(s => html`<div class=${"tplblk" + (s.k === view ? " cur" : "")} data-tplstep=${s.k}
+    onClick=${() => pickView(s.k)}><b>${T(s.name)}</b><div class="hint">${tplSub(s.k)}</div></div>`)}</div>`;
+}
+
+// Layer 3: the chosen step's settings, then its port's cards.
+function TplCards() {
+  if (view === "aging") { return html`<${TplAging} key="tpl:aging"/>`; }
   if (view === "check") {
-    cards.appendChild(tplCard("line.step.3", [["tpl.check.fails", "0", "tpl.why.check"], ["tpl.check.temp", "—", "tpl.why.check"], ["tpl.check.rounds", T("tpl.check.full"), "tpl.why.check"]]));
-    return;
+    return html`<${TplCard} title=${"line.step.3"} rows=${[["tpl.check.fails", "0", "tpl.why.check"], ["tpl.check.temp", "—", "tpl.why.check"], ["tpl.check.rounds", T("tpl.check.full"), "tpl.why.check"]]}/>`;
   }
   if (view === "safety") {
-    cards.appendChild(tplCard("tpl.safety.scan", [["tpl.safety.code", "—", "tpl.why.undef"]]));
-    cards.appendChild(tplCard("tpl.safety.ins", [["tpl.safety.volt", "—", "tpl.why.undef"], ["tpl.safety.min", "—", "tpl.why.undef"]]));
-    cards.appendChild(tplCard("tpl.safety.hv", [["tpl.safety.volt", "—", "tpl.why.undef"], ["tpl.safety.secs", "—", "tpl.why.undef"], ["tpl.safety.leak", "—", "tpl.why.undef"]]));
-    return;
+    return [html`<${TplCard} title=${"tpl.safety.scan"} rows=${[["tpl.safety.code", "—", "tpl.why.undef"]]}/>`,
+      html`<${TplCard} title=${"tpl.safety.ins"} rows=${[["tpl.safety.volt", "—", "tpl.why.undef"], ["tpl.safety.min", "—", "tpl.why.undef"]]}/>`,
+      html`<${TplCard} title=${"tpl.safety.hv"} rows=${[["tpl.safety.volt", "—", "tpl.why.undef"], ["tpl.safety.secs", "—", "tpl.why.undef"], ["tpl.safety.leak", "—", "tpl.why.undef"]]}/>`];
   }
-  if (view === "user") {
+  const port = catalog.ports.find(p => p.port === lport), sub = TPL_SUBS.find(s => s.k === view);
+  return [
     // Step ⑤ runs the demo on a real board (PORTTOOL-FLOW.md C.3.6 「功能 / 老化 / 用户级有什么不同」).
-    cards.appendChild(el("div", "hint warn", T("cfg.user_demo"))).dataset.userdemo = "1";
-    cards.appendChild(tplCard("tpl.user.title", [["tpl.user.boot", "—", "tpl.why.delivery"], ["tpl.user.demo", "FixtureDemo", "tpl.why.delivery"]]));
-    cards.appendChild(tplUserDur());
-  }
-  const port = catalog.ports.find(p => p.port === lport);
-  if (!port) { return; }
-  const sub = TPL_SUBS.find(s => s.k === view);
-  const hd = el("div", "sechd", T("full.sechd", { sub: T(sub.name), port: port.label }));
-  hd.dataset.sechd = view + "|" + port.port;
-  cards.appendChild(hd);
-  if (!cfgPortOn(view, port.port)) {
-    cards.appendChild(el("div", "hint", T("full.port_off", { sub: T(sub.name) }))).dataset.portoff = port.port;
-    return;
-  }
-  cards.appendChild(el("div", "hint", T("shell.cfg_note")));
-  renderPortCards(cards, port);
-  if (view === "user") { cfgReadOnly(cards); }
+    view === "user" ? [html`<div class="hint warn" data-userdemo="1">${T("cfg.user_demo")}</div>`,
+      html`<${TplCard} title=${"tpl.user.title"} rows=${[["tpl.user.boot", "—", "tpl.why.delivery"], ["tpl.user.demo", "FixtureDemo", "tpl.why.delivery"]]}/>`,
+      html`<${TplUserDur}/>`] : null,
+    port ? html`<div class="sechd" data-sechd=${view + "|" + port.port}>${T("full.sechd", { sub: T(sub.name), port: port.label })}</div>` : null,
+    !port ? null : !cfgPortOn(view, port.port) ? html`<div class="hint" data-portoff=${port.port}>${T("full.port_off", { sub: T(sub.name) })}</div>`
+      : [html`<div class="hint">${T("shell.cfg_note")}</div>`, html`<${PortCardsOf} port=${port}/>`],
+  ];
 }
 // ⑤ takes everything but its duration from ① (decision 203; userFollowsFunc in stagecfg.go).
 const USER_DURATIONS = ["once", "10m", "30m", "1"];   // stageDurations in stagecfg.go
-function tplUserDur() {
-  const c = el("div", "tplcard"), g = el("div", "gr"), sel = el("select");
-  sel.dataset.userdur = "1";
-  for (const d of USER_DURATIONS) {
-    const o = el("option", null, durLabel(d)); o.value = d; o.selected = cfgDuration("user") === d; sel.appendChild(o);
-  }
-  sel.onchange = () => cfgSetDuration("user", sel.value);
-  g.append(el("span", null, T("tpl.user.dur")), sel);
-  c.append(el("b", null, T("line.step.5")), g, el("div", "hint", T("tpl.user.follow")));
-  return c;
+function TplUserDur() {
+  return html`<div class="tplcard"><b>${T("line.step.5")}</b><div class="gr">
+    <span>${T("tpl.user.dur")}</span>
+    <select data-userdur="1" value=${cfgDuration("user")} onChange=${e => cfgSetDuration("user", e.currentTarget.value)}>${
+      USER_DURATIONS.map(d => html`<option value=${d}>${durLabel(d)}</option>`)}</select>
+  </div><div class="hint">${T("tpl.user.follow")}</div></div>`;
 }
-// Shows the cards as they are: only the 「说明」 buttons and ⑤'s time still work.
-function cfgReadOnly(host) {
-  for (const x of host.querySelectorAll("input, select:not([data-userdur]), textarea, button:not(.infobtn)")) { x.disabled = true; }
-}
+// What a Preact window's settings are locked by: a run, or ⑤ following ① (decision 203).
+const cfgLocked = v => libRunning() || v === "user";

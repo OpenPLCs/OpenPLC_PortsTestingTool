@@ -10,6 +10,7 @@ $("#meterval").onkeydown = e => {
 
 
 /* ---------------- go ---------------- */
+renderHeader();
 // Page memo first: it sets the column widths and the test type; then the ports and the state for the wiring rows.
 // Being on this page is R&D: the line loops idle and station 1 connects by itself (C.3.10 「入口」).
 memoLoad()

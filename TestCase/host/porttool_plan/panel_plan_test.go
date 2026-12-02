@@ -102,7 +102,14 @@ func TestPageHasCriteriaSelectorAndNoPlanTab(t *testing.T) {
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
-	if !strings.Contains(string(body), `id="critplan"`) {
+	// The top bar is drawn by the page's script (conn.js Header, decision 207).
+	js, err := srv.Client().Get(srv.URL + "/js/conn.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer js.Body.Close()
+	jsBody, _ := io.ReadAll(js.Body)
+	if !strings.Contains(string(jsBody), `id="critplan"`) {
 		t.Error("the served page has no criteria selector")
 	}
 	for _, gone := range []string{`data-tab="plan"`, `id="planbody"`} {

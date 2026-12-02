@@ -16,7 +16,6 @@ let memoTimer = null;
 let memoLoaded = false;
 let uiMemo = { leftw: "", logw: "", type: "" };   // the "ui" section: wiring and log column widths, big screen or R&D
 
-if (!EMBED) { typeChip("rd"); }   // gear.js
 
 /* ---------------- checks (the server repeats them) ---------------- */
 
@@ -106,23 +105,35 @@ function memoBad(key, v) {
   return "";
 }
 
-// A typed cell: shows the draft in red with its reason, stores only good values.
-function memoCell(inp, key, get, set) {
-  const wrap = el("span", "memocell");
-  const hint = el("div", "cellhint");
-  const mark = why => { inp.classList.toggle("badcell", !!why); hint.textContent = why; hint.hidden = !why; };
-  const dk = view + "#" + key;
-  const d = memoDraft[dk];
-  inp.value = d !== undefined ? d : (get() ?? "");
-  mark(d !== undefined ? memoBad(key, d) : "");
-  inp.oninput = () => {
-    const why = memoBad(key, inp.value);
-    if (why) { memoDraft[dk] = inp.value; } else { delete memoDraft[dk]; set(inp.value.trim()); }
-    mark(why);
+// What a Preact cell shows while it has the focus, as typed: {text, stored}. A redraw
+// keeps the text while the stored value is still the one it left (a cleared cell
+// falling back to its default); a change from elsewhere (a new range) shows instead.
+let memoTyping = {};
+
+// A typed cell: shows the draft in red with its reason, stores only good values. onGood
+// gets a changed value that passed its check; with live, every good keystroke.
+function MemoInput({ mkey, get, set, onGood, live, cls, ...attrs }) {
+  const [, redraw] = useState(0);
+  const dk = view + "#" + mkey, d = memoDraft[dk];
+  const why = d !== undefined ? memoBad(mkey, d) : "";
+  const ty = memoTyping[dk], now = String(get() ?? "");
+  const shown = d !== undefined ? d : ty && ty.stored === now ? ty.text : now;
+  const typed = e => {
+    const x = e.currentTarget.value;
+    if (memoBad(mkey, x)) { memoDraft[dk] = x; } else { delete memoDraft[dk]; set(x.trim()); if (live && onGood) { onGood(x.trim()); } }
+    memoTyping[dk] = { text: x, stored: String(get() ?? "") };
+    redraw(n => n + 1);
   };
-  wrap.appendChild(inp);
-  wrap.appendChild(hint);
-  return wrap;
+  const changed = e => { const x = e.currentTarget.value; if (!live && onGood && !memoBad(mkey, x)) { onGood(x.trim()); } };
+  const left = () => {
+    const t = (memoTyping[dk] || {}).text;
+    delete memoTyping[dk];
+    // The stored value differs from the text left behind: show the stored one. A
+    // configuration redraws once its save is back (cfgChange); before that the old value would come back.
+    if (t !== undefined && memoDraft[dk] === undefined && !isCfgView(view) && t.trim() !== String(get() ?? "")) { setTimeout(renderRight, 0); }
+  };
+  return html`<span class="memocell"><input ...${attrs} class=${(cls || "") + (why ? " badcell" : "")}
+    value=${String(shown)} onInput=${typed} onChange=${changed} onBlur=${left}/><div class="cellhint" hidden=${!why}>${why}</div></span>`;
 }
 
 // Anything still red blocks 开始 / 设置: nothing wrong is sent to the board.
@@ -152,7 +163,7 @@ function memoCollect() {
   for (const [id, m] of Object.entries(anaMeas)) { if (m && id.startsWith("aout.")) { put("act|" + id, m.actual); } }
   for (const [k, v] of Object.entries(dioStd)) {
     const [blk, ch] = k.split("|");
-    const cell = { level: "lvl", load: "drop", blink: "blk", pwmok: "pwmok" }[blk];
+    const cell = { level: "lvl", load: "drop", blink: "blk", pwmok: "pwmok", mode: "dom" }[blk];
     if (cell) { put(cell + "|" + ch, v); }
   }
   for (const [k, on] of Object.entries(rdTicks)) { rd["chk|" + k] = on ? "1" : "0"; }
@@ -186,6 +197,7 @@ function memoApply(f) {
       case "lvl": dioStd["level|" + p[1]] = v; break;
       case "drop": dioStd["load|" + p[1]] = v; break;
       case "blk": dioStd["blink|" + p[1]] = v; break;
+      case "dom": dioStd["mode|" + p[1]] = v; break;
       case "pwmok": dioStd["pwmok|" + p[1]] = v; break;
       case "chk": rdTicks[p[1] + "|" + p[2]] = v === "1"; break;
       case "snap": // snap|<UID>|<port>; one without a UID is ignored

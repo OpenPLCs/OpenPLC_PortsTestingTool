@@ -5,7 +5,9 @@ package ptpanel
 // driven. DECISIONS.md 37 「看门狗」, PROD-CONFIG-ITEMS.md F.
 
 import (
+	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"PortTool/src/ptboard"
@@ -24,7 +26,141 @@ type timedRun struct {
 	log      *runLog // nil when the file could not be opened; the run goes on
 	// why the run ended; set before done closes. The item runner reports it
 	// for a reset or a silent port (ptlib.Holder).
-	why msg
+	why      msg
+	stopOnce sync.Once
+	// The timed library runs sharing this deadman (decision 205); s.mu.
+	users map[*holdUser]bool
+}
+
+// holdUser is one timed library run on the shared deadman: the ports it
+// watches and the channel that closes when its part of the hold ends.
+type holdUser struct {
+	ports []string
+	// own: a fault on its ports stops only this run, not the board (R&D, decision 205).
+	own   bool
+	ended chan struct{}
+	once  sync.Once
+	why   msg
+}
+
+func (u *holdUser) finish(why msg) {
+	u.once.Do(func() { u.why = why; close(u.ended) })
+}
+
+func (r *timedRun) halt() { r.stopOnce.Do(func() { close(r.stop) }) }
+
+// endUsers tells every run on the hold that it ended.
+func (s *Server) endUsers(run *timedRun, why msg) {
+	s.mu.Lock()
+	users := run.users
+	run.users = nil
+	s.mu.Unlock()
+	for u := range users {
+		u.finish(why)
+	}
+}
+
+// joinHold adds a timed run to the deadman, arming it when it is the first.
+func (s *Server) joinHold(b *ptboard.Board, ports []string, dur time.Duration, own bool) (*holdUser, error) {
+	s.holdMu.Lock()
+	defer s.holdMu.Unlock()
+	u := &holdUser{ports: append([]string(nil), ports...), own: own, ended: make(chan struct{})}
+	s.mu.Lock()
+	run := s.run
+	if run != nil && !own {
+		s.mu.Unlock()
+		return nil, errors.New("a continuous test is already running")
+	}
+	if run != nil {
+		run.users[u] = true
+		s.mu.Unlock()
+		return u, nil
+	}
+	s.mu.Unlock()
+	s.startTimedRun(b, ports, dur)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.run == nil {
+		return nil, errors.New("the continuous run ended as it started")
+	}
+	s.run.users[u] = true
+	return u, nil
+}
+
+// leaveHold ends one run's part of the hold: its own ports stopped, the
+// lamp lit on a fault; the deadman is disarmed once the last run leaves
+// (decision 205).
+func (s *Server) leaveHold(b *ptboard.Board, u *holdUser, why msg, fault bool) {
+	s.holdMu.Lock()
+	defer s.holdMu.Unlock()
+	s.mu.Lock()
+	run := s.run
+	in := run != nil && run.users[u]
+	last := false
+	if in {
+		delete(run.users, u)
+		if last = len(run.users) == 0; last {
+			s.run = nil
+		}
+	}
+	s.mu.Unlock()
+	if !in {
+		return
+	}
+	for _, p := range u.ports {
+		_, _ = b.Send("pt.stop "+p, ptboard.ExpectOne, pthold.Timeout)
+	}
+	if fault {
+		s.say(m("go.alert.fault", "why", why))
+		_, _ = b.Send(ptproto.LEDFaultOn, ptboard.ExpectOne, pthold.Timeout)
+	}
+	u.finish(why)
+	if !last {
+		return
+	}
+	run.why = why
+	run.halt()
+	<-run.done
+	_, _ = b.Send("pt.hold 0", ptboard.ExpectOne, pthold.Timeout)
+	s.say(m("go.hold.finished", "why", why))
+	run.log.close(s, why)
+}
+
+// watchedPorts are the ports the runs on the hold watch.
+func (s *Server) watchedPorts(run *timedRun) map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]bool{}
+	for u := range run.users {
+		for _, p := range u.ports {
+			out[p] = true
+		}
+	}
+	return out
+}
+
+// portFault is a silent port: the R&D runs watching it stop on their own;
+// any other run stops the board (decision 205).
+func (s *Server) portFault(b *ptboard.Board, run *timedRun, port string, why msg) {
+	s.mu.Lock()
+	var hit []*holdUser
+	whole := false
+	for u := range run.users {
+		for _, p := range u.ports {
+			if p == port {
+				hit = append(hit, u)
+				whole = whole || !u.own
+			}
+		}
+	}
+	s.mu.Unlock()
+	if whole || len(hit) == 0 {
+		_ = s.raiseFault(b, why)
+		return
+	}
+	for _, u := range hit {
+		s.leaveHold(b, u, why, true)
+	}
 }
 
 // startTimedRun arms the deadman and keeps it renewed until something stops
@@ -40,6 +176,7 @@ func (s *Server) startTimedRun(b *ptboard.Board, ports []string, dur time.Durati
 		started: time.Now(),
 		stop:    make(chan struct{}),
 		done:    make(chan struct{}),
+		users:   map[*holdUser]bool{},
 	}
 	if dur > 0 {
 		run.deadline = run.started.Add(dur)
@@ -104,6 +241,7 @@ func (s *Server) finishTimedRun(run *timedRun, why msg) {
 	b := s.board
 	s.mu.Unlock()
 	run.why = why
+	s.endUsers(run, why)
 
 	s.releaseBoard(b)
 	s.say(m("go.hold.finished", "why", why))
@@ -124,8 +262,9 @@ func (s *Server) stopTimedRun(why msg) {
 		return
 	}
 	run.why = why
-	close(run.stop)
+	run.halt()
 	<-run.done
+	s.endUsers(run, why)
 
 	s.releaseBoard(b)
 	s.say(m("go.hold.finished", "why", why))
@@ -170,9 +309,21 @@ func (s *Server) watchRun(b *ptboard.Board, run *timedRun) {
 		frames   int
 	}
 	watched := map[string]*seen{}
-	for _, p := range run.ports {
-		watched[p] = &seen{}
+	// The runs on the hold come and go (decision 205): the watched ports follow them.
+	follow := func() {
+		now := s.watchedPorts(run)
+		for p := range now {
+			if watched[p] == nil {
+				watched[p] = &seen{}
+			}
+		}
+		for p := range watched {
+			if !now[p] {
+				delete(watched, p)
+			}
+		}
 	}
+	follow()
 	check := time.NewTicker(time.Second)
 	defer check.Stop()
 
@@ -191,7 +342,10 @@ func (s *Server) watchRun(b *ptboard.Board, run *timedRun) {
 			}
 			w := watched[ev.Frame.Port]
 			if w == nil {
-				continue
+				if follow(); watched[ev.Frame.Port] == nil {
+					continue
+				}
+				w = watched[ev.Frame.Port]
 			}
 			if _, restarted := w.ticks.Unwrap(ev.Frame.Tick); restarted {
 				_ = s.raiseFault(b, m("go.reason.reset", "port", ev.Frame.Port))
@@ -204,14 +358,21 @@ func (s *Server) watchRun(b *ptboard.Board, run *timedRun) {
 			w.last = now
 			w.frames++
 		case now := <-check.C:
+			follow()
 			for port, w := range watched {
 				if w.frames < 2 {
 					continue // no period learnt yet
 				}
 				if gap := now.Sub(w.last); gap > 3*w.interval+silenceFloor {
-					_ = s.raiseFault(b, m("go.reason.silent", "port", port,
+					s.portFault(b, run, port, m("go.reason.silent", "port", port,
 						"secs", int(gap.Seconds()), "period", fmt.Sprintf("%.1f", w.interval.Seconds())))
-					return
+					delete(watched, port)
+					s.mu.Lock()
+					gone := s.run != run
+					s.mu.Unlock()
+					if gone {
+						return
+					}
 				}
 			}
 		}

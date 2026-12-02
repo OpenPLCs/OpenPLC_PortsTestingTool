@@ -68,24 +68,8 @@ function colGrip(key, sel, tip, width) {
 colGrip("leftw", "#leftgrip", "html.leftgrip", (e, box) => e.clientX - box.left);
 colGrip("logw", "#loggrip", "html.loggrip", (e, box) => box.right - e.clientX);
 
-$("#guidelink").href = "guide/" + (LANG === "zh" ? "zh" : "en") + ".html";
-
-// Changing language reloads the page, so first say what a reload would lose:
-// parameters typed on the R&D cards live only in this page.
-{
-  const sel = $("#lang");
-  sel.title = T("html.lang");
-  for (const [code, name] of [["zh", "中文"], ["en", "English"], ["de", "Deutsch"]]) {
-    // German is offered before review, marked as such (decision 82, 2026-10-13).
-    const o = el("option", null, code === "de" && !DE_REVIEWED ? name + T("html.lang_de_draft") : name); o.value = code; o.selected = code === LANG; sel.appendChild(o);
-  }
-  sel.onchange = async () => {
-    const lose = Object.keys(libEdits).length;
-    if (lose && !confirm(T("html.lang_confirm"))) { sel.value = LANG; return; }
-    await api("/api/settings", {lang: sel.value});
-    location.reload();
-  };
-}
+// The language menu's names, each in its own language (conn.js Header).
+const LANG_NAMES = [["zh", "中文"], ["en", "English"], ["de", "Deutsch"]];
 
 let state = { connected:false, ports:[], links:{} };
 let reads = {};         // port name -> latest frame fields

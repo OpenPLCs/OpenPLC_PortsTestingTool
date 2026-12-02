@@ -13,91 +13,40 @@ async function liveAct(id, body) {
   libRefresh();
 }
 
-// True while a dropdown on the cards is open: a redraw would close it.
-const liveChoosing = () => { const a = document.activeElement;
-  return !!(a && a.tagName === "SELECT" && a.closest && a.closest("#itemcards")); };
-
-// The data-* keys that name a typed field on the cards, so a redraw can find it again.
-const LIVE_FIELD_KEYS = ["livema", "liveref", "anatarget", "anaactual", "ananoisen", "anapt", "anagot", "diostd", "diopwmfreq", "diopwmduty", "libparam"];
-
-// Redraws without losing what is being typed on a live card: the field with
-// the same key gets the text and the focus back.
-function liveKeepFocus(draw) {
-  const a = document.activeElement, d = (a && a.dataset) || {};
-  const k = LIVE_FIELD_KEYS.find(x => d[x]);
-  const sel = k ? "[data-" + k + '="' + d[k] + '"]' : null;
-  const val = a && a.value, pos = a && a.type !== "number" ? a.selectionStart : null;
-  draw();
-  if (!sel) { return; }
-  const n = document.querySelector(sel);
-  if (!n) { return; }
-  n.value = val;
-  n.focus();
-  if (pos !== null && pos !== undefined && n.setSelectionRange) { n.setSelectionRange(pos, pos); }
-}
-
 // The reference field of one channel: a select for a level, a number otherwise.
-function liveRefField(it, ch, kind, running) {
+function LiveRef({ it, ch, kind, run }) {
   const key = it.id + "|" + ch;
-  let f;
+  const send = value => liveAct(it.id, { op: "ref", ch, value });
   if (kind === "din" || kind === "dout") {
-    f = el("select");
     const [hi, lo] = kind === "din" ? ["lib.live.level.hi", "lib.live.level.lo"] : ["lib.live.do.has", "lib.live.do.none"];
-    f.appendChild(new Option(T("lib.live.ref_unset"), ""));
-    f.appendChild(new Option(T(hi), "1"));
-    f.appendChild(new Option(T(lo), "0"));
-  } else {
-    f = el("input"); f.type = "text"; f.inputMode = "decimal";
+    const pick = e => { const s = e.currentTarget; liveRefTyped[key] = s.value; s.blur(); send(s.value); };
+    return html`<select data-liveref=${key} disabled=${!run} value=${liveRefTyped[key] ?? ""} onChange=${pick}>
+      <option value="">${T("lib.live.ref_unset")}</option><option value="1">${T(hi)}</option><option value="0">${T(lo)}</option></select>`;
   }
-  f.dataset.liveref = key;
-  f.value = liveRefTyped[key] ?? "";
-  f.disabled = !running;
   // The quadrature step count is a typed cell: checked, kept only when good (memo.js).
   if (kind === "quad") {
-    const w = memoCell(f, "quad|" + ch, () => liveRefTyped[key], x => { liveRefTyped[key] = x; });
-    f.onchange = () => { if (!f.classList.contains("badcell")) { liveAct(it.id, { op: "ref", ch, value: f.value }); } };
-    return w;
+    return html`<${MemoInput} mkey=${"quad|" + ch} get=${() => liveRefTyped[key]} set=${x => { liveRefTyped[key] = x; }}
+      onGood=${send} type="text" inputMode="decimal" data-liveref=${key} disabled=${!run}/>`;
   }
-  f.oninput = () => { liveRefTyped[key] = f.value; };
-  f.onchange = () => {
-    liveRefTyped[key] = f.value;
-    if (f.tagName === "SELECT") { f.blur(); }
-    liveAct(it.id, { op: "ref", ch, value: f.value });
-  };
-  return f;
+  return html`<input type="text" inputMode="decimal" data-liveref=${key} disabled=${!run} value=${liveRefTyped[key] ?? ""}
+    onInput=${e => { liveRefTyped[key] = e.currentTarget.value; }} onChange=${e => { liveRefTyped[key] = e.currentTarget.value; send(e.currentTarget.value); }}/>`;
 }
 
 // The last cell of a row: matched or not for levels and counts, the
 // deviation in % FS (marked against the plan's criterion) for AI / AO.
-function liveCmpCell(lv, ch) {
+function liveCmp(lv, ch) {
   const r = (lv.ref || []).find(x => x.ch === ch);
-  const td = el("td", "mono");
-  td.dataset.cmp = String(ch);
-  if (!r) { td.textContent = "-"; return td; }
-  if (r.board === undefined || r.board === null) { td.textContent = T("lib.live.no_board_short"); return td; }
+  if (!r) { return html`<td class="mono" data-cmp=${String(ch)}>-</td>`; }
+  if (r.board === undefined || r.board === null) { return html`<td class="mono" data-cmp=${String(ch)}>${T("lib.live.no_board_short")}</td>`; }
   const analog = lv.kind === "ain" || lv.kind === "aout";
   let text = analog ? (r.dev === undefined || r.dev === null ? "-" : r.dev.toFixed(2) + " % FS") : "";
+  let cls = "mono";
   if (r.pass === true || r.pass === false) {
     const word = analog ? (r.pass ? "lib.live.pass" : "lib.live.fail") : (r.pass ? "lib.live.match" : "lib.live.mismatch");
     text = (r.pass ? "✅ " : "❌ ") + (text ? text + " " : "") + T(word);
-    td.className = "mono " + (r.pass ? "ok" : "bad");
+    cls = "mono " + (r.pass ? "ok" : "bad");
   }
-  td.dataset.pass = r.pass === true ? "1" : r.pass === false ? "0" : "";
-  td.textContent = text;
-  return td;
-}
-
-function liveTable(heads) {
-  const tbl = el("table", "quad live"), tr = el("tr");
-  for (const h of heads) { tr.appendChild(el("th", null, h)); }
-  tbl.appendChild(tr);
-  return tbl;
-}
-
-function cell(child, cls) {
-  const td = el("td", cls || null);
-  if (typeof child === "string") { td.textContent = child; } else if (child) { td.appendChild(child); }
-  return td;
+  return html`<td class=${cls} data-cmp=${String(ch)} data-pass=${r.pass === true ? "1" : r.pass === false ? "0" : ""}>${text}</td>`;
 }
 
 // The criterion's tolerance for a live AI / AO column head, from the matching
@@ -108,153 +57,90 @@ function liveTol(kind, ch) {
   return it ? (anaLimit(it).check || {}).max : undefined;
 }
 
-function libLive(it, st) {
-  if (st.live.kind === "can") { return canWinCard(it, st); }
-  if (st.live.kind === "knx") { return knxWinCard(it, st); }
-  const lv = st.live, box = el("div", "live"), run = st.running;
-  box.dataset.live = it.id;
-  box.dataset.frames = String(lv.frames);
-  if (run) { box.appendChild(el("div", "hint", T("lib.live.frames", { n: lv.frames }))); }
+const liveTab = (heads, rows) => html`<table class="quad live"><tbody><tr>${heads.map(h => html`<th>${h}</th>`)}</tr>${rows}</tbody></table>`;
+
+// A live session's card, a Preact piece (decision 207): the typed references stay while it is redrawn.
+function LibLive({ it, st }) {
+  if (st.live.kind === "can") { return html`<${CanWinCard} it=${it} st=${st}/>`; }
+  if (st.live.kind === "knx") { return html`<${KnxWinCard} it=${it} st=${st}/>`; }
+  const lv = st.live, run = st.running;
   const refHead = T("lib.live.col.ref"), cmpHead = T("lib.live.col.match");
+  const ref = (ch, kind) => html`<td><${LiveRef} it=${it} ch=${ch} kind=${kind} run=${run}/></td>`;
+  const devHead = kind => { const tol = liveTol(kind, 1); return tol === undefined ? T("ana.col.dev_pct") : T("ana.col.dev_lim", { tol }); };
+  const parts = [];
 
   if (lv.kind === "din") {
-    box.appendChild(el("div", "hint", T("lib.live.di_hint")));
-    const tbl = liveTable([T("lib.live.col.ch"), T("lib.live.col.state"), refHead, cmpHead]);
-    (lv.bits || []).forEach((on, i) => {
-      const tr = el("tr");
-      tr.dataset.ch = String(i + 1);
-      const lamp = el("span", on ? "lamp on" : "lamp", T(on ? "lib.live.level.hi" : "lib.live.level.lo"));
-      lamp.dataset.di = String(i + 1);
-      lamp.dataset.on = on ? "1" : "0";
-      tr.appendChild(cell("DI" + (i + 1), "mono"));
-      tr.appendChild(cell(lamp));
-      tr.appendChild(cell(liveRefField(it, i + 1, "din", run)));
-      tr.appendChild(liveCmpCell(lv, i + 1));
-      tbl.appendChild(tr);
-    });
-    box.appendChild(tbl);
+    parts.push(html`<div class="hint">${T("lib.live.di_hint")}</div>`, liveTab([T("lib.live.col.ch"), T("lib.live.col.state"), refHead, cmpHead],
+      (lv.bits || []).map((on, i) => html`<tr data-ch=${String(i + 1)}>
+        <td class="mono">${"DI" + (i + 1)}</td>
+        <td><span class=${on ? "lamp on" : "lamp"} data-di=${String(i + 1)} data-on=${on ? "1" : "0"}>${T(on ? "lib.live.level.hi" : "lib.live.level.lo")}</span></td>
+        ${ref(i + 1, "din")}${liveCmp(lv, i + 1)}</tr>`)));
   }
 
   if (lv.kind === "quad") {
-    box.appendChild(el("div", "hint", T("lib.live.quad_hint")));
-    const tbl = liveTable([T("lib.quad.col.group"), T("lib.quad.col.pins"), T("lib.live.col.count"),
-      T("lib.live.col.dir"), T("lib.live.ref_quad_head"), cmpHead]);
-    (lv.groups || []).forEach((g, i) => {
-      const tr = el("tr");
-      tr.dataset.group = String(i + 1);
+    parts.push(html`<div class="hint">${T("lib.live.quad_hint")}</div>`, liveTab([T("lib.quad.col.group"), T("lib.quad.col.pins"), T("lib.live.col.count"),
+      T("lib.live.col.dir"), T("lib.live.ref_quad_head"), cmpHead], (lv.groups || []).map((g, i) => {
       const dir = g.dir > 0 ? "lib.live.dir.up" : g.dir < 0 ? "lib.live.dir.down" : "lib.live.dir.still";
-      for (const v of [String(i + 1), "DI" + (2 * i + 1) + " / DI" + (2 * i + 2), String(g.count), T(dir)]) {
-        tr.appendChild(cell(v, "mono"));
-      }
-      tr.appendChild(cell(liveRefField(it, i + 1, "quad", run)));
-      tr.appendChild(liveCmpCell(lv, i + 1));
-      tbl.appendChild(tr);
-    });
-    box.appendChild(tbl);
-    box.appendChild(el("div", "chk " + (lv.err ? "bad" : "ok"), T("lib.quad.err", { n: lv.err })));
-    if (run) {
-      const r = el("button", null, T("lib.live.reset"));
-      r.dataset.livereset = it.id;
-      r.onclick = () => liveAct(it.id, { op: "reset" });
-      box.appendChild(r);
-    }
+      return html`<tr data-group=${String(i + 1)}>
+        ${[String(i + 1), "DI" + (2 * i + 1) + " / DI" + (2 * i + 2), String(g.count), T(dir)].map(x => html`<td class="mono">${x}</td>`)}
+        ${ref(i + 1, "quad")}${liveCmp(lv, i + 1)}</tr>`;
+    })), html`<div class=${"chk " + (lv.err ? "bad" : "ok")}>${T("lib.quad.err", { n: lv.err })}</div>`);
+    if (run) { parts.push(html`<button data-livereset=${it.id} onClick=${() => liveAct(it.id, { op: "reset" })}>${T("lib.live.reset")}</button>`); }
   }
 
   if (lv.kind === "dout") {
-    box.appendChild(el("div", "hint", T("lib.live.do_hint")));
-    const tbl = liveTable([T("lib.live.col.ch"), T("lib.live.col.raw_do"), T("lib.live.col.state"), refHead, cmpHead]);
-    (lv.bits || []).forEach((on, i) => {
-      const tr = el("tr");
-      tr.dataset.ch = String(i + 1);
-      const b = el("button", on ? "lamp on" : "lamp", T(on ? "lib.live.on" : "lib.live.off"));
-      b.dataset.do = String(i + 1);
-      b.disabled = !run;
-      b.onclick = () => liveAct(it.id, { op: "do", ch: i + 1, on: !on });
-      tr.appendChild(cell("DO" + (i + 1), "mono"));
-      tr.appendChild(cell(String((lv.duty || [])[i] ?? "-"), "mono"));
-      tr.appendChild(cell(b));
-      tr.appendChild(cell(liveRefField(it, i + 1, "dout", run)));
-      tr.appendChild(liveCmpCell(lv, i + 1));
-      tbl.appendChild(tr);
-    });
-    box.appendChild(tbl);
+    parts.push(html`<div class="hint">${T("lib.live.do_hint")}</div>`, liveTab([T("lib.live.col.ch"), T("lib.live.col.raw_do"), T("lib.live.col.state"), refHead, cmpHead],
+      (lv.bits || []).map((on, i) => html`<tr data-ch=${String(i + 1)}>
+        <td class="mono">${"DO" + (i + 1)}</td>
+        <td class="mono">${String((lv.duty || [])[i] ?? "-")}</td>
+        <td><button class=${on ? "lamp on" : "lamp"} data-do=${String(i + 1)} disabled=${!run}
+          onClick=${() => liveAct(it.id, { op: "do", ch: i + 1, on: !on })}>${T(on ? "lib.live.on" : "lib.live.off")}</button></td>
+        ${ref(i + 1, "dout")}${liveCmp(lv, i + 1)}</tr>`)));
   }
 
   if (lv.kind === "ain") {
     const unit = ((lv.analog || []).find(a => a.unit) || {}).unit || "";
-    const tol = liveTol("ain", 1);
-    const tbl = liveTable([T("lib.live.col.ch"), T("lib.live.col.raw_ai"), T("lib.live.col.conv", { u: unit }),
-      T("lib.live.col.ref_unit", { u: unit }), tol === undefined ? T("ana.col.dev_pct") : T("ana.col.dev_lim", { tol })]);
-    for (const a of lv.analog || []) {
-      const tr = el("tr");
-      tr.dataset.ai = String(a.ch);
+    parts.push(liveTab([T("lib.live.col.ch"), T("lib.live.col.raw_ai"), T("lib.live.col.conv", { u: unit }),
+      T("lib.live.col.ref_unit", { u: unit }), devHead("ain")], (lv.analog || []).map(a => {
       const raw = (a.raw !== undefined && a.raw !== null ? a.raw.toFixed(0) : "-") + " / " +
         (a.pin_mv !== undefined && a.pin_mv !== null ? a.pin_mv + " mV" : "-");
       const v = a.value !== undefined && a.value !== null ? a.value.toFixed(a.unit === "mV" ? 0 : 3) + " " + a.unit : T("lib.live.no_conv");
-      tr.appendChild(cell("AI" + a.ch, "mono"));
-      tr.appendChild(cell(raw, "mono"));
-      tr.appendChild(cell(v, "mono"));
-      tr.appendChild(cell(liveRefField(it, a.ch, "ain", run)));
-      tr.appendChild(liveCmpCell(lv, a.ch));
-      tbl.appendChild(tr);
-    }
-    box.appendChild(tbl);
+      return html`<tr data-ai=${String(a.ch)}><td class="mono">${"AI" + a.ch}</td><td class="mono">${raw}</td><td class="mono">${v}</td>
+        ${ref(a.ch, "ain")}${liveCmp(lv, a.ch)}</tr>`;
+    })));
     for (const a of lv.analog || []) {
-      if (!a.unit) { box.appendChild(el("div", "hint", T("lib.live.no_range"))); break; }
-      if (!a.calibrated) { box.appendChild(el("div", "hint", T("lib.live.not_cal", { ch: "AI" + a.ch }))); }
+      if (!a.unit) { parts.push(html`<div class="hint">${T("lib.live.no_range")}</div>`); break; }
+      if (!a.calibrated) { parts.push(html`<div class="hint">${T("lib.live.not_cal", { ch: "AI" + a.ch })}</div>`); }
     }
   }
 
   if (lv.kind === "aout") {
-    box.appendChild(el("div", "hint", T("lib.live.ao_hint")));
-    const tol = liveTol("aout", 1);
-    const tbl = liveTable([T("lib.live.col.ch"), T("lib.live.ma_label"), T("lib.live.col.raw_ao"),
-      T("lib.live.col.cal_ao"), refHead,
-      tol === undefined ? T("ana.col.dev_pct") : T("ana.col.dev_lim", { tol })]);
-    for (const a of lv.analog || []) {
-      const tr = el("tr");
-      tr.dataset.ao = String(a.ch);
+    parts.push(html`<div class="hint">${T("lib.live.ao_hint")}</div>`, liveTab([T("lib.live.col.ch"), T("lib.live.ma_label"), T("lib.live.col.raw_ao"),
+      T("lib.live.col.cal_ao"), refHead, devHead("aout")], (lv.analog || []).map(a => {
       const key = it.id + "|" + a.ch;
-      const set = el("span");
-      const inp = el("input");
       // Unit and limits follow this channel's registered range (PORTTOOL-FLOW.md C.3.6 「AO 手动」).
-      inp.type = "text"; inp.inputMode = "decimal";
-      if (a.unit) { inp.min = String(a.min || 0); inp.max = String(a.fs); inp.placeholder = (a.min || 0) + "–" + a.fs; }
-      inp.dataset.livema = key;
-      inp.value = liveMA[key] ?? "";
-      inp.disabled = !run;
-      inp.oninput = () => { liveMA[key] = inp.value; };
-      const go = el("button", null, T("lib.live.ao_set"));
-      go.dataset.aoset = String(a.ch);
-      go.disabled = !run;
-      go.onclick = () => liveAct(it.id, { op: "ao", ch: a.ch, ma: Number(inp.value) });
-      set.appendChild(inp);
-      if (a.unit) { set.appendChild(el("span", "sub", " " + a.unit + " ")); }
-      set.appendChild(go);
-      const calv = el("span", null, a.set !== undefined && a.set !== null && a.value !== undefined && a.value !== null
-        ? T("lib.live.ao_val", { set: a.set, v: a.value.toFixed(a.unit === "mV" ? 0 : 3), u: a.unit }) : T("lib.live.ao_unset"));
-      calv.dataset.aoval = String(a.ch);
-      tr.appendChild(cell("AO" + a.ch, "mono"));
-      tr.appendChild(cell(set));
-      tr.appendChild(cell(a.raw !== undefined && a.raw !== null ? String(a.raw) : "-", "mono"));
-      tr.appendChild(cell(calv, "mono"));
-      tr.appendChild(cell(liveRefField(it, a.ch, "aout", run)));
-      tr.appendChild(liveCmpCell(lv, a.ch));
-      tbl.appendChild(tr);
-    }
-    box.appendChild(tbl);
+      const lim = a.unit ? { min: String(a.min || 0), max: String(a.fs), placeholder: (a.min || 0) + "–" + a.fs } : {};
+      const calv = a.set !== undefined && a.set !== null && a.value !== undefined && a.value !== null
+        ? T("lib.live.ao_val", { set: a.set, v: a.value.toFixed(a.unit === "mV" ? 0 : 3), u: a.unit }) : T("lib.live.ao_unset");
+      return html`<tr data-ao=${String(a.ch)}>
+        <td class="mono">${"AO" + a.ch}</td>
+        <td><span><input type="text" inputMode="decimal" ...${lim} data-livema=${key} disabled=${!run} value=${liveMA[key] ?? ""}
+          onInput=${e => { liveMA[key] = e.currentTarget.value; }}/>${a.unit ? html`<span class="sub">${" " + a.unit + " "}</span>` : null}<button
+          data-aoset=${String(a.ch)} disabled=${!run} onClick=${() => liveAct(it.id, { op: "ao", ch: a.ch, ma: Number(liveMA[key]) })}>${T("lib.live.ao_set")}</button></span></td>
+        <td class="mono">${a.raw !== undefined && a.raw !== null ? String(a.raw) : "-"}</td>
+        <td class="mono"><span data-aoval=${String(a.ch)}>${calv}</span></td>
+        ${ref(a.ch, "aout")}${liveCmp(lv, a.ch)}</tr>`;
+    })));
     for (const a of lv.analog || []) {
-      if (!a.calibrated) { box.appendChild(el("div", "hint", T("lib.live.not_cal", { ch: "AO" + a.ch }))); }
+      if (!a.calibrated) { parts.push(html`<div class="hint">${T("lib.live.not_cal", { ch: "AO" + a.ch })}</div>`); }
     }
   }
 
-  if (run) {
-    const end = el("button", "primary", T("lib.live.end"));
-    end.dataset.liveend = it.id;
-    end.onclick = () => liveAct(it.id, { op: "end" });
-    box.appendChild(end);
-  }
-  return box;
+  return html`<div class="live" data-live=${it.id} data-frames=${String(lv.frames)}>
+    ${run ? html`<div class="hint">${T("lib.live.frames", { n: lv.frames })}</div>` : null}
+    ${parts}
+    ${run ? html`<button class="primary" data-liveend=${it.id} onClick=${() => liveAct(it.id, { op: "end" })}>${T("lib.live.end")}</button>` : null}
+  </div>`;
 }
 
 // DO under load measured by a person, one channel on at a time:
@@ -270,49 +156,26 @@ function dinBitsText(v) {
 
 // DI level walked by a person in R&D (decisions 128, 133): per input what it should read,
 // what the board read and why it ended.
-function libDinWalk(d) {
-  const box = el("div");
-  box.dataset.dinwalk = d.on ? String(d.on) : "done";
-  if (d.on) { box.appendChild(el("div", "hint", T("lib.din.on", { ch: d.on }))); }
-  if (!(d.rows || []).length) { return box; }
-  const tbl = liveTable([T("lib.live.col.ch"), T("lib.din.col.want"), T("dio.col.board_level"), T("dio.col.result")]);
-  for (const r of d.rows) {
-    const tr = el("tr");
-    tr.dataset.ch = String(r.ch);
-    tr.appendChild(cell("DI" + r.ch, "mono"));
-    tr.appendChild(cell(T("lib.din.only", { ch: r.ch })));
-    tr.appendChild(cell(r.seen ? dinBitsText(r.seen) : "-"));
-    const why = T({ ok: "lib.din.why.ok", wrong: "lib.din.why.wrong", none: "lib.din.why.none" }[r.why] || "lib.din.why.none");
-    const td = cell((r.pass ? "✅ " : "❌ ") + why, r.pass ? "ok" : "bad");
-    td.dataset.pass = r.pass ? "1" : "0";
-    tr.appendChild(td);
-    tbl.appendChild(tr);
-  }
-  box.appendChild(tbl);
-  return box;
+function LibDinWalk({ d }) {
+  const why = r => T({ ok: "lib.din.why.ok", wrong: "lib.din.why.wrong", none: "lib.din.why.none" }[r.why] || "lib.din.why.none");
+  return html`<div data-dinwalk=${d.on ? String(d.on) : "done"}>
+    ${d.on ? html`<div class="hint">${T("lib.din.on", { ch: d.on })}</div>` : null}
+    ${(d.rows || []).length ? liveTab([T("lib.live.col.ch"), T("lib.din.col.want"), T("dio.col.board_level"), T("dio.col.result")],
+      d.rows.map(r => html`<tr data-ch=${String(r.ch)}>
+        <td class="mono">${"DI" + r.ch}</td><td>${T("lib.din.only", { ch: r.ch })}</td><td>${r.seen ? dinBitsText(r.seen) : "-"}</td>
+        <td class=${r.pass ? "ok" : "bad"} data-pass=${r.pass ? "1" : "0"}>${(r.pass ? "✅ " : "❌ ") + why(r)}</td></tr>`)) : null}
+  </div>`;
 }
 
 // raw duty, state, the drop typed as the reference, and the criterion.
-function libDrop(d) {
-  const box = el("div");
-  box.dataset.drop = d.on ? String(d.on) : "done";
-  if (d.on) { box.appendChild(el("div", "hint", T("lib.drop.on", { ch: d.on }))); }
-  if (!(d.rows || []).length) { return box; }
-  const tbl = liveTable([T("lib.live.col.ch"), T("lib.live.col.raw_do"), T("lib.live.col.state"),
-    T("lib.drop.col.ref"), T("lib.drop.col.crit", { max: d.max || "-" })]);
-  for (const r of d.rows) {
-    const tr = el("tr");
-    tr.dataset.ch = String(r.ch);
-    tr.appendChild(cell("DO" + r.ch, "mono"));
-    tr.appendChild(cell(String(r.duty), "mono"));
-    tr.appendChild(cell(T("lib.live.on")));
-    tr.appendChild(cell(r.drop === undefined || r.drop === null ? T("lib.drop.skipped") : r.drop + " V", "mono"));
-    const ok = r.pass === true ? "✅ " + T("lib.live.pass") : r.pass === false ? "❌ " + T("lib.live.fail") : "-";
-    const td = cell(ok, r.pass === true ? "ok" : r.pass === false ? "bad" : "");
-    td.dataset.pass = r.pass === true ? "1" : r.pass === false ? "0" : "";
-    tr.appendChild(td);
-    tbl.appendChild(tr);
-  }
-  box.appendChild(tbl);
-  return box;
+function LibDrop({ d }) {
+  return html`<div data-drop=${d.on ? String(d.on) : "done"}>
+    ${d.on ? html`<div class="hint">${T("lib.drop.on", { ch: d.on })}</div>` : null}
+    ${(d.rows || []).length ? liveTab([T("lib.live.col.ch"), T("lib.live.col.raw_do"), T("lib.live.col.state"),
+      T("lib.drop.col.ref"), T("lib.drop.col.crit", { max: d.max || "-" })], d.rows.map(r => html`<tr data-ch=${String(r.ch)}>
+        <td class="mono">${"DO" + r.ch}</td><td class="mono">${String(r.duty)}</td><td>${T("lib.live.on")}</td>
+        <td class="mono">${r.drop === undefined || r.drop === null ? T("lib.drop.skipped") : r.drop + " V"}</td>
+        <td class=${r.pass === true ? "ok" : r.pass === false ? "bad" : ""} data-pass=${r.pass === true ? "1" : r.pass === false ? "0" : ""}>${
+          r.pass === true ? "✅ " + T("lib.live.pass") : r.pass === false ? "❌ " + T("lib.live.fail") : "-"}</td></tr>`)) : null}
+  </div>`;
 }

@@ -42,10 +42,11 @@ function act(n, a) { return api("/api/line/act", { n, act: a }).then(refresh); }
 
 function topChips() {
   typeChip("line");                                   // gear.js
-  const pc = $("#tplchip"); pc.textContent = "";
-  add(pc, el("span", "lab", T("line.chip.tpl")), el("b", null, tplName(tpls.using) + (tpls.using.ver ? " v" + tpls.using.ver : "")), el("span", "lab", "▾"));
+  const pc = $("#tplchip");
+  pvRender([html`<span class="lab">${T("line.chip.tpl")}</span>`, html`<b>${tplName(tpls.using) + (tpls.using.ver ? " v" + tpls.using.ver : "")}</b>`,
+    html`<span class="lab">▾</span>`], pc);
   pc.onclick = openTemplates;
-  $("#subto").textContent = T("line.subto");
+  pvRender(T("line.subto"), $("#subto"));
 }
 
 /* ---------------- left: every station's wiring ---------------- */
@@ -55,26 +56,13 @@ function stationRows(n) {
   const c = conns[n] || {};
   return gearRows({ conn: c.conn, state: c.state, ports: c.ports, rec: stations[n], tile: tiles.find(t => t.n === n) });
 }
-function renderSide() {
-  const side = $("#lnside"); side.textContent = "";
-  add(side, el("h3", null, T("line.side.wiring")), el("div", "hint", T("line.side.wiring_hint")));
-  for (const t of tiles) {
-    const blk = el("div", "sblk"), hd = el("div", "st-hd");
-    blk.onclick = () => gearModal(t.n, refreshSlow);
-    add(hd, el("span", null, T("line.station", { n: t.n })), el("span", "mono", tail8(t.uid)), el("span", "sp"));
-    blk.appendChild(hd);
-    if (t.state === "empty") { add(blk, el("div", "hint", T("line.side.empty"))); }
-    else {
-      for (const r of stationRows(t.n)) {
-        if (r.reserved) { continue; }
-        const row = el("div", "srow");
-        add(row, el("span", "dot" + (r.on ? " on" : "")), el("span", null, T(r.name)), el("span", "d", r.on ? r.val : T("line.gear.unseen")));
-        row.title = r.val;
-        blk.appendChild(row);
-      }
-    }
-    side.appendChild(blk);
-  }
+function Side() {
+  return [html`<h3>${T("line.side.wiring")}</h3>`, html`<div class="hint">${T("line.side.wiring_hint")}</div>`,
+    tiles.map(t => html`<div class="sblk" key=${t.n} onClick=${() => gearModal(t.n, refreshSlow)}>
+      <div class="st-hd"><span>${T("line.station", { n: t.n })}</span><span class="mono">${tail8(t.uid)}</span><span class="sp"></span></div>
+      ${t.state === "empty" ? html`<div class="hint">${T("line.side.empty")}</div>` : stationRows(t.n).filter(r => !r.reserved).map(r => html`<div class="srow" title=${r.val}>
+        <span class=${"dot" + (r.on ? " on" : "")}></span><span>${T(r.name)}</span><span class="d">${r.on ? r.val : T("line.gear.unseen")}</span></div>`)}
+    </div>`)];
 }
 
 /* ---------------- middle: the wall ---------------- */
@@ -96,159 +84,118 @@ function tileMenu(btn, t) {
   if (t.state === "empty" && t.n !== 1) { items.push([T("line.btn.delete"), () => removeStation(t.n)]); }
   popMenu(btn, items);
 }
-function menuBtn(t) {
-  const b = el("button", "tmenu", "⋯"); b.title = T("line.btn.menu_tip");
-  b.onclick = e => { e.stopPropagation(); tileMenu(b, t); };
-  return b;
-}
+const MenuBtn = ({ t }) => html`<button class="tmenu" title=${T("line.btn.menu_tip")}
+  onClick=${e => { e.stopPropagation(); tileMenu(e.currentTarget, t); }}>⋯</button>`;
 async function removeStation(n) {
   const r = await api("/api/stations/remove", { n });
   if (r.error) { alert(r.error); }
   refresh();
 }
 function stopClick(f) { return e => { e.stopPropagation(); f(); }; }
-function chainOf(t) {
-  const ch = el("div", "chain");
+function Chain({ t }) {
   const prepDone = !PREP.includes(t.state);
-  add(ch, el("span", prepDone ? "ok" : "man", T("line.prep")));
-  for (let i = 1; i <= 5; i++) {
+  return html`<div class="chain"><span class=${prepDone ? "ok" : "man"}>${T("line.prep")}</span>${[1, 2, 3, 4, 5].map(i => {
     const r = (t.results || {})[i], passed = (t.passed || {})[i];
     const cur = t.step === i && !["done", "empty"].includes(t.state);
-    const c = el("span", passed ? "ok" : r && r !== "PASS" ? "bad" : cur ? (MANUAL[i] || t.state === "agego" ? "man" : "cur") : "", NUMS[i - 1]);
-    c.title = T(STEP_KEY[i]);
-    ch.appendChild(c);
-  }
-  return ch;
+    return html`<span class=${passed ? "ok" : r && r !== "PASS" ? "bad" : cur ? (MANUAL[i] || t.state === "agego" ? "man" : "cur") : ""}
+      title=${T(STEP_KEY[i])}>${NUMS[i - 1]}</span>`;
+  })}</div>`;
 }
 // curText is the running item, "port|item", in words.
 function curText(c) {
   const [port, item] = c.split("|");
   return portName(port) + " " + itemName(item);
 }
-function tileOf(t) {
+function Tile({ t }) {
   if (t.state === "empty") {
-    const box = el("div", "tile empty"), h = el("div", "th");
-    h.style.alignSelf = "stretch";
-    add(h, el("span", "sp"), menuBtn(t));
-    add(box, h, el("div", null, T("line.tile.empty", { n: t.n })));
-    if (t.why) { add(box, el("div", "why", t.why)); }
-    return box;
+    return html`<div class="tile empty">
+      <div class="th" style="align-self:stretch"><span class="sp"></span><${MenuBtn} t=${t}/></div>
+      <div>${T("line.tile.empty", { n: t.n })}</div>
+      ${t.why ? html`<div class="why">${t.why}</div>` : null}
+    </div>`;
   }
   const cls = t.paused ? "paused" : STATE_CLS[t.state] || "wait";
-  const box = el("div", "tile " + cls), h = el("div", "th");
-  box.onclick = () => go("board", t.n);
   const warn = t.fw === "blank" || !t.fw || (t.want && t.fw !== t.want);
-  const led = el("span", "led" + (t.led ? " on" : "")); led.title = T("line.led_tip");
-  add(h, el("b", null, T("line.station", { n: t.n })), el("span", "uid", tail8(t.uid) || T("line.uid_unknown")),
-    el("span", "uid" + (warn ? " warn" : ""), fwText(t)), el("span", "sp"), led, menuBtn(t));
-  add(box, h, el("div", "stepname", stepTitle(t)), el("div", "st " + cls, t.paused ? T("line.st.paused") : T(STATE_KEY[t.state])));
-  if (t.why) { add(box, el("div", "why", t.why)); }
-  if (t.missing && t.missing.length) { add(box, el("div", "miss", T("line.missing", { list: t.missing.join(", ").toUpperCase() }))); }
-  if (t.state === "run" && !t.paused && t.total) {
-    add(box, el("div", "time", T("line.items", { k: Math.min(t.total, t.done + 1), n: t.total }) + (t.cur ? T("line.items_cur", { cur: curText(t.cur) }) : "")));
-  }
   const est = t.est_ms ? T("line.time_est", { e: fmt(t.est_ms) }) : "";
-  add(box, el("div", "time", T("line.time", { a: fmt(since(t.step_at)) + est, b: fmt(since(t.since)) })));
-  if ((t.state === "run" || t.state === "flashing") && t.est_ms) {
-    const bar = el("div", "bar"), i = el("i");
-    i.style.width = Math.min(100, 100 * since(t.step_at) / t.est_ms) + "%";
-    add(box, add(bar, i));
-  }
-  const acts = el("div", "acts");
+  const btn = (key, args, f, dis) => html`<button class="act" disabled=${dis} onClick=${stopClick(f)}>${T(key, args)}</button>`;
+  const acts = [];
   if (t.state === "needflash") {
-    const b = el("button", "act", t.fw && t.fw !== "blank" ? T("line.btn.upgrade", { v: t.want }) : T("line.btn.flash", { v: t.want }));
-    b.disabled = !t.want; b.onclick = stopClick(() => act(t.n, "flash"));
-    acts.appendChild(b);
+    acts.push(btn(boardNewer(t) ? "line.btn.replace" : t.fw && t.fw !== "blank" ? "line.btn.upgrade" : "line.btn.flash", { v: t.want }, () => act(t.n, "flash"), !t.want));
   }
-  if (t.state === "ready") {
-    const s = el("button", "act", T("line.btn.start"));
-    s.onclick = stopClick(() => act(t.n, "start"));
-    acts.appendChild(s);
-  }
+  if (t.state === "ready") { acts.push(btn("line.btn.start", null, () => act(t.n, "start"))); }
   if (t.state === "fail" || t.state === "blocked") {
-    const c = el("button", "act", T("line.btn.continue")), r = el("button", "act", T("line.btn.restart"));
-    c.onclick = stopClick(() => act(t.n, "continue")); r.onclick = stopClick(() => startOver(t.n));
-    add(acts, c, r);
+    acts.push(btn("line.btn.continue", null, () => act(t.n, "continue")), btn("line.btn.restart", null, () => startOver(t.n)));
   }
   if (t.state === "short") {
-    const k = el("button", "act", T("line.btn.keepaging")), r = el("button", "act", T("line.btn.reage")), c = el("button", "act", T("line.btn.cancelage"));
-    k.onclick = stopClick(() => act(t.n, "keepaging")); r.onclick = stopClick(() => act(t.n, "reage"));
-    c.onclick = stopClick(() => { if (confirm(T("line.confirm.cancelage"))) { act(t.n, "cancelage"); } });
-    add(acts, k, r, c);
+    acts.push(btn("line.btn.keepaging", null, () => act(t.n, "keepaging")), btn("line.btn.reage", null, () => act(t.n, "reage")),
+      btn("line.btn.cancelage", null, () => { if (confirm(T("line.confirm.cancelage"))) { act(t.n, "cancelage"); } }));
   }
-  if (acts.childNodes.length) { box.appendChild(acts); }
-  box.appendChild(chainOf(t));
-  return box;
+  return html`<div class=${"tile " + cls} onClick=${() => go("board", t.n)}>
+    <div class="th"><b>${T("line.station", { n: t.n })}</b><span class="uid">${tail8(t.uid) || T("line.uid_unknown")}</span>
+      <span class=${"uid" + (warn ? " warn" : "")}>${fwText(t)}</span><span class="sp"></span>
+      <span class=${"led" + (t.led ? " on" : "")} title=${T("line.led_tip")}></span><${MenuBtn} t=${t}/></div>
+    <div class="stepname">${stepTitle(t)}</div>
+    <div class=${"st " + cls}>${t.paused ? T("line.st.paused") : T(STATE_KEY[t.state])}</div>
+    ${t.why ? html`<div class="why">${t.why}</div>` : null}
+    ${t.missing && t.missing.length ? html`<div class="miss">${T("line.missing", { list: t.missing.join(", ").toUpperCase() })}</div>` : null}
+    ${t.state === "run" && !t.paused && t.total ? html`<div class="time">${T("line.items", { k: Math.min(t.total, t.done + 1), n: t.total })
+      + (t.cur ? T("line.items_cur", { cur: curText(t.cur) }) : "")}</div>` : null}
+    <div class="time">${T("line.time", { a: fmt(since(t.step_at)) + est, b: fmt(since(t.since)) })}</div>
+    ${(t.state === "run" || t.state === "flashing") && t.est_ms ? html`<div class="bar"><i style=${"width:" + Math.min(100, 100 * since(t.step_at) / t.est_ms) + "%"}></i></div>` : null}
+    ${acts.length ? html`<div class="acts">${acts}</div>` : null}
+    <${Chain} t=${t}/>
+  </div>`;
 }
-function pageWall(pg) {
-  add(pg, el("h2", null, T("line.wall.title")), el("div", "hint", T("line.wall.hint")));
-  const r = el("div", "row"); r.style.margin = "8px 0";
-  add(r, el("span", "kv", T("line.shipped", { n: shippedUIDs.size })));
-  pg.appendChild(r);
-  const wg = el("div", "wallgrid"), grid = el("div", "grid");
-  for (const t of tiles) { grid.appendChild(tileOf(t)); }
-  const end = el("div", "wallend"), addb = el("button", null, T("line.add")), delb = el("button", null, T("line.del"));
-  addb.onclick = () => api("/api/stations/add", {}).then(refresh);
-  delb.onclick = () => {
+function Wall() {
+  const del = e => {
     const free = tiles.filter(t => t.state === "empty" && t.n !== 1);
     if (!free.length) { alert(T("line.del_none")); return; }
-    popMenu(delb, free.map(t => [T("line.del_one", { n: t.n }), () => removeStation(t.n)]));
+    popMenu(e.currentTarget, free.map(t => [T("line.del_one", { n: t.n }), () => removeStation(t.n)]));
   };
-  add(end, addb, delb);
-  const left = el("div"); add(left, grid, end);
-  add(wg, left, sideCards());
-  pg.appendChild(wg);
+  return [html`<h2>${T("line.wall.title")}</h2>`, html`<div class="hint">${T("line.wall.hint")}</div>`,
+    html`<div class="row" style="margin:8px 0"><span class="kv">${T("line.shipped", { n: shippedUIDs.size })}</span></div>`,
+    html`<div class="wallgrid">
+      <div><div class="grid">${tiles.map(t => html`<${Tile} key=${t.n} t=${t}/>`)}</div>
+        <div class="wallend"><button onClick=${() => api("/api/stations/add", {}).then(refresh)}>${T("line.add")}</button><button onClick=${del}>${T("line.del")}</button></div></div>
+      <${SideCards}/>
+    </div>`];
 }
 
 /* ---------------- right: oven and records ---------------- */
 
-function pill(o) { return el("span", "pill " + (o === "PASS" ? "ok" : "bad"), o === "PASS" ? T("line.res.pass") : T("line.res.fail")); }
+const Pill = ({ o }) => html`<span class=${"pill " + (o === "PASS" ? "ok" : "bad")}>${o === "PASS" ? T("line.res.pass") : T("line.res.fail")}</span>`;
 function stepName(id) { return STEP_OF_ID[id] ? T(STEP_KEY[STEP_OF_ID[id]]) : id; }
-function sideCards() {
-  const side = el("div");
-  const ov = el("div", "card"); add(ov, el("b", null, T("line.side.oven")));
-  if (!hist.oven.length) { add(ov, el("div", "hint", T("line.side.oven_none"))); }
-  else { add(ov, el("div", "hint", T("line.side.oven_hint"))); }
-  for (const o of hist.oven) {
-    add(ov, add(el("div", "th"), el("span", "mono", tail8(o.uid)), el("span", "time", T("line.side.oven_away", { t: fmt(histNow - Date.parse(o.since)) }))));
-  }
-  const sc = el("div", "card"); sc.style.marginTop = "12px"; add(sc, el("b", null, T("line.side.subs")));
-  if (!hist.subs.length) { add(sc, el("div", "hint", T("line.side.subs_none"))); }
-  else {
-    const tb = el("table");
-    add(tb, add(el("tr"), el("th", null, T("line.col.time")), el("th", null, T("line.col.station")), el("th", null, T("line.col.board")),
-      el("th", null, T("line.col.step")), el("th", null, T("line.detail.outcome"))));
-    for (const x of hist.subs) {
-      const tr0 = el("tr"), at = new Date(x.at);
-      add(tr0, el("td", "mono", [at.getHours(), at.getMinutes(), at.getSeconds()].map(v => String(v).padStart(2, "0")).join(":")),
-        el("td", null, x.station ? String(x.station) : "—"), el("td", "mono", tail8(x.uid)), el("td", null, stepName(x.step)), add(el("td"), pill(x.outcome)));
-      tr0.style.cursor = "pointer"; tr0.onclick = () => showRecord(x.uid, x.file);
-      tb.appendChild(tr0);
-    }
-    add(sc, add(el("div", "sub"), tb));
-  }
-  add(side, ov, sc);
-  return side;
+const hms = d => [d.getHours(), d.getMinutes(), d.getSeconds()].map(v => String(v).padStart(2, "0")).join(":");
+function SideCards() {
+  return html`<div>
+    <div class="card"><b>${T("line.side.oven")}</b>
+      <div class="hint">${T(hist.oven.length ? "line.side.oven_hint" : "line.side.oven_none")}</div>
+      ${hist.oven.map(o => html`<div class="th"><span class="mono">${tail8(o.uid)}</span><span class="time">${T("line.side.oven_away", { t: fmt(histNow - Date.parse(o.since)) })}</span></div>`)}
+    </div>
+    <div class="card" style="margin-top:12px"><b>${T("line.side.subs")}</b>
+      ${!hist.subs.length ? html`<div class="hint">${T("line.side.subs_none")}</div>` : html`<div class="sub"><table><tbody>
+        <tr>${["line.col.time", "line.col.station", "line.col.board", "line.col.step", "line.detail.outcome"].map(k => html`<th>${T(k)}</th>`)}</tr>
+        ${hist.subs.map(x => html`<tr style="cursor:pointer" onClick=${() => showRecord(x.uid, x.file)}>
+          <td class="mono">${hms(new Date(x.at))}</td><td>${x.station ? String(x.station) : "—"}</td><td class="mono">${tail8(x.uid)}</td>
+          <td>${stepName(x.step)}</td><td><${Pill} o=${x.outcome}/></td></tr>`)}
+      </tbody></table></div>`}
+    </div>
+  </div>`;
 }
 async function showRecord(uid, file) {
   const j = await api("/api/line/record?uid=" + encodeURIComponent(uid) + "&file=" + encodeURIComponent(file));
-  modal(b => {
-    const h = el("div", "mhd"), x = el("button", "x", "✕"); x.onclick = closeModal;
-    add(h, el("h2", null, tail8(uid) + " · " + stepName(((j.record || {}).steps || [{}])[0].id)), x);
-    add(b, h);
-    for (const st of (j.record || {}).steps || []) {
-      if (st.reason) { add(b, el("div", "hint", T("line.detail.reason", { r: st.reason }))); }
-      if ((st.items || []).length) { b.appendChild(itemTable(st.items, (j.record || {}).station)); }
-    }
-  });
+  const rec = j.record || {};
+  modal([html`<div class="mhd"><h2>${tail8(uid) + " · " + stepName((rec.steps || [{}])[0].id)}</h2><button class="x" onClick=${closeModal}>✕</button></div>`,
+    (rec.steps || []).map(st => [st.reason ? html`<div class="hint">${T("line.detail.reason", { r: st.reason })}</div>` : null,
+      (st.items || []).length ? html`<${ItemTable} rows=${st.items}/>` : null])]);
 }
 
 /* ---------------- one board ---------------- */
 
 const PILL = { PASS: ["line.res.pass", "ok"], RUN: ["line.res.run", "run"], SKIPPED: ["line.res.skip", "off"], "": ["line.res.wait", "off"] };
-function resPill(o) {
+function ResPill({ o }) {
   const [k, c] = PILL[o] || ["line.res.fail", "bad"];
-  return el("span", "pill " + c, T(k));
+  return html`<span class=${"pill " + c}>${T(k)}</span>`;
 }
 function itemName(id) {
   const k = "lib.item." + id + ".name";
@@ -268,18 +215,17 @@ function readingText(r) {
   return out.join(T("shell.list_sep")) || "—";
 }
 // itemTable lists a step's numbered items: port, item, parameters, criterion, reading, result.
-function itemTable(rows) {
-  const tb = el("table");
-  add(tb, add(el("tr"), ...["line.col.port", "line.col.item", "line.col.params", "line.col.crit", "line.col.reading", "line.detail.outcome"].map(k => el("th", null, T(k)))));
-  for (const r of rows) {
-    const o = r.outcome || r.state || "";
-    const tr0 = el("tr", o === "RUN" ? "cur" : o && o !== "PASS" && o !== "SKIPPED" ? "bad" : "");
-    const crit = (r.checks || []).map(c => checkCN(r.port, c.check || {})).join(T("shell.list_sep")) || "—";
-    add(tr0, el("td", null, portName(r.port) + (r.ch || r.channel ? " " + (r.ch || r.channel) : "")), el("td", null, itemName(r.item)),
-      el("td", null, paramsText(r.port, r.params)), el("td", null, crit), el("td", "mono", readingText(r)), add(el("td"), resPill(o)));
-    tb.appendChild(tr0);
-  }
-  return tb;
+function ItemTable({ rows }) {
+  return html`<table><tbody>
+    <tr>${["line.col.port", "line.col.item", "line.col.params", "line.col.crit", "line.col.reading", "line.detail.outcome"].map(k => html`<th>${T(k)}</th>`)}</tr>
+    ${rows.map(r => {
+      const o = r.outcome || r.state || "";
+      const crit = (r.checks || []).map(c => checkCN(r.port, c.check || {})).join(T("shell.list_sep")) || "—";
+      return html`<tr class=${o === "RUN" ? "cur" : o && o !== "PASS" && o !== "SKIPPED" ? "bad" : ""}>
+        <td>${portName(r.port) + (r.ch || r.channel ? " " + (r.ch || r.channel) : "")}</td><td>${itemName(r.item)}</td>
+        <td>${paramsText(r.port, r.params)}</td><td>${crit}</td><td class="mono">${readingText(r)}</td><td><${ResPill} o=${o}/></td></tr>`;
+    })}
+  </tbody></table>`;
 }
 
 const TABS = ["line.tab.flash", "line.tab.wire", "line.step.1", "line.step.2", "line.step.3", "line.step.4", "line.step.5", "line.tab.ship"];
@@ -309,65 +255,54 @@ async function loadBoard(t) {
     }
   }
 }
-function statusLine(t, i) {
-  const m = tabMark(t, i), d = el("div", "row");
+function StatusLine({ t, i }) {
+  const m = tabMark(t, i);
   const waiting = ["needflash", "wire", "ready", "agego", "short", "blocked"].includes(t.state);
   const [k, c] = m === "ok" ? ["line.bst.ok", "ok"] : m === "bad" ? ["line.bst.bad", "bad"] : m === "cur" ? (waiting ? ["line.bst.wait", "blue"] : ["line.bst.run", "run"]) : ["line.bst.later", "off"];
-  add(d, el("span", "pill " + c, T(k)));
-  if (m === "cur") { add(d, el("span", "time", T("line.bst.took", { t: fmt(since(t.step_at)) }))); }
-  if (m === "bad" && t.why) { add(d, el("span", "why", t.why)); }
-  return d;
+  return html`<div class="row"><span class=${"pill " + c}>${T(k)}</span>
+    ${m === "cur" ? html`<span class="time">${T("line.bst.took", { t: fmt(since(t.step_at)) })}</span>` : null}
+    ${m === "bad" && t.why ? html`<span class="why">${t.why}</span>` : null}</div>`;
 }
-function stepPage(p, t, i) {
-  add(p, el("h3", null, T(TABS[i])), statusLine(t, i));
-  const notes = ["line.note.flash", "line.note.wire", "line.note.1", "line.note.2", "line.note.3", "line.note.4", "line.note.5"];
-  add(p, el("div", "note", T(notes[i])));
-  if (i === 1) { p.appendChild(connZone(t.n)); return; }
+const STEP_NOTES = ["line.note.flash", "line.note.wire", "line.note.1", "line.note.2", "line.note.3", "line.note.4", "line.note.5"];
+function StepPage({ t, i }) {
+  const s = i - 1, out = [html`<h3>${T(TABS[i])}</h3>`, html`<${StatusLine} t=${t} i=${i}/>`, html`<div class="note">${T(STEP_NOTES[i])}</div>`];
+  if (i === 1) { return out.concat(html`<${ConnRows} n=${t.n}/>`); }
   if (i === 3) {
     const o = hist.oven.find(x => x.uid === t.uid);
-    add(p, el("div", "big", t.state === "agego" ? T("line.age.big_go") : o ? T("line.age.big_away", { t: fmt(histNow - Date.parse(o.since)) }) : (t.passed || {})[2] ? T("line.age.big_back") : T("line.bst.later")));
-    add(p, el("h3", null, T("line.age.leds_title")), el("div", "hint", T("line.age.leds")));
+    out.push(html`<div class="big">${t.state === "agego" ? T("line.age.big_go") : o ? T("line.age.big_away", { t: fmt(histNow - Date.parse(o.since)) }) : (t.passed || {})[2] ? T("line.age.big_back") : T("line.bst.later")}</div>`,
+      html`<h3>${T("line.age.leds_title")}</h3>`, html`<div class="hint">${T("line.age.leds")}</div>`);
   }
-  const s = i - 1;
-  if (i >= 2) {
-    const run = boardFull && boardFull.run;
-    if (t.step === s && t.state === "run" && run && run.steps) { p.appendChild(itemTable(run.steps)); return; }
-    const f = (t.records || {})[s], rec = f && boardRec[s + f];
-    if (rec) {
-      for (const st of rec.steps || []) {
-        if (st.reason) { add(p, el("div", "hint", T("line.detail.reason", { r: st.reason }))); }
-        if ((st.items || []).length) { p.appendChild(itemTable(st.items)); }
-      }
-    } else if (i !== 3) { add(p, el("div", "hint", T("line.detail.none"))); }
-  }
+  if (i < 2) { return out; }
+  const run = boardFull && boardFull.run;
+  if (t.step === s && t.state === "run" && run && run.steps) { return out.concat(html`<${ItemTable} rows=${run.steps}/>`); }
+  const f = (t.records || {})[s], rec = f && boardRec[s + f];
+  if (rec) {
+    for (const st of rec.steps || []) {
+      if (st.reason) { out.push(html`<div class="hint">${T("line.detail.reason", { r: st.reason })}</div>`); }
+      if ((st.items || []).length) { out.push(html`<${ItemTable} rows=${st.items}/>`); }
+    }
+  } else if (i !== 3) { out.push(html`<div class="hint">${T("line.detail.none")}</div>`); }
+  return out;
 }
-function shipSheet(p, t) {
-  add(p, el("h3", null, T("line.tab.ship")));
-  if (t.state !== "done") { add(p, el("div", "warnbox", T("line.ship.not_yet", { at: stepTitle(t) }))); }
-  else { add(p, el("div", "big", T("line.detail.ship_ok"))); }
-  const tb = el("table");
-  add(tb, add(el("tr"), el("th", null, T("line.col.step")), el("th", null, T("line.detail.outcome")), el("th", null, T("line.col.record"))));
-  for (let s = 1; s <= 5; s++) {
-    const r = (t.results || {})[s], ok = (t.passed || {})[s];
-    add(tb, add(el("tr"), el("td", null, T(STEP_KEY[s])),
-      add(el("td"), el("span", "pill " + (ok ? "ok" : r ? "bad" : "off"), T(ok ? "line.res.pass" : r ? "line.res.fail" : "line.res.notyet"))),
-      el("td", "mono", (t.records || {})[s] || "")));
-  }
-  p.appendChild(tb);
-  add(p, el("div", "hint", T("line.ship.foot", { uid: t.uid || "—", tpl: tplName(t.tpl) + " v" + (t.tpl || {}).ver, n: t.n })));
+function ShipSheet({ t }) {
+  return [html`<h3>${T("line.tab.ship")}</h3>`,
+    t.state !== "done" ? html`<div class="warnbox">${T("line.ship.not_yet", { at: stepTitle(t) })}</div>` : html`<div class="big">${T("line.detail.ship_ok")}</div>`,
+    html`<table><tbody>
+      <tr><th>${T("line.col.step")}</th><th>${T("line.detail.outcome")}</th><th>${T("line.col.record")}</th></tr>
+      ${[1, 2, 3, 4, 5].map(s => {
+        const r = (t.results || {})[s], ok = (t.passed || {})[s];
+        return html`<tr><td>${T(STEP_KEY[s])}</td><td><span class=${"pill " + (ok ? "ok" : r ? "bad" : "off")}>${T(ok ? "line.res.pass" : r ? "line.res.fail" : "line.res.notyet")}</span></td>
+          <td class="mono">${(t.records || {})[s] || ""}</td></tr>`;
+      })}
+    </tbody></table>`,
+    html`<div class="hint">${T("line.ship.foot", { uid: t.uid || "—", tpl: tplName(t.tpl) + " v" + (t.tpl || {}).ver, n: t.n })}</div>`];
 }
-// connZone is the station's wiring as rows, for the board page's wiring tab.
-function connZone(n) {
-  const z = el("div", "conn");
-  let blk = "";
-  for (const r of stationRows(n)) {
-    if (r.reserved) { continue; }
-    if (r.blk !== blk) { blk = r.blk; z.appendChild(el("div", "blkhd", T(blk))); }
-    const row = el("div", "crow");
-    add(row, el("span", "dot" + (r.on ? " on" : "")), el("span", "nm", T(r.name)), el("span", "mono", r.on ? r.val : T("line.gear.unseen")));
-    z.appendChild(row);
-  }
-  return z;
+// The station's wiring as rows, for the board page's wiring tab.
+function ConnRows({ n }) {
+  const rows = stationRows(n).filter(r => !r.reserved);
+  return html`<div class="conn">${rows.map((r, i) => [i && rows[i - 1].blk === r.blk ? null : html`<div class="blkhd">${T(r.blk)}</div>`,
+    html`<div class="crow"><span class=${"dot" + (r.on ? " on" : "")}></span><span class="nm">${T(r.name)}</span>
+      <span class="mono">${r.on ? r.val : T("line.gear.unseen")}</span></div>`])}</div>`;
 }
 function logLines(run) {
   return ((run || {}).log || []).map(l => {
@@ -376,40 +311,39 @@ function logLines(run) {
     return ts + "  " + (l.msg ? (typeof l.msg === "string" ? l.msg : "") : l.text || "");
   }).join("\n");
 }
-function pageBoard(pg, n) {
+// The run's log, kept scrolled to its end.
+function BoardLog({ text }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => { ref.current.scrollTop = ref.current.scrollHeight; });
+  return html`<div class="log" ref=${ref}>${text}</div>`;
+}
+function Board({ n }) {
   const t = tiles.find(x => x.n === n);
-  if (!t || t.state === "empty") { add(pg, el("div", "warnbox", T("line.board.empty"))); const b = el("button", null, T("line.board.back")); b.onclick = () => go("wall"); pg.appendChild(b); return; }
+  if (!t || t.state === "empty") { return [html`<div class="warnbox">${T("line.board.empty")}</div>`, html`<button onClick=${() => go("wall")}>${T("line.board.back")}</button>`]; }
   if (boardFor !== n) { boardFor = n; boardTab = tabOf(t); }
-  const back = el("button", null, T("line.board.back")); back.onclick = () => go("wall");
-  const h = el("div", "row");
-  const led = el("span", "led" + (t.led ? " on" : "")); led.title = T("line.led_tip");
-  add(h, back, el("h2", null, T("line.board.title", { n, uid: t.uid || T("line.uid_unknown") })), el("span", "kv", fwText(t)), el("span", "sp"),
-    el("span", "kv", T("line.board.tpl", { tpl: tplName(t.tpl), v: (t.tpl || {}).ver || "" })), led);
-  if (t.state !== "done") { const pz = el("button", t.paused ? "primary" : null, t.paused ? T("line.btn.resume") : T("line.btn.pause")); pz.onclick = () => act(n, t.paused ? "resume" : "pause"); h.appendChild(pz); }
-  const off = el("button", "stop", T("line.btn.remove_board"));
-  off.onclick = () => { if (confirm(T("line.confirm.remove_board", { n }))) { act(n, "remove"); go("wall"); } };
-  h.appendChild(off);
-  pg.appendChild(h);
-  if (t.paused) { add(pg, el("div", "warnbox", T("line.board.paused", { at: stepTitle(t) }))); }
-  const tabs = el("div", "tabs");
-  TABS.forEach((k, i) => {
-    const m = tabMark(t, i);
-    const b = el("button", (boardTab === i ? "on " : "") + (m === "ok" ? "ok" : m === "bad" ? "bad" : ""), T(k) + (m === "ok" ? " ✓" : m === "bad" ? " ✗" : m === "cur" ? " …" : ""));
-    b.onclick = () => { boardTab = i; route(); };
-    tabs.appendChild(b);
-  });
-  pg.appendChild(tabs);
-  const cols = el("div", "bcols"), left = el("div"), right = el("div");
-  if (boardTab === 7) { shipSheet(left, t); } else { stepPage(left, t, boardTab); }
-  add(right, el("b", null, T("line.board.log")));
-  const lg = el("div", "log", logLines(boardFull && boardFull.run) || T("line.board.log_none"));
-  right.appendChild(lg);
   const s = boardTab - 1, f = (t.records || {})[s];
-  if (boardTab >= 2 && boardTab <= 6 && f) {
-    add(right, el("b", null, T("line.board.form")), el("div", "form", JSON.stringify(boardRec[s + f] || {}, null, 1)));
-  }
-  add(cols, left, right); pg.appendChild(cols);
-  setTimeout(() => { lg.scrollTop = lg.scrollHeight; });
+  const remove = () => { if (confirm(T("line.confirm.remove_board", { n }))) { act(n, "remove"); go("wall"); } };
+  return [
+    html`<div class="row">
+      <button onClick=${() => go("wall")}>${T("line.board.back")}</button>
+      <h2>${T("line.board.title", { n, uid: t.uid || T("line.uid_unknown") })}</h2><span class="kv">${fwText(t)}</span><span class="sp"></span>
+      <span class="kv">${T("line.board.tpl", { tpl: tplName(t.tpl), v: (t.tpl || {}).ver || "" })}</span>
+      <span class=${"led" + (t.led ? " on" : "")} title=${T("line.led_tip")}></span>
+      ${t.state !== "done" ? html`<button class=${t.paused ? "primary" : undefined} onClick=${() => act(n, t.paused ? "resume" : "pause")}>${T(t.paused ? "line.btn.resume" : "line.btn.pause")}</button>` : null}
+      <button class="stop" onClick=${remove}>${T("line.btn.remove_board")}</button>
+    </div>`,
+    t.paused ? html`<div class="warnbox">${T("line.board.paused", { at: stepTitle(t) })}</div>` : null,
+    html`<div class="tabs">${TABS.map((k, i) => {
+      const m = tabMark(t, i);
+      return html`<button class=${(boardTab === i ? "on " : "") + (m === "ok" ? "ok" : m === "bad" ? "bad" : "")}
+        onClick=${() => { boardTab = i; route(); }}>${T(k) + (m === "ok" ? " ✓" : m === "bad" ? " ✗" : m === "cur" ? " …" : "")}</button>`;
+    })}</div>`,
+    html`<div class="bcols">
+      <div>${boardTab === 7 ? html`<${ShipSheet} t=${t}/>` : html`<${StepPage} t=${t} i=${boardTab}/>`}</div>
+      <div><b>${T("line.board.log")}</b><${BoardLog} text=${logLines(boardFull && boardFull.run) || T("line.board.log_none")}/>
+        ${boardTab >= 2 && boardTab <= 6 && f ? [html`<b>${T("line.board.form")}</b>`, html`<div class="form">${JSON.stringify(boardRec[s + f] || {}, null, 1)}</div>`] : null}</div>
+    </div>`,
+  ];
 }
 
 /* ---------------- templates ---------------- */
@@ -421,74 +355,73 @@ async function openTemplates() {
   await api("/api/templates", { act: "edit", id: tplEdit });
   renderTemplates();
 }
+// The name being typed in the template window; a redraw of the window starts from the saved one.
+let tplTyped = null, tplLoads = 0;
+const tplNameOut = () => { const v = tplTyped !== null ? tplTyped : tplName((tpls.list || []).find(r => r.id === tplEdit) || {}); return v === T("line.tpl.default") ? "default" : v; };
 function renderTemplates() {
-  modal(box => {
-    const h = el("div", "row");
-    const close = el("button", null, T("line.detail.close")); close.onclick = () => { closeModal(); refresh(); };
-    add(h, el("h2", null, T("line.tpl.title")), el("span", "sp"), close);
-    add(box, h, el("div", "hint", T("line.tpl.hint")));
-    const wrap = el("div", "tplwrap"), list = el("div", "tpllist"), right = el("div");
-    for (const r of tpls.list || []) {
-      const d = el("div", r.id === tplEdit ? "on" : "");
-      add(d, el("span", null, tplName(r)), el("small", null, "v" + r.ver + ((tpls.using || {}).id === r.id ? T("line.tpl.using") : "")));
-      d.onclick = async () => { tplEdit = r.id; await api("/api/templates", { act: "edit", id: r.id }); renderTemplates(); };
-      list.appendChild(d);
-    }
-    const nw = el("div", "new", T("line.tpl.new"));
-    nw.onclick = async () => {
-      const j = await api("/api/templates", { act: "new", name: T("line.tpl.new_name", { n: (tpls.list || []).length + 1 }) });
-      if (j.error) { alert(j.error); return; }
-      tpls = j; tplEdit = j.id; renderTemplates();
-    };
-    list.appendChild(nw);
-    const cur = (tpls.list || []).find(r => r.id === tplEdit) || {};
-    const l1 = el("div", "layer1"), nm = el("input");
-    nm.value = tplName(cur); nm.style.width = "220px";
-    const sv = el("button", null, T("line.tpl.save")), use = el("button", "primary", T("line.tpl.use"));
-    sv.onclick = async () => {
-      const j = await api("/api/templates", { act: "save", id: tplEdit, name: nm.value === T("line.tpl.default") ? "default" : nm.value });
-      if (j.error) { alert(j.error); }
-      tpls = j.list ? j : tpls; renderTemplates();
-    };
-    use.onclick = async () => {
-      const j = await api("/api/templates", { act: "save", id: tplEdit, name: nm.value === T("line.tpl.default") ? "default" : nm.value });
-      if (j.error) { alert(j.error); return; }
-      const u = await api("/api/templates", { act: "use", id: tplEdit });
-      tpls = u.list ? u : tpls; closeModal(); refresh();
-    };
-    // Export / import (decision 194): one file with the version, the criteria plan and the AI / AO ranges.
-    const ex = el("button", null, T("line.tpl.export")), im = el("button", null, T("line.tpl.import"));
-    ex.onclick = async () => {
-      const j = await api("/api/templates", { act: "save", id: tplEdit, name: nm.value === T("line.tpl.default") ? "default" : nm.value });
-      if (j.error) { alert(j.error); return; }
-      tpls = j.list ? j : tpls;
-      const r = await fetch("/api/templates/export?id=" + encodeURIComponent(tplEdit));
-      if (!r.ok) { alert(localize(await r.json()).error); renderTemplates(); return; }
-      const c = (tpls.list || []).find(x => x.id === tplEdit) || {};
-      const a = el("a"); a.href = URL.createObjectURL(await r.blob());
-      a.download = "porttool-template-" + tplName(c) + "-v" + c.ver + ".json";
-      document.body.appendChild(a); a.click(); a.remove();
+  tplTyped = null; tplLoads++;   // the embedded page is loaded again: it edits the template picked now
+  modal(html`<${TplWindow} loads=${tplLoads}/>`);
+}
+function TplWindow({ loads }) {
+  const cur = (tpls.list || []).find(r => r.id === tplEdit) || {};
+  const save = () => api("/api/templates", { act: "save", id: tplEdit, name: tplNameOut() });
+  const pickTpl = async r => { tplEdit = r.id; await api("/api/templates", { act: "edit", id: r.id }); renderTemplates(); };
+  const newTpl = async () => {
+    const j = await api("/api/templates", { act: "new", name: T("line.tpl.new_name", { n: (tpls.list || []).length + 1 }) });
+    if (j.error) { alert(j.error); return; }
+    tpls = j; tplEdit = j.id; renderTemplates();
+  };
+  const saveNow = async () => { const j = await save(); if (j.error) { alert(j.error); } tpls = j.list ? j : tpls; renderTemplates(); };
+  const useNow = async () => {
+    const j = await save();
+    if (j.error) { alert(j.error); return; }
+    const u = await api("/api/templates", { act: "use", id: tplEdit });
+    tpls = u.list ? u : tpls; closeModal(); refresh();
+  };
+  // Export / import (decision 194): one file with the version, the criteria plan and the AI / AO ranges.
+  const exportNow = async () => {
+    const j = await save();
+    if (j.error) { alert(j.error); return; }
+    tpls = j.list ? j : tpls;
+    const r = await fetch("/api/templates/export?id=" + encodeURIComponent(tplEdit));
+    if (!r.ok) { alert(localize(await r.json()).error); renderTemplates(); return; }
+    const c = (tpls.list || []).find(x => x.id === tplEdit) || {};
+    const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob());
+    a.download = "porttool-template-" + tplName(c) + "-v" + c.ver + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    renderTemplates();
+  };
+  const importNow = () => {
+    const pick = document.createElement("input"); pick.type = "file"; pick.accept = ".json,application/json";
+    pick.onchange = async () => {
+      const file = pick.files[0];
+      if (!file || !confirm(T("line.tpl.import_confirm"))) { return; }
+      const j = await api("/api/templates/import", { data: await file.text(), suffix: T("line.tpl.import_suffix"), default_name: T("line.tpl.default") });
+      if (j.list) { tpls = j; }
+      if (j.error) { alert(j.error); renderTemplates(); return; }
+      tplEdit = j.id;
+      alert((j.done || []).join(String.fromCharCode(10)));
       renderTemplates();
     };
-    im.onclick = () => {
-      const pick = el("input"); pick.type = "file"; pick.accept = ".json,application/json";
-      pick.onchange = async () => {
-        const file = pick.files[0];
-        if (!file || !confirm(T("line.tpl.import_confirm"))) { return; }
-        const j = await api("/api/templates/import", { data: await file.text(), suffix: T("line.tpl.import_suffix"), default_name: T("line.tpl.default") });
-        if (j.list) { tpls = j; }
-        if (j.error) { alert(j.error); renderTemplates(); return; }
-        tplEdit = j.id;
-        alert((j.done || []).join("\n"));
-        renderTemplates();
-      };
-      pick.click();
-    };
-    add(l1, el("b", null, T("line.tpl.name")), nm, el("span", "hint", "v" + (cur.ver || "")), el("span", "sp"), ex, im, sv, use);
-    const fr = el("iframe", "tplframe"); fr.src = "/st/1/?embed=template";
-    add(right, l1, fr);
-    add(wrap, list, right); box.appendChild(wrap);
-  });
+    pick.click();
+  };
+  return [
+    html`<div class="row"><h2>${T("line.tpl.title")}</h2><span class="sp"></span><button onClick=${() => { closeModal(); refresh(); }}>${T("line.detail.close")}</button></div>`,
+    html`<div class="hint">${T("line.tpl.hint")}</div>`,
+    html`<div class="tplwrap">
+      <div class="tpllist">${(tpls.list || []).map(r => html`<div class=${r.id === tplEdit ? "on" : ""} onClick=${() => pickTpl(r)}>
+          <span>${tplName(r)}</span><small>${"v" + r.ver + ((tpls.using || {}).id === r.id ? T("line.tpl.using") : "")}</small></div>`)}
+        <div class="new" onClick=${newTpl}>${T("line.tpl.new")}</div></div>
+      <div>
+        <div class="layer1"><b>${T("line.tpl.name")}</b>
+          <input style="width:220px" value=${tplTyped !== null ? tplTyped : tplName(cur)} onInput=${e => { tplTyped = e.currentTarget.value; }}/>
+          <span class="hint">${"v" + (cur.ver || "")}</span><span class="sp"></span>
+          <button onClick=${exportNow}>${T("line.tpl.export")}</button><button onClick=${importNow}>${T("line.tpl.import")}</button>
+          <button onClick=${saveNow}>${T("line.tpl.save")}</button><button class="primary" onClick=${useNow}>${T("line.tpl.use")}</button></div>
+        <iframe class="tplframe" key=${loads} src="/st/1/?embed=template"></iframe>
+      </div>
+    </div>`,
+  ];
 }
 
 /* ---------------- data and routing ---------------- */
@@ -496,11 +429,8 @@ function renderTemplates() {
 function go(page, n) { view = { page, n: n || 0 }; boardFor = 0; boardRec = {}; route(); if (page === "board") { refreshBoard(); } }
 function route() {
   topChips();
-  renderSide();
-  const pg = $("#lnpage"), keep = pg.scrollTop;
-  pg.textContent = "";
-  if (view.page === "board") { pageBoard(pg, view.n); } else { pageWall(pg); }
-  pg.scrollTop = keep;
+  pvRender(html`<${Side}/>`, $("#lnside"));
+  pvRender(view.page === "board" ? html`<${Board} n=${view.n}/>` : html`<${Wall}/>`, $("#lnpage"));
 }
 async function refreshStations() {
   const j = await api("/api/stations");

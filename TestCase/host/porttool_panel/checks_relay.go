@@ -128,7 +128,7 @@ func checkRelayRd(p *Page) {
 			ch   int
 			seen string
 		}{{1, "2"}, {2, "1"}} {
-			p.WaitFunc("c => !document.querySelector('#libask').hidden && (libData.ask || {}).text"+
+			p.WaitFunc("c => !(document.querySelector('#libask') || { hidden: true }).hidden && (libData.ask || {}).text"+
 				" && libData.ask.text.includes('继电器 ' + c)", cs.ch, 20000)
 			check(strings.Contains(p.L("#libask").Text(), "负载实际开合了几次"),
 				"at the end the person is asked how many times relay "+strconv.Itoa(cs.ch)+"'s load switched", p.L("#libask").Text())

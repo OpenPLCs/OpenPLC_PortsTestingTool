@@ -8,52 +8,23 @@
 </head>
 <body>
 
-<header>
-  <!-- R&D or the fixture test; the fixture test is the big screen (C.3.6 「顶栏」, gear.js). -->
-  <span class="tchip" id="typechip"></span>
-  <!-- This panel's own version, beside the firmware's in #status (decision 112). -->
-  <span id="toolver" class="sub"></span>
-  <span id="status" data-t="ui.applyState.6"></span>
-  <!-- The user guide in this page's language; German reads the English one (decision 175). -->
-  <a id="guidelink" target="_blank" data-t="html.guide"></a>
-  <span class="sp"></span>
-  <!-- Which limits produced the verdicts on screen; in the header because it qualifies every one. -->
-  <label id="critbox" hidden style="font-size:12.5px;display:flex;align-items:center;gap:5px">
-    <span class="sub" data-t="html.criteria"></span>
-    <select id="critplan"></select>
-    <span id="critver" class="sub"></span>
-  </label>
-  <!-- Language of this page only; logs and files stay English (decision 82). -->
-  <select id="lang" title=""></select>
-</header>
+<!-- The top bar (conn.js Header). -->
+<header></header>
 
 <!-- Layout (PORTTOOL-FLOW.md C.3.6): the wiring on the left, then ports | cards | log.
      The big screen's template window reuses the page for the configurations (?embed=template). -->
 <main class="shell rd" id="shell">
   <!-- R&D is station 1: its wiring registration decides every port here, the
        control port included; a click opens it (C.3.6 「左 · 接线」, js/connzone.js). -->
-  <section id="connzone">
-    <div class="step stepn" data-t="conn.wiring"></div>
-    <div id="seenbox"></div>
-    <div id="connbox">
-      <div class="step stepn" data-t="html.step1"></div>
-      <div id="ctlrow"></div>
-      <div id="boardclock" class="sub mono"></div>
-    </div>
-    <div class="step stepn" data-t="conn.title"></div>
-    <div class="hint" data-t="conn.title_hint"></div>
-    <div id="connrows"></div>
-  </section>
+  <section id="connzone"></section>
   <!-- Drag to widen the connection column; the width is remembered (core.js). -->
   <div id="leftgrip"></div>
 
   <!-- One gate for everything that needs the board. display:contents, so its
        children are the grid's own cells. -->
   <div id="afterconn" class="gated">
-    <nav id="mid">
-      <div class="step" id="midtitle" data-t="shell.ports"></div>
-      <div id="lports"></div>
-    </nav>
+    <!-- Title, 全部停止 and the port list (shell.js MidColumn). -->
+    <nav id="mid"></nav>
     <section id="rhead">
       <div id="msgbox"></div>
       <div id="rtop"></div>
@@ -126,7 +97,9 @@ const STRINGS = /*STRINGS*/{};
 const DE_REVIEWED = /*DE_REVIEWED*/false;
 let LANG = /*LANG*/"zh";
 </script>
+<script src="js/vendor/htm-preact-3.1.1.umd.js"></script>
 <script src="js/core.js"></script>
+<script src="js/pv.js"></script>
 <script src="js/conn.js"></script>
 <script src="js/words.js"></script>
 <script src="js/meter.js"></script>

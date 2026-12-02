@@ -24,13 +24,17 @@ import (
 	"PortTool/tools/localcfg"
 )
 
-// AgingSecs is the template's aging time: "1" hour.
-const AgingSecs = 3600
+// AgingDur is the template's aging time and AgingSecs the same in seconds;
+// set both before Prepare to age shorter.
+var (
+	AgingDur  = "1"
+	AgingSecs = 3600
+)
 
 // The tests' template: only ports that need no wiring stay on.
 const template = `{
   "func":  {"duration": "once", "ports_off": %[1]s},
-  "aging": {"duration": "1", "ports_off": %[1]s},
+  "aging": {"duration": %[2]q, "ports_off": %[1]s},
   "user":  {"duration": "1", "ports_off": %[1]s}
 }`
 
@@ -104,7 +108,7 @@ func Prepare(name, port, sn string) (*Env, error) {
 			return nil, err
 		}
 	}
-	return e, writeFile(filepath.Join(e.Dir, "templates", "t1", "v1.json"), []byte(fmt.Sprintf(template, offJSON)))
+	return e, writeFile(filepath.Join(e.Dir, "templates", "t1", "v1.json"), []byte(fmt.Sprintf(template, offJSON, AgingDur)))
 }
 
 func exeName() string {

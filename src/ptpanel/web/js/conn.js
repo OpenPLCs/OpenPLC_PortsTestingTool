@@ -67,99 +67,97 @@ function applyState(j) {
   if (st.connected && !was && !EMBED) { startEvents(); }
   if (!st.connected && evtSource) { evtSource.close(); evtSource = null; }
 
-  $("#toolver").textContent = st.tool ? T("html.toolver", {version: st.tool}) : "";
   // Readings belong to one board: a switch straight to another control port
   // must not leave the last board's frames on screen (C.3.6 「网口」).
   if (st.port !== readsPort) { reads = {}; readsPort = st.port; }
   // One gate for the rest of the page: all of it comes over the control port.
   $("#afterconn").classList.toggle("live", !!st.connected);
 
-  const s = $("#status");
-  if (st.connected && st.linkError) {
-    s.classList.add("bad"); s.textContent = T("ui.applyState.3");
-  } else if (st.connected) {
-    s.classList.remove("bad");
-    s.innerHTML = T("ui.applyState.connected", {port: st.port, firmware: st.firmware || "?"});
-    // The first two numbers name one set of panel and firmware (decision 120).
-    const mm = v => String(v || "").split(".").slice(0, 2).join(".");
-    if (st.tool && st.firmware && mm(st.tool) !== mm(st.firmware)) {
-      s.appendChild(el("b", "verbad", " " + T("html.ver_mismatch", {tool: st.tool, firmware: st.firmware})));
-    }
-  } else {
-    s.classList.add("bad"); s.textContent = T("ui.applyState.6"); reads = {};
-  }
-  renderCriteria(st);
+  renderHeader();
 
   showMessage(st.linkError || st.capsError || (st.echoNote ? T("ui.applyState.7", {echo_note: st.echoNote}) : ""), true);
   shellOnState(st);
+  refreshConnRows(false);   // the wiring column shows the same state at once (connzone.js)
 }
 
 // Above the right-hand area, so a fault is seen whatever the menus show.
 let readsPort = "";  // the control port the frames in reads came from
 
 function showMessage(text, bad) {
-  const host = $("#msgbox");
-  const old = host.querySelector(".msg"); if (old) old.remove();
-  if (!text) return;
-  const m = el("div", "msg" + (bad ? " bad" : "")); m.textContent = text;
-  host.prepend(m);
+  pvRender(text ? html`<div class=${"msg" + (bad ? " bad" : "")}>${text}</div>` : null, $("#msgbox"));
 }
 
 async function refreshState() { applyState(await api("/api/state")); }
 
-/* ---------------- criteria plan (header) ---------------- */
+/* ---------------- the top bar ---------------- */
 // The plan list is fetched once and cached; it only changes when somebody adds
 // a file next to the exe.
 let critPlans = null;
 
-async function renderCriteria(st) {
-  const box = $("#critbox");
-  box.hidden = !st.connected;
-  if (!st.connected) { return; }
-
-  const sel = $("#critplan");
-  if (critPlans === null) {
+function renderHeader() {
+  if (state.connected && critPlans === null) {
     critPlans = [];
-    try {
-      const r = await api("/api/plans");
-      critPlans = (r.plans || []).map(p => p.name || p);
-    } catch (e) { critPlans = []; }
+    api("/api/plans").then(r => { critPlans = (r.plans || []).map(p => p.name || p); renderHeader(); }).catch(() => {});
   }
-  const want = st.criteriaPlan || "";
-  // The plan in use stays selectable even when the list came back empty.
-  const names = critPlans.slice();
-  if (want && names.indexOf(want) < 0) { names.unshift(want); }
-
-  const same = sel.options.length === names.length &&
-               names.every((n, i) => sel.options[i].value === n);
-  if (!same) {
-    sel.textContent = "";
-    for (const n of names) {
-      const o = el("option", null, n);
-      o.value = n;
-      sel.appendChild(o);
-    }
-  }
-  sel.value = want;
-
-  const ver = $("#critver");
-  if (st.criteriaProblem) {
-    ver.textContent = T("ui.renderCriteria.1", {criteria_problem: st.criteriaProblem});
-    ver.style.color = "var(--err)";
-  } else {
-    ver.textContent = st.criteriaLimits ? T("ui.renderCriteria.2", {criteria_limits: st.criteriaLimits}) : "";
-    // A limit set that is not the default is worth noticing, since a board can
-    // pass under it and fail under the strict one.
-    ver.style.color = /relax|宽/i.test(st.criteriaPlan || "") ? "var(--warn)" : "";
-  }
+  pvRender(html`<${Header}/>`, $("header"));
 }
 
-$("#critplan").onchange = async () => {
-  const j = await api("/api/criteria", {plan: $("#critplan").value});
+async function critPick(e) {
+  const j = await api("/api/criteria", {plan: e.currentTarget.value});
   if (j.error) { showMessage(j.error, true); refreshState(); return; }
   // The server has cleared every result judged by the old limits (decision 30).
   addLog("panel", () => T("ui.top.crit_changed", {plan: j.plan, limits: j.limitVersion || "?"}));
-  const st = await api("/api/state");
-  applyState(st);
+  applyState(await api("/api/state"));
   libRefresh();
-};
+}
+
+// Changing language reloads the page, so first say what a reload would lose:
+// parameters typed on the R&D cards live only in this page.
+async function langPick(e) {
+  const sel = e.currentTarget;
+  if (Object.keys(libEdits).length && !confirm(T("html.lang_confirm"))) { sel.value = LANG; return; }
+  await api("/api/settings", {lang: sel.value});
+  location.reload();
+}
+
+// Test type, versions, status, guide, the criteria plan and the language (decision 82).
+function Header() {
+  const st = state;
+  // The first two numbers name one set of panel and firmware (decision 120).
+  const mm = v => String(v || "").split(".").slice(0, 2).join(".");
+  // The fixture this package ships (line.go fixtureImage); the simulated board has none.
+  const pkgFw = st.port === "sim" || typeof rdTile === "undefined" ? "" : (rdTile || {}).want || "";
+  const status = !st.connected ? html`<span id="status" class="bad">${T("ui.applyState.6")}</span>`
+    : st.linkError ? html`<span id="status" class="bad">${T("ui.applyState.3")}</span>`
+    : html`<span id="status"><span dangerouslySetInnerHTML=${{ __html: T("ui.applyState.connected", {port: st.port, firmware: st.firmware || "?"}) }}></span>${
+      pkgFw && st.firmware && st.firmware !== pkgFw ? html`<span class="bad">${T(verCmp(st.firmware, pkgFw) > 0 ? "html.bd_newer" : "html.bd_older", {want: pkgFw})}</span>` : null}${
+      st.tool && st.firmware && mm(st.tool) !== mm(st.firmware) ? html`<b class="verbad">${" " + T("html.ver_mismatch", {tool: st.tool, firmware: st.firmware})}</b>` : null}</span>`;
+  // The plan in use stays selectable even when the list came back empty.
+  const want = st.criteriaPlan || "", names = (critPlans || []).slice();
+  if (want && names.indexOf(want) < 0) { names.unshift(want); }
+  // A limit set that is not the default is worth noticing, since a board can
+  // pass under it and fail under the strict one.
+  const ver = st.criteriaProblem ? T("ui.renderCriteria.1", {criteria_problem: st.criteriaProblem})
+    : st.criteriaLimits ? T("ui.renderCriteria.2", {criteria_limits: st.criteriaLimits}) : "";
+  const verColor = st.criteriaProblem ? "var(--err)" : /relax|宽/i.test(st.criteriaPlan || "") ? "var(--warn)" : "";
+  return [
+    // R&D or the fixture test; the fixture test is the big screen (C.3.6 「顶栏」, gear.js).
+    html`<span class="tchip" id="typechip" onClick=${e => !EMBED && typeMenu(e.currentTarget, "rd")}>${EMBED ? null : html`<${TypeChip} cur="rd"/>`}</span>`,
+    // This panel's own version, beside the firmware's in #status (decision 112).
+    html`<span id="toolver" class="sub">${st.tool ? T("html.toolver", {version: st.tool}) : ""}</span>`,
+    status,
+    // The user guide in this page's language; German reads the English one (decision 175).
+    html`<a id="guidelink" target="_blank" href=${"guide/" + (LANG === "zh" ? "zh" : "en") + ".html"}>${T("html.guide")}</a>`,
+    html`<span class="sp"></span>`,
+    // Which limits produced the verdicts on screen; in the header because it qualifies every one.
+    html`<label id="critbox" hidden=${!st.connected} style="font-size:12.5px;display:flex;align-items:center;gap:5px">
+      <span class="sub">${T("html.criteria")}</span>
+      <select id="critplan" value=${want} onChange=${critPick}>${names.map(n => html`<option value=${n}>${n}</option>`)}</select>
+      <span id="critver" class="sub" style=${{ color: verColor }}>${ver}</span>
+    </label>`,
+    // Language of this page only; logs and files stay English (decision 82).
+    // German is offered before review, marked as such (decision 82, 2026-10-13).
+    html`<select id="lang" title=${T("html.lang")} value=${LANG} onChange=${langPick}>${LANG_NAMES.map(([code, name]) =>
+      html`<option value=${code}>${code === "de" && !DE_REVIEWED ? name + T("html.lang_de_draft") : name}</option>`)}</select>`,
+  ];
+}

@@ -28,15 +28,12 @@ function setWire(pair, w) {
   try { localStorage.setItem("pt.rdwire", JSON.stringify(rdWire)); } catch (e) { /* kept for this page only */ }
 }
 const wireOf = port => WIRE_PAIR[port] ? rdWire[WIRE_PAIR[port]] : "";
-function wirePicker(port) {
-  const pair = WIRE_PAIR[port], box = el("span", "wirebox");
-  box.appendChild(el("span", "hint", T("wire.label")));
-  const s = el("select"); s.dataset.wire = pair; s.title = T(WIRE_SHARED[pair]);
-  for (const w of WIRES) { const o = el("option", null, T(WIRE_NAME[w])); o.value = w; o.selected = rdWire[pair] === w; s.appendChild(o); }
-  s.disabled = libRunning();
-  s.onchange = () => { setWire(pair, s.value); renderRight(); };
-  box.appendChild(s);
-  return box;
+function WirePicker({ port }) {
+  const pair = WIRE_PAIR[port];
+  return html`<span class="wirebox"><span class="hint">${T("wire.label")}</span>
+    <select data-wire=${pair} title=${T(WIRE_SHARED[pair])} value=${rdWire[pair]} disabled=${libRunning()}
+      onChange=${e => { setWire(pair, e.currentTarget.value); renderRight(); }}>${
+      WIRES.map(w => html`<option value=${w}>${T(WIRE_NAME[w])}</option>`)}</select></span>`;
 }
 const DURATIONS = ["once", "1", "2", "3", "4", "forever"];   // R&D's repeatable group
 
@@ -126,182 +123,235 @@ function pickView(v) {
   renderShell();
 }
 
-function renderLports() {
-  const host = $("#lports"); host.textContent = "";
+// The middle column: its title, 全部停止 (R&D only) and the port list.
+function renderLports() { pvRender(html`<${MidColumn}/>`, $("#mid")); }
+
+function MidColumn() {
   const sub = isFullSub(view) ? TPL_SUBS.find(s => s.k === view) : null;
-  $("#midtitle").textContent = sub ? T("full.ports_of", { sub: T(sub.name) }) : T("shell.ports");
+  const n = rdRunPorts().length;
+  return [
+    html`<div class="step" id="midtitle">${sub ? T("full.ports_of", { sub: T(sub.name) }) : T("shell.ports")}</div>`,
+    // 全部停止 ends every open card session and every run (rdvisit.js).
+    html`<button class="stop" id="stopall" hidden=${view !== "rd"} title=${T("shell.stop_all_tip")} disabled=${!n || rdBusy}
+      onClick=${rdStopAll}>${n ? T("shell.stop_all_n", { n }) : T("shell.stop_all")}</button>`,
+    html`<div id="lports"><${PortList} sub=${sub}/></div>`,
+  ];
+}
+
+function PortList({ sub }) {
   if (view === "safety" || (EMBED && !hasPorts(view))) {
-    if (!EMBED) { host.appendChild(el("div", "hint", T("shell.safety.noports"))); }
-    return;
+    return EMBED ? null : html`<div class="hint">${T("shell.safety.noports")}</div>`;
   }
   const order = ["bridge", "upper", "lower", "junction", "whole"];
   const boards = [...new Set(catalog.ports.map(p => p.board || "other"))]
     .sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
-  for (const b of boards) {
-    host.appendChild(el("div", "boardhd", BOARD_LABEL[b] || b));
-    for (const p of catalog.ports.filter(x => (x.board || "other") === b)) {
-      const n = cardsOf(view, p.port).length;
-      const row = el("div", "lport" + (n ? "" : " dim") + (p.port === lport ? " cur" : ""));
-      row.dataset.lport = p.port;
-      if (n && isCfgView(view)) {
-        // Which ports a configuration tests; part of the remembered config.
-        const pc = el("input"); pc.type = "checkbox"; pc.dataset.cfgport = p.port;
-        pc.checked = cfgPortOn(view, p.port);
-        pc.disabled = view === "user";   // follows ① (decision 203)
-        pc.onclick = e => e.stopPropagation();
-        pc.onchange = () => cfgSetPort(view, p.port, pc.checked);
-        row.appendChild(pc);
-      }
-      row.appendChild(el("span", "nm", p.label));
-      if (sub && n) {
-        // Ticked of all this sub-test's items on the port (decision 128).
-        const all = itemsOf(view, p.port);
-        const on = cfgPortOn(view, p.port) ? all.filter(it => cfgOn(view, it)).length : 0;
-        const c = el("span", "cnt", T("full.port_ticked", { n: on, of: all.length }));
-        c.dataset.ticked = p.port;
-        row.appendChild(c);
-      } else {
-        row.appendChild(el("span", "cnt", n ? T("shell.port.count", { n }) : "—"));
-      }
-      if (!sub) { row.appendChild(libPortBadge(p.port)); }
-      row.title = n ? T("shell.port.term", { term: p.term }) : T("shell.port.none");
-      if (n) {
-        row.onclick = () => {
-          if (p.port !== lport) { outputsOff(); }
-          lport = p.port;
-          renderShell();
-        };
-      }
-      host.appendChild(row);
-    }
+  return boards.map(b => [html`<div class="boardhd" key=${"b:" + b}>${BOARD_LABEL[b] || b}</div>`,
+    catalog.ports.filter(x => (x.board || "other") === b).map(p => html`<${PortRow} key=${p.port} p=${p} sub=${sub}/>`)]);
+}
+
+function PortRow({ p, sub }) {
+  const n = cardsOf(view, p.port).length;
+  let cells;
+  if (sub && n) {
+    // Ticked of all this sub-test's items on the port (decision 128).
+    const all = itemsOf(view, p.port);
+    const on = cfgPortOn(view, p.port) ? all.filter(it => cfgOn(view, it)).length : 0;
+    cells = html`<span class="cnt" data-ticked=${p.port}>${T("full.port_ticked", { n: on, of: all.length })}</span>`;
+  } else if (view === "rd") {
+    // One cell: the card session held open, else this round's verdict (decision 204).
+    cells = html`<${RdPortStatus} port=${p.port}/>`;
+  } else {
+    cells = [html`<span class="cnt">${n ? T("shell.port.count", { n }) : "—"}</span>`, html`<${LibPortBadge} port=${p.port}/>`];
   }
+  const title = !n ? T("shell.port.none") : [T("shell.port.term", { term: p.term }), T("shell.port.count", { n })]
+    .concat(view === "rd" && rdRunPorts().includes(p.port) ? [T("shell.port.keep")] : []).join(T("shell.list_sep"));
+  const pick = () => {
+    if (p.port !== lport) { rdSwitch(); }
+    lport = p.port;
+    renderShell();
+  };
+  return html`<div class=${"lport" + (n ? "" : " dim") + (p.port === lport ? " cur" : "")} data-lport=${p.port} title=${title}
+    onClick=${n ? pick : undefined}>
+    ${n && isCfgView(view) ? html`<input type="checkbox" data-cfgport=${p.port} checked=${cfgPortOn(view, p.port)}
+      disabled=${view === "user"} onClick=${e => e.stopPropagation()}
+      onChange=${e => cfgSetPort(view, p.port, e.currentTarget.checked)}/>` : null}
+    <span class="nm">${p.label}</span>
+    ${cells}
+  </div>`;
 }
 
-// Not redrawn while a button is held on the right: a press and release on two
-// copies of a button is no click (PORTTOOL-FLOW.md C.3.6 「按住时不重画」).
-let rightHeld = false, rightPending = false;
-document.addEventListener("pointerdown", e => {
-  if (e.target.closest && e.target.closest("#rtop, #itemcards")) { rightHeld = true; }
-}, true);
-function rightRelease() {
-  if (!rightHeld) { return; }
-  rightHeld = false;
-  // After the click has fired.
-  if (rightPending) { rightPending = false; setTimeout(renderRight, 0); }
-}
-document.addEventListener("pointerup", rightRelease, true);
-document.addEventListener("pointercancel", rightRelease, true);
-window.addEventListener("blur", rightRelease);
-
+// The right pane: header, the template window's step blocks and the cards.
 function renderRight() {
-  if (rightHeld) { rightPending = true; return; }
-  const top = $("#rtop"), cards = $("#itemcards"), note = $("#viewnote");
-  top.textContent = ""; cards.textContent = ""; note.textContent = ""; $("#subtiles").textContent = "";
-
-  if (EMBED) { tplStep(top, $("#subtiles"), cards); return; }                     // flows.js
-
-  const port = catalog.ports.find(p => p.port === lport);
-  if (!port) {
-    top.appendChild(el("h2", null, T("shell.pick_port")));
-    top.appendChild(el("span", "sp"));
-    top.appendChild(libRunNote());
-    return;
-  }
-  rdEnter(port.port);
-  // One header block (decision 139 item 1): name and terminals on the left,
-  // stats, last test and its log on the right (PORTTOOL-FLOW.md C.3.6 「页头和日志」).
-  const left = el("div", "phl"), right = el("div", "phr");
-  left.appendChild(el("h2", null, port.label));
-  left.appendChild(el("span", "sub", T("shell.port.term", { term: port.term })));
-  if (WIRE_PAIR[port.port]) { left.appendChild(wirePicker(port.port)); }
-  right.appendChild(rdLastBox(port.port));
-  top.append(left, right);
-  if (WIRE_PAIR[port.port]) {
-    const pair = WIRE_PAIR[port.port];
-    const how = el("div", "hint wirehow", T(WIRE_HOW[pair][rdWire[pair]]) + T("wire.shared_note", { who: T(WIRE_SHARED[pair]) }));
-    how.dataset.wirehow = pair;
-    cards.appendChild(how);
-  }
-  renderPortCards(cards, port);
+  const port = EMBED ? null : catalog.ports.find(p => p.port === lport);
+  if (port) { rdEnter(port.port); }
+  pvRender(html`<${RightTop} port=${port}/>`, $("#rtop"));
+  pvRender(EMBED ? html`<${TplTiles}/>` : null, $("#subtiles"));
+  pvRender(EMBED ? html`<${TplCards}/>` : port ? html`<${PortPage} port=${port}/>` : null, $("#itemcards"));
 }
 
-// One port's cards, in R&D or in a sub-test's configuration.
-function renderPortCards(cards, port) {
+// One header block (decision 139 item 1): name and terminals on the left,
+// stats, last test and its log on the right (PORTTOOL-FLOW.md C.3.6 「页头和日志」).
+function RightTop({ port }) {
+  if (EMBED) { return null; }
+  if (!port) { return [html`<h2>${T("shell.pick_port")}</h2>`, html`<span class="sp"></span>`, html`<${LibRunNote}/>`]; }
+  return [html`<div class="phl"><${PortHead} port=${port}/></div>`, html`<div class="phr"><${RdLastBox} port=${port.port}/></div>`];
+}
+
+// An R&D or configuration port page: the shared wiring note, then the cards.
+function PortPage({ port }) {
+  const pair = WIRE_PAIR[port.port];
+  return [
+    pair ? html`<div class="hint wirehow" data-wirehow=${pair}>${T(WIRE_HOW[pair][rdWire[pair]]) + T("wire.shared_note", { who: T(WIRE_SHARED[pair]) })}</div>` : null,
+    html`<${PortCardsOf} port=${port}/>`,
+  ];
+}
+
+// The header's left block: name, terminals and, on wired ports, the wiring.
+const PortHead = ({ port }) => [html`<h2>${port.label}</h2>`,
+  html`<span class="sub">${T("shell.port.term", { term: port.term })}</span>`,
+  WIRE_PAIR[port.port] ? html`<${WirePicker} port=${port.port}/>` : null];
+
+// One port's cards, in R&D or in a sub-test's configuration. Keyed per port, so a
+// card's own state starts afresh on another port.
+function PortCardsOf({ port }) {
+  const p = port.port;
   // Always there in R&D, whatever runs: tests release their ports when they
   // end, this is for when one did not (decision 168).
-  if (view === "rd") { cards.appendChild(releaseBar()); }
+  const bar = view === "rd" ? html`<${ReleaseBar} key="release"/>` : null;
   // A configuration's AI / AO / DI / DO card: the same shape, settings only (decision 121, cfgcard.js).
-  if (isCfgView(view) && ["ain", "aout", "din", "dout"].includes(port.port)) { cards.appendChild(cfgPortCard(port)); return; }
+  if (isCfgView(view) && ["ain", "aout", "din", "dout"].includes(p)) { return [bar, html`<${CfgPortCard} key=${"cfg:" + p} port=${port}/>`]; }
   // R&D's AI / AO is one card of its own (decision 117, anacard.js).
-  const byHand = wireOf(port.port) === "human"; // other wirings run as plain item cards (decision 191)
-  if (view === "rd" && byHand && (port.port === "ain" || port.port === "aout")) { cards.appendChild(anaPortCard(port)); return; }
+  const byHand = wireOf(p) === "human"; // other wirings run as plain item cards (decision 191)
+  if (view === "rd" && byHand && (p === "ain" || p === "aout")) { return [bar, html`<${AnaCard} key=${"ana:" + p} port=${port}/>`]; }
   // DI / DO the same way (decision 119, dio.js).
-  if (view === "rd" && byHand && (port.port === "din" || port.port === "dout")) { cards.appendChild(dioPortCard(port)); return; }
+  if (view === "rd" && byHand && (p === "din" || p === "dout")) { return [bar, html`<${DioCard} key=${"dio:" + p} port=${port}/>`]; }
   // Relays: one card in every test type, per-relay rows (decision 123, relay.js).
-  if (port.port === "relay") { cards.appendChild(relayCard(port)); return; }
-  // Two groups (decision 115): checked once on top, repeatable for a duration
-  // below. In R&D each has its own Start (library.js); in a sub-test they are
-  // headings only, its time sits on layer 2 (decision 125).
-  const all = cardsOf(view, port.port);
-  for (const kind of ["once", "repeat"]) {
-    const cs = all.filter(c => cardKind(c, view) === kind);
-    const runs = itemsOf(view, port.port).filter(it => itemKind(it, view) === kind && itemOnIn(view, it));
-    // R&D's SD file transfer is a one-off, so it heads the 「只测一次」 group (decision 120, sdfile.js).
-    const sdf = kind === "once" && view === "rd" && port.port === "sd";
-    if (!cs.length && !runs.length && !sdf) { continue; }
-    const sec = el("div", "kgroup"); sec.dataset.kind = kind;
-    const hd = el("div", "khead");
-    hd.appendChild(el("b", null, T(isCfgView(view) ? "cfg.kind.repeat" : "shell.kind.repeat")));
-    hd.appendChild(el("span", "sp"));
-    if (kind === "repeat" && view === "rd") { hd.appendChild(durationPicker()); }
-    // R&D runs a 「只测一次」 card from its own Start, no ticks (decision 116);
-    // in a configuration the ticks choose what the full test runs.
-    const solo = kind === "once" && view === "rd";
-    if (view === "rd" && !solo) {
-      const ticked = kind === "once" ? cs.filter(c => cardOn(view, c)).length : runs.length;
-      const start = el("button", "primary", T("shell.start_n", { n: ticked }));
-      start.id = kind === "once" ? "shellstart1" : "shellstart";
-      start.dataset.start = kind;
-      libStartButton(start, ticked, kind);
-      hd.appendChild(start);
-    }
-    // The top group has no heading: nothing on the panel says 「只测一次」 (decision 151).
-    if (kind !== "once") { sec.appendChild(hd); }
-    if (sdf) { sec.appendChild(sdfPanel()); }
-    for (const c of cs) { sec.appendChild(c.group ? groupCard(c, solo) : itemCard(c.items[0], solo)); }
-    cards.appendChild(sec);
-  }
+  if (p === "relay") { return [bar, html`<${RelayCard} key="relay"/>`]; }
+  return [bar, html`<${PortCards} key=${"cards:" + p} port=${port}/>`];
 }
 
-// 「强制释放端口」: stop every test and close every far end the panel holds.
-function releaseBar() {
-  const bar = el("div", "khead");
-  bar.appendChild(el("span", "sp"));
-  const b = el("button", null, T("lib.release"));
-  b.title = T("lib.release_d");
-  b.dataset.release = "1";
-  b.onclick = async () => {
-    b.disabled = true;
-    const j = await api("/api/release", {});
-    b.disabled = false;
-    if (j && j.error) { showMessage(j.error, true); }
-    refreshConnRows(true);
-  };
-  bar.appendChild(b);
-  return bar;
+// A port's item cards in two groups (decision 115): checked once on top, repeatable
+// for a duration below. In R&D each has its own Start (library.js); in a sub-test they are
+// headings only, its time sits on layer 2 (decision 125). A Preact window (decision 207).
+function PortCards({ port }) {
+  const v = view, all = cardsOf(v, port.port);
+  return ["once", "repeat"].map(kind => {
+    const cs = all.filter(c => cardKind(c, v) === kind);
+    const runs = itemsOf(v, port.port).filter(it => itemKind(it, v) === kind && itemOnIn(v, it));
+    // R&D's SD file transfer is a one-off, so it heads the 「只测一次」 group (decision 120, sdfile.js).
+    const sdf = kind === "once" && v === "rd" && port.port === "sd";
+    if (!cs.length && !runs.length && !sdf) { return null; }
+    // R&D runs a 「只测一次」 card from its own Start, no ticks (decision 116);
+    // in a configuration the ticks choose what the full test runs.
+    const solo = kind === "once" && v === "rd";
+    const ticked = kind === "once" ? cs.filter(c => cardOn(v, c)).length : runs.length;
+    // The top group has no heading: nothing on the panel says 「只测一次」 (decision 151).
+    return html`<div class="kgroup" data-kind=${kind} key=${kind}>
+      ${kind !== "once" ? html`<div class="khead">
+        <b>${T(isCfgView(v) ? "cfg.kind.repeat" : "shell.kind.repeat")}</b><span class="sp"></span>
+        ${kind === "repeat" && v === "rd" ? html`<${DurationPicker}/>` : null}
+        ${v === "rd" && !solo ? html`<${LibGroupStart} kind=${kind} ticked=${ticked}/>` : null}
+      </div>` : null}
+      ${sdf ? html`<${SdfPanel}/>` : null}
+      ${cs.map(c => c.group ? html`<${GroupCard} key=${"g:" + c.group} c=${c} solo=${solo}/>`
+        : html`<${ItemCard} key=${c.items[0].id} it=${c.items[0]} solo=${solo}/>`)}
+    </div>`;
+  });
 }
 
 // R&D's repeatable group: how long it runs.
-function durationPicker() {
-  const lb = el("label", null, T("shell.duration") + " ");
-  const sel = el("select"); sel.dataset.shell = "duration";
-  for (const d of DURATIONS) {
-    const o = el("option", null, durLabel(d));
-    o.value = d; o.selected = duration[view] === d; sel.appendChild(o);
-  }
-  sel.onchange = () => { duration[view] = sel.value; };
-  lb.appendChild(sel);
-  return lb;
+function DurationPicker() {
+  return html`<label>${T("shell.duration") + " "}<select data-shell="duration" value=${duration[view]}
+    onChange=${e => { duration[view] = e.currentTarget.value; }}>${DURATIONS.map(d => html`<option value=${d}>${durLabel(d)}</option>`)}</select></label>`;
+}
+
+// The peer an item runs with: a choice when it has several.
+function PeerPick({ it, locked, redraw }) {
+  const v = view, key = v + "|" + it.id, peers = peersIn(v, it);
+  if (peers.length < 2) { return html`<div>${T(PEER_NAME[peers[0]])}</div>`; }
+  const cur = isCfgView(v) ? cfgPeer(v, it) : (itemPeer[key] || defaultPeer(it));
+  const pick = e => {
+    const p = e.currentTarget.value;
+    if (isCfgView(v)) { cfgSetPeer(v, it, p); return; }
+    itemPeer[key] = p;
+    if (redraw) { renderRight(); }
+  };
+  return html`<select data-peer=${it.id} disabled=${locked} value=${cur} onChange=${pick}>${
+    peers.map(p => html`<option value=${p}>${T(PEER_NAME[p])}</option>`)}</select>`;
+}
+
+// An item's own tick: R&D keeps it on the page, a configuration saves it.
+function ItemTick({ it, on, locked, attr }) {
+  const v = view;
+  const tick = e => {
+    const c = e.currentTarget.checked;
+    if (isCfgView(v)) { cfgTick(v, it, c); return; }
+    itemOff[v + "|" + it.id] = !c;
+    // One session cannot run in two modes at once (decision 102).
+    if (c && it.exclusive && attr === "pick") {
+      for (const o of itemsOf(v, it.port)) { if (excludes(v, o, it)) { itemOff[v + "|" + o.id] = true; } }
+    }
+    renderRight();
+  };
+  return html`<input type="checkbox" checked=${on} data-pick=${it.id} disabled=${locked} onChange=${tick}/>`;
+}
+
+// What a configuration's settings are locked by; R&D's by a run of this page.
+const cardLocked = v => isCfgView(v) ? cfgLocked(v) : libRunning();
+
+function ItemCard({ it, solo }) {
+  const v = view, cfg = isCfgView(v), on = solo || itemOnIn(v, it), ib = ITEM_BODIES[it.id];
+  const locked = cardLocked(v);
+  const peers = peersIn(v, it);
+  const others = it.exclusive && !solo ? itemsOf(v, it.port).filter(o => excludes(v, o, it)) : [];
+  const params = (it.params || []).length || ib;
+  const left = html`<div>
+    <div class=${explCls(it.id, "")}><${GoalHow} goal=${it.goal} how=${it.how} headings=${true}/></div>
+    <h3>${T("shell.item.peer")}</h3>
+    <${PeerPick} it=${it} locked=${cfg && locked} redraw=${true}/>
+    ${peers.includes("ref") ? html`<div class=${explCls(it.id, "hint")}>${T("shell.item.ref_note")}</div>` : null}
+    ${cfg ? html`<${CfgSubstNote} v=${v} it=${it}/>` : null}
+    ${it.human && !cfg ? html`<div class=${explCls(it.id, "hint")}>${T(it.human === "number" ? "shell.item.human_number" : "shell.item.human_yesno")}</div>` : null}
+    ${params ? [html`<h3>${T("shell.item.params")}</h3>`,
+      (it.params || []).length ? (cfg ? html`<${CfgParams} v=${v} it=${it} locked=${locked}/>` : html`<${LibParams} it=${it}/>`) : null,
+      ib ? html`<${AnaParams} it=${it} v=${v} locked=${cfg && locked}/>` : null] : null}
+    ${others.length ? html`<div class="hint">${T("shell.item.excl", { list: others.map(o => o.name).join(T("shell.list_sep")) })}</div>` : null}
+    ${cfg ? html`<${CfgItemNotes} v=${v} it=${it} xid=${it.id}/>` : null}
+  </div>`;
+  // Criteria and the board's readings sit in the result table (decisions 113, 116);
+  // a sub-test's card shows criteria only, of the picked peer (decision 125).
+  const right = cfg
+    ? html`<div class=${explCls(it.id, "")}><h3>${T("full.crit")}</h3>${ib ? html`<div class="hint">${ib.crit(it, v)}</div>`
+        : html`<${LibCritTable} it=${it} plain=${true} peer=${cfgEffPeer(v, it)}/>`}</div>`
+    : html`<div><h3>${T("shell.item.result")}</h3>
+        ${ib ? html`<div class=${explCls(it.id, "hint")}>${ib.crit(it, v)}</div>` : null}
+        ${ib ? html`<${ib.result} it=${it} v=${v}/>` : html`<${LibResult} it=${it}/>`}</div>`;
+  return html`<div class=${"item" + (on ? "" : " off")} data-item=${it.id}>
+    <div class="ih">
+      ${solo ? null : html`<${ItemTick} it=${it} on=${on} locked=${locked} attr="pick"/>`}
+      <b>${it.name}</b>
+      ${solo && !INLINE_START[it.id] && it.id !== "can.bus" ? html`<${LibItemStart} ids=${[it.id]}/>` : null}
+      ${it.pending ? html`<span class="todo">${it.pending}</span>` : null}
+      <span class="sp"></span>
+      ${cfg ? null : html`<${LibPill} it=${it}/>`}
+      <${InfoBtn} id=${it.id} redraw=${renderRight}/>
+    </div>
+    <div class="ib">${left}${right}</div>
+  </div>`;
+}
+
+// 「强制释放端口」: stop every test and close every far end the panel holds.
+function ReleaseBar() {
+  const [busy, setBusy] = useState(false);
+  const release = async () => {
+    setBusy(true);
+    const j = await api("/api/release", {});
+    setBusy(false);
+    if (j && j.error) { showMessage(j.error, true); }
+    refreshConnRows(true);
+  };
+  return html`<div class="khead"><span class="sp"></span>
+    <button title=${T("lib.release_d")} data-release="1" disabled=${busy} onClick=${release}>${T("lib.release")}</button></div>`;
 }
 
 // A duration key in words: once, 10m / 30m, forever, else hours.
@@ -314,131 +364,19 @@ function durLabel(d) {
 
 // An item's 目标 and 测试方法 (decision 174): how is one step per line; a
 // line starting with "• " is a note under the steps. Headings only when asked.
-function goalHow(box, goal, how, headings) {
-  if (headings) { box.appendChild(el("h3", null, T("shell.item.goal"))); }
-  box.appendChild(el("div", null, goal));
-  if (headings) { box.appendChild(el("h3", null, T("shell.item.how"))); }
+function GoalHow({ goal, how, headings }) {
   const lines = String(how || "").split(String.fromCharCode(10)).filter(l => l.trim());
   const steps = lines.filter(l => !l.startsWith("• ")), notes = lines.filter(l => l.startsWith("• "));
-  if (steps.length > 1) {
-    const ol = el("ol", "steps");
-    for (const s of steps) { ol.appendChild(el("li", null, s)); }
-    box.appendChild(ol);
-  } else if (steps.length) {
-    box.appendChild(el("div", null, steps[0]));
-  }
-  for (const n of notes) { box.appendChild(el("div", "hint", n.slice(2))); }
+  return [
+    headings ? html`<h3>${T("shell.item.goal")}</h3>` : null,
+    html`<div>${goal}</div>`,
+    headings ? html`<h3>${T("shell.item.how")}</h3>` : null,
+    steps.length > 1 ? html`<ol class="steps">${steps.map(s => html`<li>${s}</li>`)}</ol>` : steps.length ? html`<div>${steps[0]}</div>` : null,
+    notes.map(n => html`<div class="hint">${n.slice(2)}</div>`),
+  ];
 }
 
 // A card's explanations (what it tests, what is expected) stay closed until its
 // 「说明」 is opened (decision 195); the state outlives renderRight's redraws.
 let infoOpen = {};       // `${view}|${card}` -> true when open
-const expl = n => { n.classList.add("expl"); return n; };
-// A box whose children are all explanation is one itself.
-const explIfAll = box => { if ([...box.children].every(c => c.classList.contains("expl"))) { expl(box); } return box; };
 
-// Called once the card is built: the button at the far right of hd, only when it hides something.
-function infoButton(card, hd, id) {
-  const own = [...card.querySelectorAll(".expl")];
-  if (!own.length) { return; }
-  const k = view + "|" + id;
-  if (!hd.querySelector(":scope > .sp")) { hd.appendChild(el("span", "sp")); }
-  const b = el("button", "infobtn", T("shell.info")); b.dataset.info = id;
-  const apply = () => { for (const n of own) { n.classList.toggle("xhide", !infoOpen[k]); } b.classList.toggle("on", !!infoOpen[k]); };
-  b.onclick = () => { infoOpen[k] = !infoOpen[k]; apply(); };
-  hd.appendChild(b);
-  apply();
-}
-
-function itemCard(it, solo) {
-  const key = view + "|" + it.id;
-  const on = solo || itemOnIn(view, it);
-  const card = el("div", "item" + (on ? "" : " off"));
-  card.dataset.item = it.id;
-
-  const hd = el("div", "ih");
-  const c = el("input"); c.type = "checkbox"; c.checked = on; c.dataset.pick = it.id;
-  c.disabled = libRunning();
-  c.onchange = () => {
-    if (isCfgView(view)) { cfgTick(view, it, c.checked); return; }
-    itemOff[key] = !c.checked;
-    // One session cannot run in two modes at once (decision 102).
-    if (c.checked && it.exclusive) {
-      for (const o of itemsOf(view, it.port)) {
-        if (excludes(view, o, it)) { itemOff[view + "|" + o.id] = true; }
-      }
-    }
-    renderRight();
-  };
-  if (!solo) { hd.appendChild(c); }
-  hd.appendChild(el("b", null, it.name));
-  // library.js: the crystal cards start beside their parameter; CAN analysis starts from 打开高级窗口 (decision 173).
-  if (solo && !INLINE_START[it.id] && it.id !== "can.bus") { hd.appendChild(libItemStart([it.id])); }
-  if (it.pending) { hd.appendChild(el("span", "todo", it.pending)); }
-  hd.appendChild(el("span", "sp"));
-  if (!isCfgView(view)) { hd.appendChild(libPill(it)); } // a sub-test's card shows no result (decision 125)
-  card.appendChild(hd);
-
-  const body = el("div", "ib");
-  const left = el("div");
-  goalHow(left.appendChild(expl(el("div"))), it.goal, it.how, true);
-
-  left.appendChild(el("h3", null, T("shell.item.peer")));
-  const peers = peersIn(view, it);
-  if (peers.length > 1) {
-    const ps = el("select"); ps.dataset.peer = it.id;
-    for (const p of peers) {
-      const o = el("option", null, T(PEER_NAME[p])); o.value = p;
-      o.selected = (isCfgView(view) ? cfgPeer(view, it) : (itemPeer[key] || defaultPeer(it))) === p; ps.appendChild(o);
-    }
-    ps.onchange = () => { if (isCfgView(view)) { cfgSetPeer(view, it, ps.value); } else { itemPeer[key] = ps.value; renderRight(); } };
-    left.appendChild(ps);
-  } else {
-    left.appendChild(el("div", null, T(PEER_NAME[peers[0]])));
-  }
-  if (peers.includes("ref")) { left.appendChild(expl(el("div", "hint", T("shell.item.ref_note")))); }
-  const subst = isCfgView(view) && cfgSubstNote(view, it);
-  if (subst) { left.appendChild(subst); }
-  if (it.human && !isCfgView(view)) {
-    left.appendChild(expl(el("div", "hint", T(it.human === "number" ? "shell.item.human_number" : "shell.item.human_yesno"))));
-  }
-
-  // No adjustable parameter: no heading and no "none" line (decision 117).
-  if ((it.params || []).length || ITEM_BODIES[it.id]) {
-    left.appendChild(el("h3", null, T("shell.item.params")));
-    if ((it.params || []).length) { left.appendChild(isCfgView(view) ? cfgParamEditor(view, it) : libParamEditor(it)); }
-    if (ITEM_BODIES[it.id]) { left.appendChild(ITEM_BODIES[it.id].params(it, view)); }
-  }
-
-  if (it.exclusive && !solo) {
-    const others = itemsOf(view, it.port).filter(o => excludes(view, o, it));
-    if (others.length) {
-      left.appendChild(el("div", "hint", T("shell.item.excl", { list: others.map(o => o.name).join(T("shell.list_sep")) })));
-    }
-  }
-
-  // Criteria and the board's readings sit in the result table (decisions 113, 116).
-  const ib = ITEM_BODIES[it.id];
-  body.appendChild(left);
-
-  const right = el("div");
-  if (isCfgView(view)) {
-    // What a person gives, how it runs in this sub-test (C.3.6 layer 3).
-    for (const n of cfgItemNotes(view, it)) { left.appendChild(n); }
-    // Criteria only, 项目 / 预期, of the picked peer (decision 125).
-    right.appendChild(el("h3", null, T("full.crit")));
-    right.appendChild(ib ? el("div", "hint", ib.crit(it, view)) : libCritTable(it, null, true, cfgEffPeer(view, it)));
-    body.appendChild(expl(right));
-    card.appendChild(body);
-    infoButton(card, hd, it.id);
-    return card;
-  }
-  right.appendChild(el("h3", null, T("shell.item.result")));
-  // Port-specific bodies (AI / AO in analog.js) word their own criterion: a per-point limit in % FS.
-  if (ib) { right.appendChild(expl(el("div", "hint", ib.crit(it, view)))); }
-  right.appendChild(ib ? ib.result(it, view) : libResult(it));
-  body.appendChild(right);
-  card.appendChild(body);
-  infoButton(card, hd, it.id);
-  return card;
-}

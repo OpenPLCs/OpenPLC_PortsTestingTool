@@ -9,36 +9,30 @@ let libEdits = {};      // `${item}` -> {param: value} typed on an R&D card
 let libTimer = null;
 let libAskShown = 0;    // id of the question on screen, so typing is not redrawn away
 
-const libRunning = () => !!libData.running;
+// R&D port pages run side by side (decision 205): the run of a page is its
+// port's; elsewhere the run holding the whole board.
+const libRunOn = port => (libData.runs || {})[port] || null;
+const libCur = () => view === "rd" ? libRunOn(lport) : (libData.running ? libData : null);
+// A test of the page on screen is running; a card session does not count.
+const libRunning = () => { const r = libCur(); return !!r && !r.live; };
+const libTimedOn = port => { const r = libRunOn(port); return !!r && !r.live && !!r.duration && r.duration !== "once"; };
+// Any R&D timed run: its frames go under 「时长测试逐帧」.
+const libTimedRun = () => Object.keys(libData.runs || {}).some(libTimedOn);
 const libState = id => (libData.states || {})[id];
-
-// A redraw between a press and its release swallows the click (the two land on
-// different elements), so the poll's redraw waits for the release.
-// PORTTOOL-FLOW.md C.3.6 「接口」.
-let libPressed = false, libRedrawHeld = false;
-document.addEventListener("pointerdown", () => { libPressed = true; }, true);
-for (const t of ["pointerup", "pointercancel"]) {
-  document.addEventListener(t, () => {
-    libPressed = false;
-    if (!libRedrawHeld) { return; }
-    libRedrawHeld = false;
-    // Deferred so the click that follows this release lands first.
-    setTimeout(() => { if (!libPressed && !liveChoosing()) { liveKeepFocus(renderShell); } }, 0);
-  }, true);
-}
 
 async function libRefresh() {
   const j = await api("/api/lib");
   if (!j || j.error) { return; }
   // A run on the crystal page may have left another drive: read it again (decision 166).
-  if (lseWasRunning && !j.running && view === "rd" && lport === "rtc") { lseRead(); }
-  lseWasRunning = !!j.running;
+  const rtcRun = !!(j.runs || {}).rtc;
+  if (lseWasRunning && !rtcRun && view === "rd" && lport === "rtc") { lseRead(); }
+  lseWasRunning = rtcRun;
   libData = j;
   libLogRounds();
   rdOnRefresh();
   libDrawAsk();
-  if (libPressed) { libRedrawHeld = true; } else if (!liveChoosing()) { liveKeepFocus(renderShell); }
-  const busy = j.running || j.ask;
+  renderShell();
+  const busy = j.running || j.ask || Object.keys(j.runs || {}).length;   // every port page's run polls (decision 205)
   if (busy && !libTimer) { libTimer = setInterval(libRefresh, 500); }
   if (!busy && libTimer) { clearInterval(libTimer); libTimer = null; }
 }
@@ -123,55 +117,40 @@ async function libStartOnly(ids) {
 }
 
 // The Start beside an R&D 「只测一次」 card's name: Stop while this card runs.
-function libItemStart(ids, label) {
-  const b = el("button", "primary", label || T("shell.item.start"));
-  b.dataset.startitem = ids.join(",");
+// onStart replaces the plain start (the relay card checks its rows first).
+function LibItemStart({ ids, label, onStart }) {
   const mine = ids.some(id => (libState(id) || {}).running) || (libPageBusy && ids.some(id => libPageIds.includes(id)));
-  if (mine) { b.textContent = T("lib.stop"); b.className = "stop"; b.onclick = libStop; return b; }
-  b.disabled = libRunning() || libPageBusy || !ids.length;
-  b.onclick = () => libStartOnly(ids);
-  return b;
+  if (mine) { return html`<button class="stop" data-startitem=${ids.join(",")} onClick=${libStop}>${T("lib.stop")}</button>`; }
+  return html`<button class="primary" data-startitem=${ids.join(",")} disabled=${libRunning() || libPageBusy || !ids.length}
+    onClick=${onStart || (() => libStartOnly(ids))}>${label || T("shell.item.start")}</button>`;
 }
 
 async function libStop() {
   if (libPageBusy) { meterDone(null); return; }
-  await api("/api/lib/stop", {});
+  await api("/api/lib/stop", view === "rd" ? { port: lport } : {});
   libRefresh();
 }
 
-// Called by renderRight for each group's Start: Start, or Stop while running.
-function libStartButton(btn, ticked, kind) {
-  if (libRunning() || libPageBusy) {
-    btn.textContent = T("lib.stop");
-    btn.className = "stop";
-    btn.onclick = libStop;
-    return;
-  }
-  btn.disabled = !ticked;
-  btn.onclick = () => libStart(kind);
+// A card group's Start: Start, or Stop while running.
+function LibGroupStart({ kind, ticked }) {
+  const id = kind === "once" ? "shellstart1" : "shellstart";
+  if (libRunning() || libPageBusy) { return html`<button class="stop" id=${id} data-start=${kind} onClick=${libStop}>${T("lib.stop")}</button>`; }
+  return html`<button class="primary" id=${id} data-start=${kind} disabled=${!ticked}
+    onClick=${() => libStart(kind)}>${T("shell.start_n", { n: ticked })}</button>`;
 }
 
 // Progress under the Start button.
-function libRunNote() {
-  const d = el("div", "why");
-  if (libRunning()) {
-    const t = fmtSecs(libData.elapsed_s || 0);
-    d.textContent = libData.left_s === undefined ? T("lib.elapsed", { t })
-      : T("lib.elapsed_left", { t, left: fmtSecs(libData.left_s) });
-    if (libData.log) {
-      const p = el("div", "mono", T("lib.runlog", { path: libData.log }));
-      p.dataset.runlog = "1";
-      d.appendChild(p);
-    }
-  } else if (libData.ended) {
-    d.textContent = libData.ended;
-  }
-  return d;
+function LibRunNote() {
+  const r = libCur();
+  const ended = view === "rd" ? (libData.ended_on || {})[lport] : libData.ended;
+  if (!r || r.live) { return html`<div class="why">${ended || ""}</div>`; }
+  const t = fmtSecs(r.elapsed_s || 0);
+  return html`<div class="why">${r.left_s === undefined ? T("lib.elapsed", { t }) : T("lib.elapsed_left", { t, left: fmtSecs(r.left_s) })}${
+    r.log ? html`<div class="mono" data-runlog="1">${T("lib.runlog", { path: r.log })}</div>` : null}</div>`;
 }
 
 /* ---- a timed R&D run: what, how long, which round (decision 151) ---- */
 
-const libTimedRun = () => libRunning() && libData.stage === "rd" && !!libData.duration && libData.duration !== "once";
 let libRoundSeen = {};   // item id -> the round already logged
 
 // A round's key values in words.
@@ -183,12 +162,12 @@ function libLogRounds() {
   for (const [id, st] of Object.entries(libData.states || {})) {
     const r = st.round;
     if (!r) { delete libRoundSeen[id]; continue; }
-    if (libRoundSeen[id] === r.no || libData.stage !== "rd") { continue; }
-    // A run that ended before this page saw it is not logged again.
-    if (!libData.running && !(id in libRoundSeen)) { libRoundSeen[id] = r.no; continue; }
-    libRoundSeen[id] = r.no;
+    if (libRoundSeen[id] === r.no || view !== "rd") { continue; }
     const it = catalog.items.find(x => x.id === id);
     if (!it) { continue; }
+    // A run that ended before this page saw it is not logged again.
+    if (!libRunOn(it.port) && !(id in libRoundSeen)) { libRoundSeen[id] = r.no; continue; }
+    libRoundSeen[id] = r.no;
     const vals = libRoundVals(it.port, r);
     const args = { item: it.name, n: r.no, verdict: libVerdict(r.outcome), vals };
     addLog("panel", () => T(vals ? "lib.tm.log_vals" : "lib.tm.log", args));
@@ -196,24 +175,19 @@ function libLogRounds() {
 }
 
 // The block at the top of a timed card: what it measures, time, rounds.
-function libTimedNow(it, st) {
-  const running = st.running && libTimedRun();
+function LibTimedNow({ it, st }) {
+  const running = st.running && libTimedOn(it.port);
+  const run = libRunOn(it.port) || {};
   if (!running && !st.round) { return null; }
-  const box = el("div", "timednow"); box.dataset.timednow = it.id;
-  if (running) {
-    box.appendChild(el("div", null, T("lib.tm.what", { item: it.name, what: it.goal })));
-    const t = fmtSecs(libData.elapsed_s || 0);
-    box.appendChild(el("div", null, libData.total_s ? T("lib.tm.time", { t, total: fmtSecs(libData.total_s) }) : T("lib.tm.time_open", { t })));
-  }
-  const r = st.round;
-  if (!r) { box.appendChild(el("div", null, T("lib.tm.first"))); return box; }
-  const verdict = libVerdict(r.outcome);
-  const line = el("div", null, r.frames ? T("lib.tm.round_frames", { n: r.no, frames: r.frames, verdict }) : T("lib.tm.round", { n: r.no, verdict }));
-  line.dataset.round = r.no;
-  box.appendChild(line);
-  const vals = libRoundVals(it.port, r);
-  if (vals) { box.appendChild(el("div", "mono", T("lib.tm.vals", { vals }))); }
-  return box;
+  const t = fmtSecs(run.elapsed_s || 0), r = st.round;
+  const verdict = r && libVerdict(r.outcome), vals = r && libRoundVals(it.port, r);
+  return html`<div class="timednow" data-timednow=${it.id}>
+    ${running ? [html`<div>${T("lib.tm.what", { item: it.name, what: it.goal })}</div>`,
+      html`<div>${run.total_s ? T("lib.tm.time", { t, total: fmtSecs(run.total_s) }) : T("lib.tm.time_open", { t })}</div>`] : null}
+    ${!r ? html`<div>${T("lib.tm.first")}</div>` : [
+      html`<div data-round=${r.no}>${r.frames ? T("lib.tm.round_frames", { n: r.no, frames: r.frames, verdict }) : T("lib.tm.round", { n: r.no, verdict })}</div>`,
+      vals ? html`<div class="mono">${T("lib.tm.vals", { vals })}</div>` : null]}
+  </div>`;
 }
 
 function fmtSecs(s) {
@@ -230,72 +204,66 @@ const LIB_PILL = { PASS: "pass", FAIL: "fail", TIMEOUT: "fail", ERROR: "fail", S
 const chanName = (port, ch) => port === "temp" ? T("lib.chan.temp", { n: ch })
   : ({ din: "DI", dout: "DO", relay: "RY", aout: "AO", ain: "AI" }[port] || "") + ch;
 
-function libPill(it) {
+function LibPill({ it }) {
   if (ITEM_BODIES[it.id] && ITEM_BODIES[it.id].pill) { return ITEM_BODIES[it.id].pill(it); }
   const st = libState(it.id);
-  if (!st) { return el("span", "pill", T("shell.item.notrun")); }
-  if (st.running) { return el("span", "pill run", T("lib.o.running")); }
+  if (!st) { return html`<span class="pill">${T("shell.item.notrun")}</span>`; }
+  if (st.running) { return html`<span class="pill run">${T("lib.o.running")}</span>`; }
   // A multi-channel item has no result of its own, only one per channel (decision 129).
   if (st.chans && st.chans.length) {
-    const box = el("span", "chpills"); box.dataset.chpills = it.id;
-    for (const c of st.chans) {
-      const name = it.port === "temp" ? chanName("temp", c.ch) : c.name;
-      const p = el("span", "pill " + (LIB_PILL[c.outcome] || ""),
-        name + " " + T(LIB_OUTCOME[c.outcome] || "lib.o.error") + (c.why ? " · " + c.why : ""));
-      p.dataset.chan = c.name; p.dataset.outcome = c.outcome;
-      box.appendChild(p);
-    }
-    return box;
+    return html`<span class="chpills" data-chpills=${it.id}>${st.chans.map(c => html`<span class=${"pill " + (LIB_PILL[c.outcome] || "")}
+      data-chan=${c.name} data-outcome=${c.outcome}>${(it.port === "temp" ? chanName("temp", c.ch) : c.name) + " "
+      + T(LIB_OUTCOME[c.outcome] || "lib.o.error") + (c.why ? " · " + c.why : "")}</span>`)}</span>`;
   }
-  return el("span", "pill " + (LIB_PILL[st.outcome] || ""), T(LIB_OUTCOME[st.outcome] || "lib.o.error"));
+  return html`<span class=${"pill " + (LIB_PILL[st.outcome] || "")}>${T(LIB_OUTCOME[st.outcome] || "lib.o.error")}</span>`;
 }
 
-// R&D card parameters: the catalogue's editable ones, starting at the
-// criteria step's value or the board's.
-function libParamEditor(it) {
-  const names = it.params || [];
-  if (!names.length) { return el("div", null, T("shell.item.noparams")); }
-  const box = el("div", "params");
+// R&D card parameters (decision 207): the catalogue's editable ones, or those in keys,
+// starting at the criteria step's value or the board's. onSet runs after a changed value is kept.
+function LibParams({ it, keys, onSet }) {
+  const [, redraw] = useState(0);
+  keys = keys || it.params || [];
   const def = (libData.defaults || {})[it.id] || {};
-  for (const k of names) {
-    box.appendChild(el("span", "pl", paramLabel(it, k)));
+  const off = libRunning() && !rdOnlyCard();   // an R&D card's own session keeps its settings open
+  // The margin card's Set / Restore follow the dropdown: the whole card is drawn again.
+  const after = () => { if (it.id === "rtc.lsemargin") { renderRight(); } else { redraw(n => n + 1); } if (onSet) { setTimeout(onSet, 0); } };
+  const box = html`<div class="params">${keys.map(k => {
     const now = (libEdits[it.id] || {})[k] ?? def[k] ?? "";
-    const inp = (it.choices || {})[k] ? choiceField(k, it.choices[k], now) : paramField(it.port, k, now);
-    inp.dataset.libparam = it.id + "." + k;
-    inp.disabled = libRunning() && !rdOnlyCard();   // an R&D card's own session keeps its settings open
     // A limit cleared on purpose is kept empty: not judged, only recorded (decision 164).
     const isLimit = k in (it.limits || {});
     const keep = x => {
       const e = libEdits[it.id] = libEdits[it.id] || {};
       if ((x === "" && !isLimit) || x === def[k]) { delete e[k]; } else { e[k] = x; }
     };
-    const help = paramHelp(it.port, k);
-    const cell = el("span");
-    if (inp.tagName === "INPUT" && view === "rd") {
-      // Typed: checked and kept only when good (memo.js, C.3.6 「填数超量程」).
-      cell.appendChild(memoCell(inp, "par|" + it.id + "|" + k, () => (libEdits[it.id] || {})[k] ?? def[k] ?? "", keep));
-    } else {
-      inp.onchange = () => keep(inp.value);
-      cell.appendChild(inp);
-    }
-    if (help) { inp.title = help; }
+    const help = paramHelp(it.port, k) || undefined, src = (LIMIT_SOURCE[it.id] || {})[k];
+    const opts = libParamOptions(it, k, now);
+    const field = opts
+      ? html`<select data-libparam=${it.id + "." + k} title=${help} disabled=${off} value=${String(now)}
+          onChange=${e => { keep(e.currentTarget.value); after(); }}>${opts.map(([v, t]) => html`<option value=${v}>${t}</option>`)}</select>`
+      : html`<${MemoInput} mkey=${"par|" + it.id + "|" + k} get=${() => (libEdits[it.id] || {})[k] ?? def[k] ?? ""} set=${keep}
+          onGood=${after} data-libparam=${it.id + "." + k} title=${help} disabled=${off}/>`;
     // The crystal cards' Start / Stop sits beside the parameter that sets what it does (decision 166).
-    if (INLINE_START[it.id] === k) {
-      if (it.id === "rtc.lsemargin") { inp.onchange = () => { keep(inp.value); renderRight(); }; }
-      cell.appendChild(libItemStart([it.id], it.id === "rtc.lsemargin" && lseChosenDrv() !== "all" ? T("lse.set") : undefined));
-    }
-    // Where a limit's default comes from, said beside it (decision 164).
-    const src = (LIMIT_SOURCE[it.id] || {})[k];
-    if (src) { cell.appendChild(el("div", "hint", T(src))); }
-    box.appendChild(cell);
-  }
+    const start = INLINE_START[it.id] === k ? html`<${LibItemStart} ids=${[it.id]}
+      label=${it.id === "rtc.lsemargin" && lseChosenDrv() !== "all" ? T("lse.set") : undefined}/>` : null;
+    return [html`<span class="pl">${paramLabel(it, k)}</span>`,
+      html`<span>${field}${start}${src ? html`<div class="hint">${T(src)}</div>` : null}</span>`];
+  })}</div>`;
   // The margin card says which drive the board is on, above its parameters (decision 166).
-  if (it.id === "rtc.lsemargin") {
-    const wrap = el("div");
-    wrap.append(lseCurrentLine(), box);
-    return wrap;
-  }
-  return box;
+  return it.id === "rtc.lsemargin" ? html`<div><${LseCurrentLine}/>${box}</div>` : box;
+}
+
+// The [value, label] pairs a parameter is picked from: a fixed list (ptitems Choices), or the
+// list the board states (pt.caps limits=); null when it is typed.
+function libParamOptions(it, k, now) {
+  const ch = (it.choices || {})[k];
+  if (ch) { return ch.map(v => [v, choiceLabel(k, v)]); }
+  const p = (state.ports || []).find(x => x.name === it.port);
+  const en = p && p.limits && p.limits[k] && p.limits[k].enum;
+  if (!en || !en.length) { return null; }
+  const note = (PARAM_VALUE_NOTE[it.port] || {})[k] || {};
+  const out = en.map(v => [v, note[v] || valueCN(v)]);
+  if (now !== "" && !en.includes(String(now))) { out.push([String(now), String(now)]); }
+  return out;
 }
 
 // Cards whose Start / Stop is drawn beside this parameter, not in the card header.
@@ -313,13 +281,6 @@ const LIMIT_SOURCE = {
   "dout.load": { drop_max: "dio.src.drop_max" },
 };
 
-// A parameter kept on the PC with a fixed list of values (ptitems Choices).
-function choiceField(k, values, value) {
-  const s = el("select");
-  for (const v of values) { s.appendChild(new Option(choiceLabel(k, v), v)); }
-  s.value = String(value);
-  return s;
-}
 // The crystal frequency's minutes: 0 once, -1 until stopped (decision 162).
 function choiceLabel(k, v) {
   if (k === "drv") { return v === "all" ? T("lse.drv.all") : lseDrvName(v); }
@@ -329,25 +290,6 @@ function choiceLabel(k, v) {
   return T("shell.dur.min", { n: v });
 }
 
-// A parameter the board states as a list (pt.caps limits=) is picked from it,
-// anything else typed. blank, when given, is the value an empty choice leaves.
-function paramField(port, k, value, blank) {
-  const p = (state.ports || []).find(x => x.name === port);
-  const en = p && p.limits && p.limits[k] && p.limits[k].enum;
-  if (!en || !en.length) {
-    const i = el("input"); i.value = value;
-    if (blank !== undefined) { i.placeholder = blank; }
-    return i;
-  }
-  const s = el("select");
-  if (blank !== undefined) { s.appendChild(new Option(T("param.default_opt", { v: blank }), "")); }
-  const note = (PARAM_VALUE_NOTE[port] || {})[k] || {};
-  for (const v of en) { s.appendChild(new Option(note[v] || valueCN(v), v)); }
-  if (value !== "" && !en.includes(String(value))) { s.appendChild(new Option(String(value), String(value))); }
-  s.value = String(value);
-  return s;
-}
-
 // A criterion without its field name: the 预期 column (decision 113).
 function expectCN(port, c) { return checkCN(port, Object.assign({}, c, { field: "" })).replace("", "").trim(); }
 
@@ -355,7 +297,8 @@ function expectCN(port, c) { return checkCN(port, Object.assign({}, c, { field: 
 // run. The board's other reported fields follow with an empty 预期 (decision 116).
 // plain drops 结果: a sub-test's card shows no measured values (decision 125).
 // peer, when given, keeps only the criteria that peer runs (a configuration card).
-function libCritTable(it, st, plain, peer) {
+// cls is added to the root (a card's 说明 parts).
+function LibCritTable({ it, st, plain, peer, cls }) {
   const rows = [], judged = new Set();
   const done = (st && st.checks) || [];
   for (const cr of it.criteria || []) {
@@ -376,68 +319,60 @@ function libCritTable(it, st, plain, peer) {
   if (st && !st.live) {
     for (const [k, v] of st.values || []) { if (!judged.has(k)) { rows.push([fieldLabel(it.port, k), "", { raw: v }]); } }
   }
-  if (!rows.length) { return el("div", "hint", it.live || it.watch_s ? "" : T("shell.item.crit_none")); }
-  const t = el("table", "crit");
-  const hr = el("tr");
-  for (const k of ["shell.item.col.item", "shell.item.col.want", "shell.item.col.got"].slice(0, plain ? 2 : 3)) { hr.appendChild(el("th", null, T(k))); }
-  t.appendChild(hr);
-  for (const [name, want, r] of rows) {
-    const tr = el("tr", r && r.raw === undefined ? (r.pass ? "ok" : "bad") : "");
-    tr.appendChild(el("td", null, name));
-    tr.appendChild(el("td", null, want));
-    if (plain) { t.appendChild(tr); continue; }
-    const got = !r ? "" : r.raw !== undefined ? valueCN(r.raw) : r.missing ? "❌ " + T("ui.failCN.3")
-      : r.absent ? "✅ " + T("ui.check.absent")
-      : (r.pass ? "✅ " : "❌ ") + (r.got === "" ? T("ui.failCN.3") : checkGot(r.check, r.got));
-    tr.appendChild(el("td", "mono", got));
-    t.appendChild(tr);
-  }
-  return t;
+  if (!rows.length) { return html`<div class=${"hint" + (cls || "")}>${it.live || it.watch_s ? "" : T("shell.item.crit_none")}</div>`; }
+  const got = r => !r ? "" : r.raw !== undefined ? valueCN(r.raw) : r.missing ? "❌ " + T("ui.failCN.3")
+    : r.absent ? "✅ " + T("ui.check.absent")
+    : (r.pass ? "✅ " : "❌ ") + (r.got === "" ? T("ui.failCN.3") : checkGot(r.check, r.got));
+  return html`<table class=${"crit" + (cls || "")}><tbody>
+    <tr>${["shell.item.col.item", "shell.item.col.want", "shell.item.col.got"].slice(0, plain ? 2 : 3).map(k => html`<th>${T(k)}</th>`)}</tr>
+    ${rows.map(([name, want, r]) => html`<tr class=${r && r.raw === undefined ? (r.pass ? "ok" : "bad") : ""}>
+      <td>${name}</td><td>${want}</td>${plain ? null : html`<td class="mono">${got(r)}</td>`}</tr>`)}
+  </tbody></table>`;
 }
 
-// The right half of a card: the criteria table, then what went wrong.
-function libResult(it) {
-  const st = libState(it.id);
-  const box = el("div");
-  const now = st && libTimedNow(it, st);
-  if (now) { box.appendChild(now); }
-  // Only the picked peer's criteria, as on a configuration card.
-  box.appendChild(LSE_CARDS[it.id] ? LSE_CARDS[it.id](it, st) : libCritTable(it, st, false, itemPeer["rd|" + it.id] || defaultPeer(it)));
-  // An analyser opens its window from the card before any run (decision 171).
-  if (!st) {
-    box.appendChild(ANAWIN_CARDS[it.id] ? ANAWIN_CARDS[it.id](it, null) : el("div", "hint", T("shell.item.empty")));
-    return box;
-  }
-  if (st.running) { box.appendChild(el("div", "hint", T("lib.res.running"))); }
-  if (st.answer) {
-    const a = st.answer === "yes" ? T("lib.res.yes") : st.answer === "no" ? T("lib.res.no") : st.answer;
-    box.appendChild(el("div", null, T("lib.res.answer", { a })));
-  }
-  if (st.live) { box.appendChild(libLive(it, st)); }
-  if (st.drop) { box.appendChild(libDrop(st.drop)); }
-  if (st.din_walk) { box.appendChild(libDinWalk(st.din_walk)); }
+// An item's result: timed rounds and criteria above the live session, the rest below.
+function LibResultHead({ it, st }) {
+  const Lse = LSE_CARDS[it.id], Win = ANAWIN_CARDS[it.id];
+  const a = st && st.answer;
+  return [
+    st ? html`<${LibTimedNow} it=${it} st=${st}/>` : null,
+    // Only the picked peer's criteria, as on a configuration card.
+    Lse ? html`<${Lse} it=${it} st=${st}/>` : html`<${LibCritTable} it=${it} st=${st} plain=${false} peer=${itemPeer["rd|" + it.id] || defaultPeer(it)}/>`,
+    // An analyser opens its window from the card before any run (decision 171).
+    !st ? (Win ? html`<${Win} it=${it} st=${null}/>` : html`<div class="hint">${T("shell.item.empty")}</div>`) : null,
+    st && st.running ? html`<div class="hint">${T("lib.res.running")}</div>` : null,
+    a ? html`<div>${T("lib.res.answer", { a: a === "yes" ? T("lib.res.yes") : a === "no" ? T("lib.res.no") : a })}</div>` : null,
+  ];
+}
+
+function LibResultTail({ it, st }) {
   // On loop=ctrl ports the counts ride the control port, not this one (decision 9).
   const p = (state.ports || []).find(x => x.name === it.port);
-  if (p && p.loop === "ctrl" && !st.live && (st.values || []).some(([k]) => k === "seq" || k === "rx" || k === "miss")) {
-    box.appendChild(el("div", "hint", T("lib.res.ctrl_counts"))).dataset.ctrlcounts = it.id;
-  }
-  // Below the table: each failed criterion said as a sentence.
-  for (const r of st.checks || []) {
-    if (!r.pass) { box.appendChild(el("div", "chk bad", "❌ " + failCN(it.port, r))); }
-  }
-  // A watched session's event frames, as the board wrote them (decision 105).
-  if ((st.events || []).length) {
-    box.appendChild(el("div", "sub", T("lib.res.events", { n: st.events.length })));
-    const pre = el("pre", "mono events", st.events.join("\n"));
-    pre.dataset.events = it.id;
-    box.appendChild(pre);
-  }
-  if (st.rounds > 1 && !st.round) { box.appendChild(el("div", "hint", T("lib.res.rounds", { n: st.rounds }))); }
-  // A multi-channel item's reasons are on its channels' pills (decision 129).
-  if (st.reason && !(st.chans && st.chans.length)) { box.appendChild(el("div", "hint", st.reason)); }
-  if (st.detail) { box.appendChild(el("div", "hint mono", T("lib.res.detail", { detail: st.detail }))); }
-  if (st.outcome === "RECORDED") { box.appendChild(el("div", "hint", T("lib.res.recorded"))); }
-  return box;
+  const ctrl = p && p.loop === "ctrl" && !st.live && (st.values || []).some(([k]) => k === "seq" || k === "rx" || k === "miss");
+  return [
+    st.drop ? html`<${LibDrop} d=${st.drop}/>` : null,
+    st.din_walk ? html`<${LibDinWalk} d=${st.din_walk}/>` : null,
+    ctrl ? html`<div class="hint" data-ctrlcounts=${it.id}>${T("lib.res.ctrl_counts")}</div>` : null,
+    // Below the table: each failed criterion said as a sentence.
+    (st.checks || []).filter(r => !r.pass).map(r => html`<div class="chk bad">${"❌ " + failCN(it.port, r)}</div>`),
+    // A watched session's event frames, as the board wrote them (decision 105).
+    (st.events || []).length ? [html`<div class="sub">${T("lib.res.events", { n: st.events.length })}</div>`,
+      html`<pre class="mono events" data-events=${it.id}>${st.events.join(String.fromCharCode(10))}</pre>`] : null,
+    st.rounds > 1 && !st.round ? html`<div class="hint">${T("lib.res.rounds", { n: st.rounds })}</div>` : null,
+    // A multi-channel item's reasons are on its channels' pills (decision 129).
+    st.reason && !(st.chans && st.chans.length) ? html`<div class="hint">${st.reason}</div>` : null,
+    st.detail ? html`<div class="hint mono">${T("lib.res.detail", { detail: st.detail })}</div>` : null,
+    st.outcome === "RECORDED" ? html`<div class="hint">${T("lib.res.recorded")}</div>` : null,
+  ];
+}
+
+function LibResult({ it }) {
+  const st = libState(it.id);
+  return html`<div>
+    <${LibResultHead} it=${it} st=${st}/>
+    ${st && st.live ? html`<${LibLive} it=${it} st=${st}/>` : null}
+    ${st ? html`<${LibResultTail} it=${it} st=${st}/>` : null}
+  </div>`;
 }
 
 // The crystal page's two cards, recorded only (decision 160, PORTTOOL-FLOW.md
@@ -445,39 +380,25 @@ function libResult(it) {
 const LSE_DRV = { low: "lse.drv.low", mlow: "lse.drv.mlow", mhigh: "lse.drv.mhigh", high: "lse.drv.high" };
 const lseGet = (vals, k) => { const f = (vals || []).find(([x]) => x === k); return f ? f[1] : ""; };
 
-function lseTable(head, rows) {
-  const t = el("table", "crit"), hr = el("tr");
-  for (const h of head) { hr.appendChild(el("th", null, h)); }
-  t.appendChild(hr);
-  for (const r of rows) {
-    const tr = el("tr");
-    for (const c of r) { tr.appendChild(el("td", "mono", c)); }
-    t.appendChild(tr);
-  }
-  return t;
-}
+const LseTable = ({ head, rows }) => html`<table class="crit"><tbody>
+  <tr>${head.map(h => html`<th>${h}</th>`)}</tr>
+  ${rows.map(r => html`<tr>${r.map(c => html`<td class="mono">${c}</td>`)}</tr>`)}
+</tbody></table>`;
 
 // Frequency, deviation and window; with minutes, the run's spread too. The
 // HSE error is in every ppm and cancels out of the drift, so both are only
 // recorded; a stopped crystal or a missed capture fails it (decision 162).
-function lseFreqCard(it, st) {
-  const box = el("div"), v = (st && st.values) || [];
-  box.dataset.lse = "freq";
-  if (v.length && lseGet(v, "ready") !== "1") {
-    box.appendChild(el("div", "chk bad", T("lse.freq.off")));
-  } else if (lseGet(v, "error")) {
-    box.appendChild(el("div", "chk bad", T("lse.error", { e: lseGet(v, "error") })));
-  } else if (v.length) {
-    box.appendChild(lseTable([T("shell.item.col.item"), T("shell.item.col.got")], [
-      [T("lse.freq.hz"), lseGet(v, "hz")], [T("lse.freq.ppm"), lseGet(v, "ppm")], [T("lse.freq.ms"), lseGet(v, "ms")]]));
-  }
-  const lf = st && st.lse_freq;
-  if (lf && lf.minutes !== 0 && lf.count) {
-    box.appendChild(lseRunTable(lf, st.running));
-    if ((lf.series || []).length > 1) { box.appendChild(lseLine(lf.series)); }
-  }
-  box.appendChild(el("div", "hint", T("lse.freq.note")));
-  return box;
+function LseFreqCard({ st }) {
+  const v = (st && st.values) || [], lf = st && st.lse_freq;
+  return html`<div data-lse="freq">
+    ${v.length && lseGet(v, "ready") !== "1" ? html`<div class="chk bad">${T("lse.freq.off")}</div>`
+      : lseGet(v, "error") ? html`<div class="chk bad">${T("lse.error", { e: lseGet(v, "error") })}</div>`
+      : v.length ? html`<${LseTable} head=${[T("shell.item.col.item"), T("shell.item.col.got")]} rows=${[
+        [T("lse.freq.hz"), lseGet(v, "hz")], [T("lse.freq.ppm"), lseGet(v, "ppm")], [T("lse.freq.ms"), lseGet(v, "ms")]]}/>` : null}
+    ${lf && lf.minutes !== 0 && lf.count ? [html`<${LseRunTable} lf=${lf} running=${st.running}/>`,
+      (lf.series || []).length > 1 ? html`<${LseLine} series=${lf.series}/>` : null] : null}
+    <div class="hint">${T("lse.freq.note")}</div>
+  </div>`;
 }
 
 // A parameter's value as the card has it: typed, else the default ("" = cleared, not judged).
@@ -489,7 +410,7 @@ function libVal(id, k) {
 // 项目 / 预期 / 结果 for a timed run, expectations from the card's settings; a
 // result is marked when it meets or breaks its limit (decision 164).
 // The drift is judged when a timed run has measured to its end, so it is not marked while running.
-function lseRunTable(lf, running) {
+function LseRunTable({ lf, running }) {
   const f = x => x.toFixed(2);
   const timed = lf.minutes > 0;
   const ppmMax = libVal("rtc.lsefreq", "ppm_max"), driftMax = libVal("rtc.lsefreq", "drift_max");
@@ -506,26 +427,18 @@ function lseRunTable(lf, running) {
     rows.push([T("lse.run.drift"), driftMax === "" ? T("lse.exp.unjudged") : T("lse.exp.drift", { max: driftMax }), f(lf.drift),
       driftMax === "" || running ? null : lf.drift <= Number(driftMax)]);
   }
-  const t = el("table", "crit");
-  const hr = el("tr");
-  for (const k of ["shell.item.col.item", "shell.item.col.want", "shell.item.col.got"]) { hr.appendChild(el("th", null, T(k))); }
-  t.appendChild(hr);
-  for (const [name, want, got, ok] of rows) {
-    const tr = el("tr", ok === null ? "" : (ok ? "ok" : "bad"));
-    tr.appendChild(el("td", null, name));
-    tr.appendChild(el("td", null, want));
-    tr.appendChild(el("td", "mono", (ok === null ? "" : ok ? "✅ " : "❌ ") + got));
-    t.appendChild(tr);
-  }
-  t.dataset.lse = "run";
-  return t;
+  return html`<table class="crit" data-lse="run"><tbody>
+    <tr>${["shell.item.col.item", "shell.item.col.want", "shell.item.col.got"].map(k => html`<th>${T(k)}</th>`)}</tr>
+    ${rows.map(([name, want, got, ok]) => html`<tr class=${ok === null ? "" : (ok ? "ok" : "bad")}>
+      <td>${name}</td><td>${want}</td><td class="mono">${(ok === null ? "" : ok ? "✅ " : "❌ ") + got}</td></tr>`)}
+  </tbody></table>`;
 }
 
 // ppm against time: a fixed 70 px, at most one point per pixel column (the
 // series is averaged down), and a y-range of at least +-1 ppm around the data
 // so a flat series is a centred line, not a degenerate one.
-function lseLine(series) {
-  const W = 260, H = 70, NS = "http://www.w3.org/2000/svg";
+function LseLine({ series }) {
+  const W = 260, H = 70;
   let ys = series;
   if (ys.length > W) {
     const step = ys.length / W;
@@ -537,55 +450,41 @@ function lseLine(series) {
   const dmin = Math.min(...series), dmax = Math.max(...series);
   const mid = (dmin + dmax) / 2, half = Math.max((dmax - dmin) / 2, 1);
   const lo = mid - half, hi = mid + half, span = hi - lo;
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-  svg.setAttribute("width", W); svg.setAttribute("height", H);
-  svg.dataset.lse = "line";
   const pts = ys.map((y, i) => (i * W / (ys.length - 1)).toFixed(1) + "," + (H - 4 - (y - lo) * (H - 8) / span).toFixed(1));
-  const pl = document.createElementNS(NS, "polyline");
-  pl.setAttribute("points", pts.join(" "));
-  pl.setAttribute("fill", "none"); pl.setAttribute("stroke", "currentColor"); pl.setAttribute("stroke-width", "1.5");
-  svg.appendChild(pl);
-  const box = el("div", "lseline");
-  box.appendChild(svg);
-  box.appendChild(el("div", "hint", T("lse.run.axis", { lo: lo.toFixed(1), hi: hi.toFixed(1) })));
-  return box;
+  return html`<div class="lseline">
+    <svg viewBox=${"0 0 " + W + " " + H} width=${W} height=${H} data-lse="line">
+      <polyline points=${pts.join(" ")} fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    <div class="hint">${T("lse.run.axis", { lo: lo.toFixed(1), hi: hi.toFixed(1) })}</div>
+  </div>`;
 }
 
 // One row per drive that was restarted, and where the run is (decision 166).
 // The verdict is the server's: every mlow restart must start within start_ms_max.
-function lseMarginCard(it, st) {
-  const box = el("div"), lm = st && st.lse_margin;
-  box.dataset.lse = "margin";
-  if (!lm) { return box; }
+function LseMarginCard({ st }) {
+  const lm = st && st.lse_margin;
+  if (!lm) { return html`<div data-lse="margin"></div>`; }
   // What this run was set to (the dropdown and fields as they are now).
   const lim = lm.limit === undefined || lm.limit === null ? T("lse.ms.nolimit") : T("lse.ms.limit", { max: lm.limit });
   const drvSet = libVal("rtc.lsemargin", "drv") || "all";
-  const set = el("div", "hint", T("lse.margin.settings", { drv: drvSet === "all" ? T("lse.drv.all") : lseDrvName(drvSet),
-    count: libVal("rtc.lsemargin", "count") || "1", limit: lim }));
-  set.dataset.lsesettings = "1";
-  box.appendChild(set);
-  if (st.running && lm.rounds > 0) {
-    const p = el("div", "hint", T(lm.single ? "lse.margin.progress1" : "lse.margin.progress", { round: lm.round, rounds: lm.rounds }));
-    p.dataset.lseprogress = "1";
-    box.appendChild(p);
-  }
   const f = x => (Math.round(x * 100) / 100).toFixed(2);
   const rows = (lm.drives || []).map(r => [lseDrvName(r.drv), String(r.runs), String(r.started), String(r.failed),
     r.started ? r.min_ms + " / " + r.max_ms + " / " + Math.round(r.avg_ms) : "—",
     r.ppm_n ? f(r.min_ppm) + " / " + f(r.max_ppm) + " / " + f(r.avg_ppm) : "—"]);
-  box.appendChild(lseTable([T("lse.col.drv"), T("lse.col.times"), T("lse.col.started"), T("lse.col.failed"), T("lse.col.ms3"), T("lse.col.ppm3")], rows));
-  if (lm.skipped) { box.appendChild(el("div", "chk bad", T("lse.margin.skipped"))); }
   // What the verdict rests on: the slowest mlow restart against the limit.
   const ml = (lm.drives || []).find(r => r.drv === "mlow");
-  const basis = el("div", "hint", ml ? T("lse.margin.basis", { max: ml.started ? ml.max_ms : "—", limit: lim }) : T("lse.margin.basis_none"));
-  basis.dataset.lsebasis = "1";
-  box.appendChild(basis);
-  if (!lm.single && ml) { box.appendChild(el("div", "hint", T("lse.margin.extra"))); }
-  return box;
+  return html`<div data-lse="margin">
+    <div class="hint" data-lsesettings="1">${T("lse.margin.settings", { drv: drvSet === "all" ? T("lse.drv.all") : lseDrvName(drvSet),
+      count: libVal("rtc.lsemargin", "count") || "1", limit: lim })}</div>
+    ${st.running && lm.rounds > 0 ? html`<div class="hint" data-lseprogress="1">${
+      T(lm.single ? "lse.margin.progress1" : "lse.margin.progress", { round: lm.round, rounds: lm.rounds })}</div>` : null}
+    <${LseTable} head=${[T("lse.col.drv"), T("lse.col.times"), T("lse.col.started"), T("lse.col.failed"), T("lse.col.ms3"), T("lse.col.ppm3")]} rows=${rows}/>
+    ${lm.skipped ? html`<div class="chk bad">${T("lse.margin.skipped")}</div>` : null}
+    <div class="hint" data-lsebasis="1">${ml ? T("lse.margin.basis", { max: ml.started ? ml.max_ms : "—", limit: lim }) : T("lse.margin.basis_none")}</div>
+    ${!lm.single && ml ? html`<div class="hint">${T("lse.margin.extra")}</div>` : null}
+  </div>`;
 }
 
-const LSE_CARDS = { "rtc.lsefreq": lseFreqCard, "rtc.lsemargin": lseMarginCard };
+const LSE_CARDS = { "rtc.lsefreq": LseFreqCard, "rtc.lsemargin": LseMarginCard };
 const lseDrvName = d => (d && LSE_DRV[d] ? T(LSE_DRV[d]) : (d || "?"));
 
 /* ---- the drive the board is on, and the way back to the factory one (decision 166) ---- */
@@ -623,72 +522,61 @@ async function lseRestore() {
   await lseRead();
 }
 
-function lseCurrentLine() {
+function LseCurrentLine() {
   const key = (rdVisit ? rdVisit.tag : "") + "|" + (state.connected ? state.port : "");
   if (state.connected && lseDrv.key !== key && !lseDrv.busy) { lseDrv.key = key; lseRead(); }
-  const row = el("div", "row");
-  const cur = el("span", null, T("lse.cur", { drv: lseDrv.drv ? lseDrvName(lseDrv.drv) : T("lse.cur.unknown") }));
-  cur.dataset.lsecur = lseDrv.drv;
-  const b = el("button", null, T("lse.restore")); b.dataset.lserestore = "1";
   // Follows the dropdown: with 全部 the run ends on mlow by itself; with one level this is the way back.
-  b.className = "warnbtn";
-  b.disabled = !lseDrv.drv || lseDrv.drv === "mlow";   // only the board's current drive decides
-  b.onclick = lseRestore;
-  row.append(cur, b);
-  return row;
+  return html`<div class="row">
+    <span data-lsecur=${lseDrv.drv}>${T("lse.cur", { drv: lseDrv.drv ? lseDrvName(lseDrv.drv) : T("lse.cur.unknown") })}</span>
+    <button class="warnbtn" data-lserestore="1" disabled=${!lseDrv.drv || lseDrv.drv === "mlow"} onClick=${lseRestore}>${T("lse.restore")}</button>
+  </div>`;
 }
 
 // Port list: the port's verdict from the last run of its items.
-function libPortBadge(port) {
+function LibPortBadge({ port }) {
   const v = (libData.ports || {})[port];
-  if (!v) { return el("span"); }
-  const b = el("span", "pv " + v, T({ pass: "lib.pv.pass", fail: "lib.pv.fail", unjudged: "lib.pv.unjudged" }[v] || "lib.pv.unjudged"));
-  b.dataset.portverdict = v;
-  return b;
+  if (!v) { return html`<span></span>`; }
+  return html`<span class=${"pv " + v} data-portverdict=${v}>${T({ pass: "lib.pv.pass", fail: "lib.pv.fail", unjudged: "lib.pv.unjudged" }[v] || "lib.pv.unjudged")}</span>`;
 }
 
-// What the board reads now, under a question the board answers.
-function libAskNow(box, q) {
-  const now = box.querySelector('[data-ask="now"]'), dw = (libState(q.item) || {}).din_walk;
-  if (now) { now.textContent = dw && dw.now ? T("lib.ask.din_now", { v: dinBitsText(dw.now) }) : ""; }
-}
+// The question box lives outside the cards, its own Preact window (decision 207):
+// each poll patches it, what is being typed stays.
+let libAskTyped = "";   // the number typed for the question on screen
 
-// The question box lives outside the cards: they are redrawn every poll and
-// would wipe what is being typed (same reason as #meterask in index.html).
-function libDrawAsk() {
-  let box = $("#libask");
-  const q = libData.ask;
-  if (!q) { if (box) { box.hidden = true; } libAskShown = 0; return; }
-  if (q.id === libAskShown && box && !box.hidden) { libAskNow(box, q); return; }
-  libAskShown = q.id;
-  if (!box) { box = el("div"); box.id = "libask"; box.className = "handbox"; document.body.appendChild(box); }
-  box.hidden = false;
-  box.textContent = "";
-  box.appendChild(el("b", null, "🍍 " + q.text));
-  if (q.hint) { box.appendChild(el("div", "hint", q.hint)); }
-  if (q.prompt) { box.appendChild(el("div", "hint", T("lib.ask.plan_prompt", { text: q.prompt }))); }
-  const row = el("div", "row");
+function LibAsk({ q }) {
   const send = async body => {
     const j = await api("/api/ask", Object.assign({ id: q.id }, body));
     if (j.error) { showMessage(j.error, true); return; }
-    libAskShown = 0; box.hidden = true; libRefresh();
+    libAskShown = 0; $("#libask").hidden = true; libRefresh();
   };
+  const dw = (libState(q.item) || {}).din_walk;
+  let row;
   if (q.kind === "wait") {
-    // Nothing to type: the board's reading ends the question (decision 128).
-    const now = el("div", "mono"); now.dataset.ask = "now"; box.appendChild(now); libAskNow(box, q);
+    row = null;
   } else if (q.kind === "yes_no") {
-    const y = el("button", "primary", T("lib.ask.yes")); y.dataset.ask = "yes"; y.onclick = () => send({ yes: true });
-    const n = el("button", null, T("lib.ask.no")); n.dataset.ask = "no"; n.onclick = () => send({ yes: false });
-    row.appendChild(y); row.appendChild(n);
+    row = [html`<button class="primary" data-ask="yes" onClick=${() => send({ yes: true })}>${T("lib.ask.yes")}</button>`,
+      html`<button data-ask="no" onClick=${() => send({ yes: false })}>${T("lib.ask.no")}</button>`];
   } else {
-    const v = el("input"); v.type = "number"; v.step = "any"; v.dataset.ask = "value";
-    row.appendChild(v);
-    if (q.unit) { row.appendChild(el("span", "hint", q.unit)); }
-    const ok = el("button", "primary", T("lib.ask.ok")); ok.dataset.ask = "ok";
-    ok.onclick = () => send({ value: v.value });
-    row.appendChild(ok);
+    row = [html`<input type="number" step="any" data-ask="value" value=${libAskTyped} onInput=${e => { libAskTyped = e.currentTarget.value; }}/>`,
+      q.unit ? html`<span class="hint">${q.unit}</span>` : null,
+      html`<button class="primary" data-ask="ok" onClick=${() => send({ value: libAskTyped })}>${T("lib.ask.ok")}</button>`];
   }
-  const stop = el("button", null, T("lib.stop")); stop.dataset.ask = "stop"; stop.onclick = () => send({ stop: true });
-  row.appendChild(stop);
-  box.appendChild(row);
+  return [
+    html`<b>${"🍍 " + q.text}</b>`,
+    q.hint ? html`<div class="hint">${q.hint}</div>` : null,
+    q.prompt ? html`<div class="hint">${T("lib.ask.plan_prompt", { text: q.prompt })}</div>` : null,
+    // Nothing to type: the board's reading ends the question (decision 128).
+    q.kind === "wait" ? html`<div class="mono" data-ask="now">${dw && dw.now ? T("lib.ask.din_now", { v: dinBitsText(dw.now) }) : ""}</div>` : null,
+    html`<div class="row">${row}<button data-ask="stop" onClick=${() => send({ stop: true })}>${T("lib.stop")}</button></div>`,
+  ];
+}
+
+function libDrawAsk() {
+  let box = $("#libask");
+  const q = libData.ask;
+  if (!q && !box) { return; }
+  if (!box) { box = document.createElement("div"); box.id = "libask"; box.className = "handbox"; document.body.appendChild(box); }
+  if (!q) { box.hidden = true; libAskShown = 0; pvRender(null, box); return; }
+  if (q.id !== libAskShown) { libAskShown = q.id; libAskTyped = ""; box.hidden = false; }
+  pvRender(html`<${LibAsk} key=${q.id} q=${q}/>`, box);
 }

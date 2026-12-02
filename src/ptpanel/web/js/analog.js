@@ -108,13 +108,11 @@ function anaFitPointsFor(it, view) {
 
 // A test point on a fit point only checks the residual: said, not refused
 // (decision 107).
-function anaOverlapNote(it, view, pts) {
-  const fit = anaFitPointsFor(it, view);
-  const same = pts.filter(v => fit.some(f => Math.abs(f - v) < 1e-9));
-  const w = el("div", "ptwarn"); w.dataset.anaOverlap = it.id;
-  w.hidden = !same.length;
-  if (same.length) { w.textContent = "⚠️ " + T("ana.points_overlap", { pts: same.join(", "), unit: anaInfo(it).unit }); }
-  return w;
+function AnaOverlapNote({ it, v }) {
+  const fit = anaFitPointsFor(it, v);
+  const same = anaPoints(it, v).filter(x => fit.some(f => Math.abs(f - x) < 1e-9));
+  return html`<div class="ptwarn" data-ana-overlap=${it.id} hidden=${!same.length}>${
+    same.length ? "⚠️ " + T("ana.points_overlap", { pts: same.join(", "), unit: anaInfo(it).unit }) : ""}</div>`;
 }
 
 // What R&D's Start sends for a read / output item: the typed points, or none
@@ -134,27 +132,21 @@ function anaKbOpts(ch) {
 // The channel's range block (decision 136): in R&D with the range picker (it
 // is the per-UID registration, decision 102), elsewhere a read-only summary
 // that opens to the same block.
-function anaRangeRow(it, view) {
+function AnaRangeRow({ it, v }) {
   const c = anaInfo(it), ch = anaChannel(it);
-  if (view !== "rd") { return [rngSummary(ch, c, anaKbOpts(ch))]; }
-  return [rngBlock(ch, c, Object.assign({ select: anaRangeSelect(it) }, anaKbOpts(ch)))];
+  if (v !== "rd") { return html`<${RngSummary} ch=${ch} c=${c} opts=${anaKbOpts(ch)}/>`; }
+  return html`<${RngBlock} ch=${ch} c=${c} opts=${anaKbOpts(ch)} select=${html`<${AnaRangeSelect} it=${it}/>`}/>`;
 }
 
 // Whether this board's ranges were registered or are the default.
-function anaRangeHint() {
-  return el("div", "hint", T(anaState.registered ? "ana.range_registered" : "ana.range_default", { uid: anaState.uid || "-" }));
-}
+const AnaRangeHint = () => html`<div class="hint">${T(anaState.registered ? "ana.range_registered" : "ana.range_default", { uid: anaState.uid || "-" })}</div>`;
 
 // The range picker: changing it registers the range for this board's UID.
-function anaRangeSelect(it) {
+// Preact, so a redraw while it is open leaves it open (decision 207).
+function AnaRangeSelect({ it }) {
   const c = anaInfo(it), ch = anaChannel(it);
-  const sel = el("select"); sel.dataset.range = ch;
-  for (const s of c.specs || []) {
-    const o = el("option", null, anaRangeName(s.id) + (s.default ? T("rng.default_mark") : ""));
-    o.value = s.id; o.selected = s.id === c.range; sel.appendChild(o);
-  }
-  sel.onchange = async () => {
-    const j = await api("/api/analog/ranges", { ranges: { [ch]: sel.value } });
+  const pick = async e => {
+    const j = await api("/api/analog/ranges", { ranges: { [ch]: e.currentTarget.value } });
     if (j.error) { showMessage(j.error, true); return; }
     anaState = j;
     // The unit and full scale changed: old points and results no longer apply.
@@ -169,93 +161,69 @@ function anaRangeSelect(it) {
     }
     anaRedraw();
   };
-  sel.disabled = !!(typeof anaCardBusy !== "undefined" && anaCardBusy)
+  const off = !!(typeof anaCardBusy !== "undefined" && anaCardBusy)
     || (typeof libRunning === "function" && libRunning() && !(typeof rdOnlyCard === "function" && rdOnlyCard()));
-  return sel;
+  return html`<select data-range=${ch} value=${c.range} disabled=${off} onChange=${pick}>${(c.specs || []).map(s =>
+    html`<option value=${s.id}>${anaRangeName(s.id) + (s.default ? T("rng.default_mark") : "")}</option>`)}</select>`;
 }
 
-function anaParams(it, view) {
+// The item card's range and points, a Preact piece (decision 207).
+function AnaParams({ it, v, locked }) {
   anaLoad(false);
-  const box = el("div");
   const c = anaInfo(it);
-  if (!c) { box.appendChild(el("div", "hint", T("ana.loading"))); return box; }
-  for (const n of anaRangeRow(it, view)) { box.appendChild(n); }
-  if (view === "rd") { box.appendChild(anaRangeHint()); }
-
-  const pr = el("label", null, T(anaIsCal(it) ? "ana.cal_points" : "ana.test_points", { unit: c.unit }) + " ");
-  const inp = el("input"); inp.dataset.anaPoints = it.id; inp.style.width = "200px";
+  if (!c) { return html`<div><div class="hint">${T("ana.loading")}</div></div>`; }
+  const cfg = typeof isCfgView === "function" && isCfgView(v);
   // Checked as typed; a bad list stays red and is neither kept nor sent (memo.js).
-  const cfg = typeof isCfgView === "function" && isCfgView(view);
-  pr.appendChild(memoCell(inp, "pts|" + it.id, () => anaPointsText(it, view), x => { if (!cfg) { anaPtsText[it.id] = x; } }));
-  inp.onchange = () => {
-    if (inp.classList.contains("badcell")) { return; }
-    if (cfg) { cfgSetPoints(view, it, anaParse(inp.value)); return; }
-    anaRedraw();
-  };
-  box.appendChild(pr);
-  box.appendChild(el("div", "hint", T("ana.points_rule")));
-  if (!anaIsCal(it)) { box.appendChild(anaOverlapNote(it, view, anaPoints(it, view))); }
-  return box;
+  const good = x => { if (cfg) { cfgSetPoints(v, it, anaParse(x)); return; } anaRedraw(); };
+  return html`<div>
+    <${AnaRangeRow} it=${it} v=${v}/>
+    ${v === "rd" ? html`<${AnaRangeHint}/>` : null}
+    <label>${T(anaIsCal(it) ? "ana.cal_points" : "ana.test_points", { unit: c.unit }) + " "}<${MemoInput} mkey=${"pts|" + it.id}
+      get=${() => anaPointsText(it, v)} set=${x => { if (!cfg) { anaPtsText[it.id] = x; } }} onGood=${good}
+      data-ana-points=${it.id} style="width:200px" disabled=${locked}/></label>
+    <div class="hint">${T("ana.points_rule")}</div>
+    ${anaIsCal(it) ? null : html`<${AnaOverlapNote} it=${it} v=${v}/>`}
+  </div>`;
 }
 
 // ---- result ----------------------------------------------------------------
 
-function anaKbLine(label, v, unit, none) {
-  const d = el("div");
-  d.appendChild(el("span", "sub", label + " "));
-  d.appendChild(el("span", null, v ? T("ana.kb", { k: v.k.toFixed(5), b: v.b.toFixed(4), unit }) : none));
-  return d;
-}
+const AnaKbLine = ({ label, v, unit, none, board }) => html`<div data-ana-board=${board}>
+  <span class="sub">${label + " "}</span><span>${v ? T("ana.kb", { k: v.k.toFixed(5), b: v.b.toFixed(4), unit }) : none}</span></div>`;
 
 const ANA_BOARD = { ok: "ana.board.ok", blank: "ana.board.blank", corrupt: "ana.board.corrupt",
   other: "ana.board.other", unread: "ana.board.unread" };
 
-function anaCalLines(it) {
-  const box = el("div");
+function AnaCalLines({ it }) {
   const c = anaInfo(it), ch = anaChannel(it);
-  if (!c) { return box; }
-  const local = (anaState.local || {})[ch];
-  box.appendChild(anaKbLine(T("ana.local"), local, local ? local.unit : c.unit,
-                            anaState.sim ? T("ana.local_sim") : T("ana.none")));
-  const bc = anaState.board || {};
-  const onBoard = (bc.ch || {})[ch];
-  box.appendChild(anaKbLine(T("ana.onboard"), onBoard, c.unit,
-                            bc.why ? bc.why : T(ANA_BOARD[bc.state] || ANA_BOARD.unread)));
-  box.lastChild.dataset.anaBoard = bc.state || "unread";
-  return box;
+  if (!c) { return html`<div></div>`; }
+  const local = (anaState.local || {})[ch], bc = anaState.board || {};
+  return html`<div>
+    <${AnaKbLine} label=${T("ana.local")} v=${local} unit=${local ? local.unit : c.unit} none=${anaState.sim ? T("ana.local_sim") : T("ana.none")}/>
+    <${AnaKbLine} label=${T("ana.onboard")} v=${(bc.ch || {})[ch]} unit=${c.unit}
+      none=${bc.why ? bc.why : T(ANA_BOARD[bc.state] || ANA_BOARD.unread)} board=${bc.state || "unread"}/>
+  </div>`;
 }
 
-function anaResult(it, view) {
+function AnaResult({ it }) {
   anaLoad(false);
-  const box = el("div");
   const c = anaInfo(it);
-  if (anaIsCal(it)) {
-    const r = anaRes[it.id];
-    if (r && r.note) { box.appendChild(el("div", "msg" + (r.bad ? " bad" : ""), r.note)); }
-    if (r && r.rows && r.rows.length) { box.appendChild(anaCalTable(r, c)); }
-    if (r && r.fit) { box.appendChild(anaFitBox(r.fit)); }
-    if (!r || (!r.rows && !r.note)) { box.appendChild(el("div", "hint", T("ana.cal_empty"))); }
-    box.appendChild(anaCalLines(it));
-    box.appendChild(anaButtons(it));
-  } else {
-    box.appendChild(anaReadBox(it));
-    box.appendChild(anaCalLines(it));
-  }
-  return box;
+  if (!anaIsCal(it)) { return html`<div><${AnaReadBox} it=${it}/><${AnaCalLines} it=${it}/></div>`; }
+  const r = anaRes[it.id];
+  return html`<div>
+    ${r && r.note ? html`<div class=${"msg" + (r.bad ? " bad" : "")}>${r.note}</div>` : null}
+    ${r && r.rows && r.rows.length ? anaCalTable(r, c) : null}
+    ${r && r.fit ? html`<${AnaFitBox} f=${r.fit}/>` : null}
+    ${!r || (!r.rows && !r.note) ? html`<div class="hint">${T("ana.cal_empty")}</div>` : null}
+    <${AnaCalLines} it=${it}/>
+    <${AnaButtons} it=${it}/>
+  </div>`;
 }
 
-function anaGrid(head, rows) {
-  const grid = el("div", "rowgrid");
-  const h = el("div", "gridrow hd2");
-  for (const t of head) { h.appendChild(el("span", "c", t)); }
-  grid.appendChild(h);
-  for (const cells of rows) {
-    const line = el("div", "gridrow");
-    for (const [txt, cls] of cells) { line.appendChild(el("span", "c" + (cls ? " " + cls : ""), txt)); }
-    grid.appendChild(line);
-  }
-  return grid;
-}
+const anaGrid = (head, rows) => html`<div class="rowgrid">
+  <div class="gridrow hd2">${head.map(t => html`<span class="c">${t}</span>`)}</div>
+  ${rows.map(cells => html`<div class="gridrow">${cells.map(([txt, cls]) => html`<span class=${"c" + (cls ? " " + cls : "")}>${txt}</span>`)}</div>`)}
+</div>`;
 
 function anaCalTable(r, c) {
   const u = c ? c.unit : "";
@@ -264,32 +232,27 @@ function anaCalTable(r, c) {
 }
 
 // The regression and the final k, b; the residual is shown, never judged (decision 99).
-function anaFitBox(f) {
-  const box = el("div", "fitbox");
-  if (!f.known) { box.appendChild(el("div", "msg bad", T("ana.fit_failed", { why: f.why || "" }))); return box; }
+function AnaFitBox({ f }) {
+  if (!f.known) { return html`<div class="fitbox"><div class="msg bad">${T("ana.fit_failed", { why: f.why || "" })}</div></div>`; }
   const u = f.unit;
-  box.appendChild(el("div", "calkb", T("ui.fitBox.final", { k: f.fit.gain.toFixed(5), b: f.fit.offset.toFixed(4), unit: u })));
-  box.appendChild(calPlot(f.points, f.fit, u, T("ana.axis.nominal", { u }), T("ana.axis.measured", { u })));
-  box.appendChild(el("div", "sub", T("ana.residual", {
-    r: anaFmt(Math.abs(f.fit.max_residual), u), unit: u, pct: f.residual_pct_fs.toFixed(3) })));
-  // A gain far from 1 is never stored (decision 106): most likely unsoldered jumpers.
-  if (f.refuse) { const n = el("div", "msg bad", f.refuse); n.dataset.anaRefuse = "1"; box.appendChild(n); }
-  return box;
+  return html`<div class="fitbox">
+    <div class="calkb">${T("ui.fitBox.final", { k: f.fit.gain.toFixed(5), b: f.fit.offset.toFixed(4), unit: u })}</div>
+    <${CalPlot} pts=${f.points} f=${f.fit} unit=${u} xName=${T("ana.axis.nominal", { u })} yName=${T("ana.axis.measured", { u })}/>
+    <div class="sub">${T("ana.residual", { r: anaFmt(Math.abs(f.fit.max_residual), u), unit: u, pct: f.residual_pct_fs.toFixed(3) })}</div>
+    ${/* a gain far from 1 is never stored (decision 106) */ f.refuse ? html`<div class="msg bad" data-ana-refuse="1">${f.refuse}</div>` : null}
+  </div>`;
 }
 
 // A read / output item's result as the server's item runner left it
 // (GET /api/lib: states[id].analog, PORTTOOL-FLOW.md C.3.6).
-function anaReadBox(it) {
-  const box = el("div");
+function AnaReadBox({ it }) {
   const st = typeof libState === "function" ? libState(it.id) : null;
-  if (!st) { box.appendChild(el("div", "hint", T("ana.read_empty"))); return box; }
+  if (!st) { return html`<div><div class="hint">${T("ana.read_empty")}</div></div>`; }
   if (st.code === "not_calibrated") {
-    const n = el("div", "msg bad", T("ana.not_calibrated_run", { why: st.detail || "" }));
-    n.dataset.anaVerdict = "uncalibrated";
-    box.appendChild(n);
-    return box;
+    return html`<div><div class="msg bad" data-ana-verdict="uncalibrated">${T("ana.not_calibrated_run", { why: st.detail || "" })}</div></div>`;
   }
   const a = st.analog;
+  let grid = null;
   if (a && a.rows && a.rows.length) {
     const u = a.unit;
     // Raw, converted, reference and deviation per point (decision 108 「输出值显示」).
@@ -301,115 +264,99 @@ function anaReadBox(it) {
     const dev = p => [typeof p.dev === "number" ? p.dev.toFixed(2) : T("ana.skipped"),
                       p.pass === true ? "hit" : p.pass === false ? "wrong" : ""];
     const devHead = tol === undefined ? T("ana.col.dev_pct") : T("ana.col.dev_lim", { tol });
-    box.appendChild(ao
+    grid = ao
       ? anaGrid([T("ana.col.raw_ao"), T("ana.col.cal_ao", { u }), T(refHead, { u }), devHead],
           a.rows.map(p => [[raw(p)], [anaFmt(p.set, u)], [p.got === null || p.got === undefined ? T("ana.skipped") : anaFmt(p.got, u)], dev(p)]))
       : anaGrid([T("ana.col.point_set", { u }), T("ana.col.raw_ai"), T("ana.col.conv_ai", { u }), T(refHead, { u }), devHead],
           a.rows.map(p => [[anaFmt(p.set, u)], [raw(p)], [anaFmt(p.shown, u)],
-                           [p.got === null || p.got === undefined ? T("ana.skipped") : anaFmt(p.got, u)], dev(p)])));
+                           [p.got === null || p.got === undefined ? T("ana.skipped") : anaFmt(p.got, u)], dev(p)]));
   }
-  if (st.running) { box.appendChild(el("div", "hint", T("lib.res.running"))); }
-  if (a && (st.outcome === "PASS" || st.outcome === "FAIL")) {
-    const pass = st.outcome === "PASS";
-    const lim = anaLimit(it).check || {};
-    const v = el("div", "msg" + (pass ? "" : " bad"),
-                 T(pass ? "ana.pass" : "ana.fail", { tol: lim.max, fs: a.full_scale, unit: a.unit }));
-    v.dataset.anaVerdict = pass ? "pass" : "fail";
-    box.appendChild(v);
-  }
-  if (a) { box.appendChild(el("div", "sub", T("ana.used_kb", { r: anaRangeName(a.range), k: a.k.toFixed(5), b: a.b.toFixed(4) }))); }
-  // The reference board gave the reference value with its own formula.
-  if (a && a.ref_ch) {
-    box.appendChild(el("div", "sub", T("ana.used_kb_ref", { ch: a.ref_ch, r: anaRangeName(a.ref_range), k: a.ref_k.toFixed(5), b: (a.ref_b || 0).toFixed(4) })));
-  }
-  if (st.reason) { box.appendChild(el("div", "hint", st.reason)); }
-  if (st.detail) { box.appendChild(el("div", "hint mono", T("lib.res.detail", { detail: st.detail }))); }
-  return box;
+  const judged = a && (st.outcome === "PASS" || st.outcome === "FAIL"), pass = st.outcome === "PASS";
+  return html`<div>
+    ${grid}
+    ${st.running ? html`<div class="hint">${T("lib.res.running")}</div>` : null}
+    ${judged ? html`<div class=${"msg" + (pass ? "" : " bad")} data-ana-verdict=${pass ? "pass" : "fail"}>${
+      T(pass ? "ana.pass" : "ana.fail", { tol: (anaLimit(it).check || {}).max, fs: a.full_scale, unit: a.unit })}</div>` : null}
+    ${a ? html`<div class="sub">${T("ana.used_kb", { r: anaRangeName(a.range), k: a.k.toFixed(5), b: a.b.toFixed(4) })}</div>` : null}
+    ${a && a.ref_ch ? html`<div class="sub">${T("ana.used_kb_ref", { ch: a.ref_ch, r: anaRangeName(a.ref_range), k: a.ref_k.toFixed(5), b: (a.ref_b || 0).toFixed(4) })}</div>` : null}
+    ${st.reason ? html`<div class="hint">${st.reason}</div>` : null}
+    ${st.detail ? html`<div class="hint mono">${T("lib.res.detail", { detail: st.detail })}</div>` : null}
+  </div>`;
 }
 
 // 存到本地 and 烧进板子: always shown, disabled with the reason (decision 97, C.3.2).
-function anaButtons(it) {
+function AnaButtons({ it }) {
   const ch = anaChannel(it);
   const r = anaRes[it.id];
   const fitted = r && r.fit && r.fit.known;
-  const row = el("div", "row");
-
-  const sv = el("button", null, T("ana.store")); sv.dataset.anaStore = it.id;
   const storeWhy = !fitted ? T("ana.why.no_fit") : r.fit.refuse || (anaState && anaState.store_why) || "";
-  sv.disabled = !!storeWhy || !!(anaBtn.store && anaBtn.store.busy);
-  sv.onclick = async () => {
+  const burnWhy = (anaState && anaState.burn_why) || "";
+  const store = async () => {
     anaBtn.store = { busy: true, note: T("ana.storing") }; anaRedraw();
     const j = await api("/api/cal/store", { channel: ch, points: r.points });
     if (j.state) { anaState = j.state; }
-    anaBtn.store = { busy: false, ok: !j.error,
-                     note: j.error || T("ana.stored", { archive: j.stored.archive }) };
+    anaBtn.store = { busy: false, ok: !j.error, note: j.error || T("ana.stored", { archive: j.stored.archive }) };
     anaRedraw();
   };
-  row.appendChild(sv);
-
-  const bn = el("button", null, T("ana.burn")); bn.dataset.anaBurn = it.id;
-  const burnWhy = (anaState && anaState.burn_why) || "";
-  bn.disabled = !!burnWhy || !!(anaBtn.burn && anaBtn.burn.busy);
-  bn.onclick = async () => {
+  const burn = async () => {
     anaBtn.burn = { busy: true, note: T("ui.cal.burning") }; anaRedraw();
     const j = await api("/api/cal/burn", {});
     anaBtn.burn = { busy: false, ok: !j.error, note: j.error || j.done };
     anaLoad(true);
     anaRedraw();
   };
-  row.appendChild(bn);
-
-  const box = el("div");
-  box.appendChild(row);
-  for (const [k, why, key] of [["store", storeWhy, "ana.why.store"], ["burn", burnWhy, "ana.why.burn"]]) {
-    const b = anaBtn[k];
-    const text = (b && b.note) || (why ? T(key, { why }) : "");
-    if (!text) { continue; }
-    const n = el("div", "tgtres" + (b && !b.busy && b.note ? (b.ok ? " ok" : " bad") : ""), text);
-    n.dataset.anaWhy = k;
-    box.appendChild(n);
-  }
-  return box;
+  return html`<div>
+    <div class="row">
+      <button data-ana-store=${it.id} disabled=${!!storeWhy || !!(anaBtn.store && anaBtn.store.busy)} onClick=${store}>${T("ana.store")}</button>
+      <button data-ana-burn=${it.id} disabled=${!!burnWhy || !!(anaBtn.burn && anaBtn.burn.busy)} onClick=${burn}>${T("ana.burn")}</button>
+    </div>
+    ${[["store", storeWhy, "ana.why.store"], ["burn", burnWhy, "ana.why.burn"]].map(([k, why, key]) => {
+      const b = anaBtn[k];
+      const text = (b && b.note) || (why ? T(key, { why }) : "");
+      return text ? html`<div class=${"tgtres" + (b && !b.busy && b.note ? (b.ok ? " ok" : " bad") : "")} data-ana-why=${k}>${text}</div>` : null;
+    })}
+  </div>`;
 }
 
 // The calibration card's pill: a walk has no pass / fail, only fitted or not
 // (decision 99).
 function anaPill(it) {
   const r = anaRes[it.id];
-  if (anaWalking === it.id) { return el("span", "pill run", T("lib.o.running")); }
-  if (!r) { return el("span", "pill", T("shell.item.notrun")); }
-  if (r.fit && r.fit.known) { return el("span", "pill rec", T("ana.pill.fitted")); }
-  if (r.stopped) { return el("span", "pill skip", T("lib.o.stopped")); }
-  return el("span", "pill fail", T("lib.o.error"));
+  const pill = (cls, t) => html`<span class=${"pill" + cls}>${t}</span>`;
+  if (anaWalking === it.id) { return pill(" run", T("lib.o.running")); }
+  if (!r) { return pill("", T("shell.item.notrun")); }
+  if (r.fit && r.fit.known) { return pill(" rec", T("ana.pill.fitted")); }
+  if (r.stopped) { return pill(" skip", T("lib.o.stopped")); }
+  return pill(" fail", T("lib.o.error"));
 }
 
 // ---- calibration walk: a person at the meter or the source ----------------
 
 async function anaWalkAI(it, pts, c) {
   const n = it.channel;
-  await run("pt.stop all");
+  await run("pt.stop ain");
   await run("pt.start ain ch=" + n + " period=200");
-  if (!await waitForNewFrames("ain", 1, 8000)) { await run("pt.stop all"); return { note: T("ana.no_frames"), bad: true }; }
+  if (!await waitForNewFrames("ain", 1, 8000)) { await run("pt.stop ain"); return { note: T("ana.no_frames"), bad: true }; }
   const rows = [];
   for (let i = 0; i < pts.length; i++) {
     const typed = await askMeter(T("ana.ask_ai", { ch: anaChannel(it), i: i + 1, n: pts.length, v: pts[i], unit: c.unit }),
                                  c.unit, T("ana.ask_ai_hint", { frames: ANA_FRAMES }));
-    if (typed === null) { await run("pt.stop all"); return { rows, stopped: true }; }
+    if (typed === null) { await run("pt.stop ain"); return { rows, stopped: true }; }
     const raw = await aicalSampleRaw(n, ANA_FRAMES);
     const got = typed === "" ? null : Number(typed);
     rows.push({ set: pts[i], raw, got: (got === null || !isFinite(got)) ? null : got });
     anaRes[it.id] = { rows }; anaRedraw();
   }
-  await run("pt.stop all");
+  await run("pt.stop ain");
   return { rows };
 }
 
 // Calibration drives the nominal itself: the board's k, b are what is being found.
 async function anaWalkAO(it, pts, c) {
   const n = it.channel;
-  await run("pt.stop all");
+  await run("pt.stop aout");
   await run("pt.start aout ch=" + n + " mv=" + n + ":0 period=500");
-  if (!await waitForNewFrames("aout", 1, 8000)) { await run("pt.stop all"); return { note: T("ana.no_frames"), bad: true }; }
+  if (!await waitForNewFrames("aout", 1, 8000)) { await run("pt.stop aout"); return { note: T("ana.no_frames"), bad: true }; }
   const rows = [];
   for (let i = 0; i < pts.length; i++) {
     const mv = anaAoMV(pts[i], c);
@@ -425,7 +372,7 @@ async function anaWalkAO(it, pts, c) {
     anaRes[it.id] = { rows }; anaRedraw();
   }
   await run("pt.set aout mv=" + n + ":0");
-  await run("pt.stop all");
+  await run("pt.stop aout");
   return { rows, stopped: rows.length < pts.length };
 }
 
@@ -459,8 +406,8 @@ async function anaRun(it, view) {
 }
 
 for (const id of ["ain.read1", "ain.read2", "aout.out1", "aout.out2"]) {
-  ITEM_BODIES[id] = { params: anaParams, result: anaResult, crit: anaCrit };
+  ITEM_BODIES[id] = { result: AnaResult, crit: anaCrit };
 }
 for (const id of ["ain.cal1", "ain.cal2", "aout.cal1", "aout.cal2"]) {
-  ITEM_BODIES[id] = { params: anaParams, result: anaResult, crit: anaCrit, run: anaRun, pill: anaPill };
+  ITEM_BODIES[id] = { result: AnaResult, crit: anaCrit, run: anaRun, pill: anaPill };
 }

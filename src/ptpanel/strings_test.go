@@ -62,12 +62,19 @@ func indexFrom(src []rune, i int, p string) int {
 	return i + len([]rune(string(src[i:])[:j]))
 }
 
-// jsStrings returns every string and template literal, skipping comments and regexes.
+// jsStrings returns every string and template literal, skipping comments and
+// regexes; a template's ${...} parts are scanned too (htm nests templates, js/pv.js).
 func jsStrings(file, s string) []literal {
-	src := []rune(s)
 	var out []literal
-	prev := ""
-	for i, n := 0, len(src); i < n; {
+	scanJS(file, []rune(s), 0, false, &out)
+	return out
+}
+
+// scanJS reads code from i; in a ${...} part it stops after the closing brace
+// and returns the index past it.
+func scanJS(file string, src []rune, i int, inExpr bool, out *[]literal) int {
+	prev, depth := "", 0
+	for n := len(src); i < n; {
 		c := src[i]
 		if hasPrefixAt(src, i, "//") {
 			if j := indexFrom(src, i, "\n"); j >= 0 {
@@ -81,7 +88,32 @@ func jsStrings(file, s string) []literal {
 			i = indexFrom(src, i, "*/") + 2
 			continue
 		}
-		if c == '\'' || c == '"' || c == '`' {
+		if inExpr && c == '{' {
+			depth++
+		}
+		if inExpr && c == '}' {
+			if depth == 0 {
+				return i + 1
+			}
+			depth--
+		}
+		if c == '`' {
+			j := i + 1
+			for src[j] != '`' {
+				switch {
+				case src[j] == '\\':
+					j += 2
+				case hasPrefixAt(src, j, "${"):
+					j = scanJS(file, src, j+2, true, out)
+				default:
+					j++
+				}
+			}
+			*out = append(*out, literal{file, lineAt(src, i), string(src[i+1 : j])})
+			prev, i = "x", j+1
+			continue
+		}
+		if c == '\'' || c == '"' {
 			j := i + 1
 			for src[j] != c {
 				if src[j] == '\\' {
@@ -90,7 +122,7 @@ func jsStrings(file, s string) []literal {
 					j++
 				}
 			}
-			out = append(out, literal{file, lineAt(src, i), string(src[i+1 : j])})
+			*out = append(*out, literal{file, lineAt(src, i), string(src[i+1 : j])})
 			prev, i = "x", j+1
 			continue
 		}
@@ -118,7 +150,7 @@ func jsStrings(file, s string) []literal {
 		}
 		i++
 	}
-	return out
+	return i
 }
 
 // goStrings returns every Go string or rune literal, skipping comments.

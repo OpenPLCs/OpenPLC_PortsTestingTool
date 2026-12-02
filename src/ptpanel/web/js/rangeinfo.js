@@ -18,103 +18,72 @@ const rngNum = (v, d) => Number(v).toFixed(d);
 // "rd|AO1" for the R&D card, "ref|AO1" for the reference-board page.
 const rngOpen = {};
 
-// opts: {range: the range to show (default registered), select: the range
-// picker or null for read-only, toggle: false to always show the details
+// opts: {range: the range to show (default registered), select: true when the
+// caller places a range picker (RngBlock), else read-only, toggle: false to always show the details
 // (the configuration summary opens to it), kb: {k, b} on the board or null, calRange:
 // the range the local archive was calibrated on, why: why there is no k, b,
 // cannot: why the reference board cannot test this channel, the gate's words}.
-function rngBlock(ch, c, opts) {
+// The block; select is the caller's range picker (a vnode) in its header, else the range name.
+function RngBlock({ ch, c, opts, select }) {
+  const [, bump] = useState(0);
+  const s = rngSpec(c, opts.range), p = rngParts(ch, c, Object.assign({}, opts, { select: !!select }), () => bump(n => n + 1));
+  return html`<div class="rngblk" data-rng=${ch}>
+    <div class="row">${p.head}${select || html`<b>${s ? anaRangeName(s.id) : "-"}</b>`}${p.tail}</div>
+    ${p.body}
+  </div>`;
+}
+
+// The block's pieces: header before the range, header after it, and the body.
+function rngParts(ch, c, opts, redraw) {
   const s = rngSpec(c, opts.range);
-  const box = el("div", "rngblk"); box.dataset.rng = ch;
-  const hd = el("div", "row");
-  hd.appendChild(el("b", "mono", ch));
-  hd.appendChild(el("span", "sub", T("rng.range")));
-  if (opts.select) { hd.appendChild(opts.select); } else { hd.appendChild(el("b", null, s ? anaRangeName(s.id) : "-")); }
-  if (s && s.default) { hd.appendChild(el("span", "pill", T("rng.default"))); }
-  box.appendChild(hd);
-  if (opts.cannot) { const n = el("div", "hint warn", opts.cannot); n.dataset.rngcannot = ch; box.appendChild(n); }
-  if (!s) { return box; }
+  const head = [html`<b class="mono">${ch}</b>`, html`<span class="sub">${T("rng.range")}</span>`], tail = [], body = [];
+  const out = { head, tail, body };
+  if (s && s.default) { tail.push(html`<span class="pill">${T("rng.default")}</span>`); }
+  if (opts.cannot) { body.push(html`<div class="hint warn" data-rngcannot=${ch}>${opts.cannot}</div>`); }
+  if (!s) { return out; }
   const kb = opts.kb, other = !!(kb && opts.calRange && opts.calRange !== s.id);
-
-  const tbl = el("table", "gtab rngtab");
-  const row = (key, node) => {
-    const tr = el("tr");
-    tr.appendChild(el("th", null, T(key)));
-    tr.appendChild(el("td")).appendChild(node);
-    tbl.appendChild(tr);
-  };
-  const jps = el("div");
-  for (const j of s.jumpers) { jps.appendChild(el("span", "rngjp " + (j.closed ? "on" : "off"), j.name + " " + j.state)); }
-  row("rng.jumpers", jps);
-  const f = el("div", "rngf");
-  for (const l of s.formula) { f.appendChild(el("div", "mono", l)); }
-  f.appendChild(el("div", "sub", s.note));
-  row("rng.formula", f);
-  row("rng.fs", el("span", null, T("rng.fs_v", { fs: s.fs, unit: s.unit })));
-
-  const k = kb ? rngNum(kb.k, 5) : "1", b = kb ? rngNum(kb.b, 4) : "0";
-  const cal = el("div");
-  cal.appendChild(el("span", "mono", T("ana.kb", { k, b, unit: s.unit }) + " "));
-  cal.appendChild(el("span", "pill " + (kb ? "pass" : "fail"), T(kb ? "rng.kb_board" : "rng.kb_none")));
-  if (other) {
-    cal.appendChild(el("span", "pill fail", T("rng.kb_other_range", { r: anaRangeName(opts.calRange) })));
-  }
-  if (!kb && opts.why) { cal.appendChild(el("div", "hint", opts.why)); }
-  row("rng.cal", cal);
-
-  const ao = ch.startsWith("AO");
-  const fin = el("div", "rngf");
-  fin.appendChild(el("div", "mono", ao ? T("rng.final_ao", { k, b }) : T("rng.final_ai", { k, b, unit: s.unit })));
-  if (ao) { fin.appendChild(el("div", "mono", T("rng.final_ao_dac"))); }
-  if (!kb) { fin.appendChild(el("div", "hint", T(!ao ? "rng.uncal_ai" : s.id === "v" ? "rng.uncal_ao_v" : "rng.uncal_ao_i"))); }
-  row("rng.final", fin);
-  if (s.warn) { row("rng.warn", el("span", "pill rngwarn", s.warn)); }
-  box.appendChild(tbl);
-  if (opts.toggle === false) { return box; }
-
+  const k = kb ? rngNum(kb.k, 5) : "1", b = kb ? rngNum(kb.b, 4) : "0", ao = ch.startsWith("AO");
   // Collapsed by default; the problem marks stay in the header so collapsing hides no problem.
-  const key = (opts.select ? "rd|" : "ref|") + ch;
-  const marks = el("span", "rngmarks");
-  if (!kb) { marks.appendChild(el("span", "pill fail", T("rng.kb_none"))); }
-  if (other) {
-    const m = el("span", "pill fail", T("rng.kb_other_short"));
-    m.title = T("rng.kb_other_range", { r: anaRangeName(opts.calRange) });
-    marks.appendChild(m);
-  }
-  const btn = el("button", "rngtgl"); btn.type = "button"; btn.dataset.rngtoggle = ch;
-  const show = () => {
-    const open = !!rngOpen[key];
-    tbl.hidden = !open; marks.hidden = open;
-    btn.textContent = T(open ? "rng.less" : "rng.more");
-  };
-  btn.onclick = () => { rngOpen[key] = !rngOpen[key]; show(); };
-  hd.appendChild(btn);
-  hd.appendChild(marks);
-  show();
-  return box;
+  const key = (opts.select ? "rd|" : "ref|") + ch, open = opts.toggle === false || !!rngOpen[key];
+  const row = (k2, node) => html`<tr><th>${T(k2)}</th><td>${node}</td></tr>`;
+  body.push(html`<table class="gtab rngtab" hidden=${!open}><tbody>
+    ${row("rng.jumpers", html`<div>${s.jumpers.map(j => html`<span class=${"rngjp " + (j.closed ? "on" : "off")}>${j.name + " " + j.state}</span>`)}</div>`)}
+    ${row("rng.formula", html`<div class="rngf">${s.formula.map(l => html`<div class="mono">${l}</div>`)}<div class="sub">${s.note}</div></div>`)}
+    ${row("rng.fs", html`<span>${T("rng.fs_v", { fs: s.fs, unit: s.unit })}</span>`)}
+    ${row("rng.cal", html`<div>
+      <span class="mono">${T("ana.kb", { k, b, unit: s.unit }) + " "}</span>
+      <span class=${"pill " + (kb ? "pass" : "fail")}>${T(kb ? "rng.kb_board" : "rng.kb_none")}</span>
+      ${other ? html`<span class="pill fail">${T("rng.kb_other_range", { r: anaRangeName(opts.calRange) })}</span>` : null}
+      ${!kb && opts.why ? html`<div class="hint">${opts.why}</div>` : null}</div>`)}
+    ${row("rng.final", html`<div class="rngf">
+      <div class="mono">${ao ? T("rng.final_ao", { k, b }) : T("rng.final_ai", { k, b, unit: s.unit })}</div>
+      ${ao ? html`<div class="mono">${T("rng.final_ao_dac")}</div>` : null}
+      ${!kb ? html`<div class="hint">${T(!ao ? "rng.uncal_ai" : s.id === "v" ? "rng.uncal_ao_v" : "rng.uncal_ao_i")}</div>` : null}</div>`)}
+    ${s.warn ? row("rng.warn", html`<span class="pill rngwarn">${s.warn}</span>`) : null}
+  </tbody></table>`);
+  if (opts.toggle === false) { return out; }
+  tail.push(html`<button class="rngtgl" type="button" data-rngtoggle=${ch} onClick=${() => { rngOpen[key] = !rngOpen[key]; redraw(); }}>${T(open ? "rng.less" : "rng.more")}</button>`,
+    html`<span class="rngmarks" hidden=${open}>
+      ${!kb ? html`<span class="pill fail">${T("rng.kb_none")}</span>` : null}
+      ${other ? html`<span class="pill fail" title=${T("rng.kb_other_range", { r: anaRangeName(opts.calRange) })}>${T("rng.kb_other_short")}</span>` : null}
+    </span>`);
+  return out;
 }
 
 // A configuration's read-only line: range, k, b and where they come from,
 // with the same flags as the block; opening it shows the whole block.
-function rngSummary(ch, c, opts) {
-  const s = rngSpec(c);
-  const d = el("details", "rngsum"); d.dataset.rngsum = ch;
-  const sm = el("summary");
-  sm.appendChild(el("span", null, s ? anaRangeName(s.id) + " (" + s.unit + ")" : "-"));
-  const kb = opts.kb;
-  if (kb) {
-    sm.appendChild(el("span", "mono", "  " + T("ana.kb", { k: rngNum(kb.k, 5), b: rngNum(kb.b, 4), unit: s ? s.unit : "" }) + " "));
-    sm.appendChild(el("span", "pill pass", T("rng.kb_board")));
-    // With a gate reason the mark is that reason, one sentence (Server.refCannot).
-    if (s && opts.calRange && opts.calRange !== s.id && !opts.cannot) {
-      sm.appendChild(el("span", "pill fail", T("rng.kb_other_range", { r: anaRangeName(opts.calRange) })));
-    }
-  } else {
-    sm.appendChild(el("span", "pill fail", T("rng.kb_none")));
-  }
-  // Ranges that do not match the reference board, calibrated on another range, or anything else the gate refuses on.
-  if (opts.cannot) { const n = el("span", "pill fail", opts.cannot); n.dataset.rngcannot = ch; sm.appendChild(n); }
-  d.appendChild(sm);
-  d.appendChild(rngBlock(ch, c, Object.assign({}, opts, { select: null, toggle: false })));
-  return d;
+function RngSummary({ ch, c, opts }) {
+  const s = rngSpec(c), kb = opts.kb;
+  return html`<details class="rngsum" data-rngsum=${ch}>
+    <summary>
+      <span>${s ? anaRangeName(s.id) + " (" + s.unit + ")" : "-"}</span>
+      ${kb ? [html`<span class="mono">${"  " + T("ana.kb", { k: rngNum(kb.k, 5), b: rngNum(kb.b, 4), unit: s ? s.unit : "" }) + " "}</span>`,
+        html`<span class="pill pass">${T("rng.kb_board")}</span>`,
+        // With a gate reason the mark is that reason, one sentence (Server.refCannot).
+        s && opts.calRange && opts.calRange !== s.id && !opts.cannot ? html`<span class="pill fail">${T("rng.kb_other_range", { r: anaRangeName(opts.calRange) })}</span>` : null]
+        : html`<span class="pill fail">${T("rng.kb_none")}</span>`}
+      ${opts.cannot ? html`<span class="pill fail" data-rngcannot=${ch}>${opts.cannot}</span>` : null}
+    </summary>
+    <${RngBlock} ch=${ch} c=${c} opts=${Object.assign({}, opts, { toggle: false })}/>
+  </details>`;
 }

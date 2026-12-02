@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"regexp"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -369,12 +370,32 @@ func checkPageParses(p *Page) {
 
 func main() { os.Exit(run()) }
 
+// only: the --only groups; empty runs them all.
+var only string
+
+func onlyWants(group string) bool {
+	return only == "" || slices.Contains(strings.Split(only, ","), group)
+}
+
 func run() int {
 	port := flag.String("port", "", "the board's RS232 control port, or sim")
 	show := flag.Bool("show", false, "visible browser window")
 	flag.StringVar(&wsl, "wsl", "", "run the Linux build in this WSL distribution (T4-03)")
 	guide := flag.Bool("guide", false, "take the user guide's screenshots instead of checking (needs --port sim)")
+	flag.StringVar(&only, "only", "", "run only these check groups, comma separated; list shows them")
 	flag.Parse()
+	if only == "list" {
+		for _, g := range checkGroups("sim") {
+			fmt.Printf("  %-8s %s\n", g.name, g.what)
+		}
+		return 0
+	}
+	for _, n := range strings.Split(only, ",") {
+		if n != "" && !slices.ContainsFunc(checkGroups("sim"), func(g checkGroup) bool { return g.name == n }) {
+			fmt.Fprintln(os.Stderr, "no check group "+n+" - --only list shows them")
+			return 2
+		}
+	}
 	if *guide && !isSim(*port) {
 		fmt.Fprintln(os.Stderr, "--guide needs --port sim")
 		return 2
@@ -435,7 +456,9 @@ func run() int {
 	err = try(func() {
 		page.Goto(base + "/index.html") // "/" is the line page (decision 190)
 		runChecks(page, *port)
-		checkRemembered(saved, *port)
+		if only == "" {
+			checkRemembered(saved, *port)
+		}
 		// Leave the page first so its SSE connection is dropped.
 		page.Goto("about:blank")
 	})
@@ -447,7 +470,9 @@ func run() int {
 		return 1
 	}
 
-	checkConfigsSurviveRestart(exe)
+	if only == "" {
+		checkConfigsSurviveRestart(exe)
+	}
 	restore()
 
 	Section("result")

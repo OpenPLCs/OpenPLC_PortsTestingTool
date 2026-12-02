@@ -292,6 +292,10 @@ func memoCellBad(section, key, v string, all map[string]string, caps ptproto.Cap
 			return bad(0, 1000)
 		}
 		return nil
+	case parts[0] == "dom" && len(parts) == 2: // a DO row's mode (decision 206)
+		if v == "drop" || v == "blink" {
+			return nil
+		}
 	case (parts[0] == "pwmok" && len(parts) == 2) || (parts[0] == "chk" && len(parts) == 3 && rdTables[parts[1]]):
 		if v == "0" || v == "1" {
 			return nil
@@ -334,7 +338,7 @@ func memoCellBad(section, key, v string, all map[string]string, caps ptproto.Cap
 }
 
 // rdTables are the R&D card tables a row tick belongs to (rdvisit.js).
-var rdTables = map[string]bool{"ain": true, "aout": true, "level": true, "quad": true, "drop": true, "blink": true}
+var rdTables = map[string]bool{"ain": true, "aout": true, "level": true, "quad": true, "drop": true, "blink": true, "out": true}
 
 func knownPort(port string) bool {
 	for _, p := range ptitems.Ports {

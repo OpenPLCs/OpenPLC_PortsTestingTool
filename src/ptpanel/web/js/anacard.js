@@ -23,23 +23,27 @@ function anaCardForget(port, ch) {
 const anaCalOf = (port, ch) => itemsOf("rd", port).find(it => it.id === port + ".cal" + ch);
 const anaReadOf = (port, ch) => itemsOf("rd", port).find(it => it.id === (port === "ain" ? "ain.read" : "aout.out") + ch);
 
-function anaPortCard(port) {
+// The AI / AO card, a Preact window (decision 207).
+function AnaCard({ port }) {
   anaLoad(false);
-  const p = port.port;
-  const card = el("div", "item anacard"); card.dataset.anacard = p;
-  const hd = el("div", "ih");
-  hd.appendChild(el("b", null, port.label));
-  if (p === "ain") { hd.appendChild(el("span", "sp")); hd.appendChild(anaVrefBox()); }
-  card.appendChild(hd);
-  if (p === "ain") { card.appendChild(anaVrefNotes()); }
-  if (!anaState) { card.appendChild(el("div", "hint", T("ana.loading"))); return card; }
-
-  const chans = [1, 2].filter(ch => anaCalOf(p, ch) || anaReadOf(p, ch));
-  card.appendChild(anaRangesBlock(p, chans));
-  card.appendChild(anaCalBlock(p, chans));
-  card.appendChild(anaMeasBlock(p, chans));
-  infoButton(card, hd, "port:" + p);
-  return card;
+  const p = port.port, id = "port:" + p;
+  const chans = anaState ? [1, 2].filter(ch => anaCalOf(p, ch) || anaReadOf(p, ch)) : [];
+  // 说明 only when the card hides something: the fit method, AI's noise note.
+  const info = !!anaState && (p === "ain" || chans.some(ch => anaCalOf(p, ch) && anaInfo(anaCalOf(p, ch))));
+  return html`<div class="item anacard" data-anacard=${p}>
+    <div class="ih">
+      <b>${port.label}</b>
+      ${p === "ain" || info ? html`<span class="sp"></span>` : null}
+      ${p === "ain" ? html`<${AnaVrefBox}/>` : null}
+      ${info ? html`<${InfoBtn} id=${id} redraw=${renderRight}/>` : null}
+    </div>
+    ${p === "ain" ? html`<${AnaVrefNotes}/>` : null}
+    ${!anaState ? html`<div class="hint">${T("ana.loading")}</div>` : [
+      html`<${AnaRangesBlock} p=${p} chans=${chans}/>`,
+      html`<${AnaCalBlock} p=${p} chans=${chans} info=${id}/>`,
+      html`<${AnaMeasBlock} p=${p} chans=${chans} info=${id}/>`,
+    ]}
+  </div>`;
 }
 
 /* ---------------- 基准 (decision 158) ---------------- */
@@ -64,33 +68,27 @@ function anaVrefNow() {
 }
 
 // 片内 2.5 V / 外部 on the AI card head, with the measured VREF+ beside it.
-function anaVrefBox() {
+function AnaVrefBox() {
   anaVrefLoad();
-  const box = el("span", "vrefbox"); box.dataset.vref = "ain";
-  box.appendChild(el("span", "sub", T("ana.vref.title")));
-  const cur = anaVref ? anaVref.chosen : "";
-  for (const [src, key] of [["int", "ana.vref.int"], ["ext", "ana.vref.ext"]]) {
-    const b = el("button", cur === src ? "act on" : "act", T(key)); b.dataset.vrefsrc = src;
-    if (cur === src) { b.dataset.active = "1"; }
-    b.disabled = anaVrefBusy || !anaVref || !state.connected || !!anaCardBusy;
-    b.onclick = () => anaVrefSet(src);
-    box.appendChild(b);
-  }
-  const now = anaVrefNow();
-  const mv = el("span", now && !now.ok ? "mono vrefbad" : "mono", now ? T("ana.vref.mv", { mv: now.mv }) : T("ana.vref.unread"));
-  mv.dataset.vrefmv = now ? (now.ok ? "ok" : "bad") : "";
-  box.appendChild(mv);
-  return box;
+  const cur = anaVref ? anaVref.chosen : "", now = anaVrefNow();
+  return html`<span class="vrefbox" data-vref="ain">
+    <span class="sub">${T("ana.vref.title")}</span>
+    ${[["int", "ana.vref.int"], ["ext", "ana.vref.ext"]].map(([src, key]) => html`<button class=${cur === src ? "act on" : "act"}
+      data-vrefsrc=${src} data-active=${cur === src ? "1" : undefined} disabled=${anaVrefBusy || !anaVref || !state.connected || !!anaCardBusy}
+      onClick=${() => anaVrefSet(src)}>${T(key)}</button>`)}
+    <span class=${now && !now.ok ? "mono vrefbad" : "mono"} data-vrefmv=${now ? (now.ok ? "ok" : "bad") : ""}>${
+      now ? T("ana.vref.mv", { mv: now.mv }) : T("ana.vref.unread")}</span>
+  </span>`;
 }
 
 // Under the head: what the reading or the switch said, and the wiring rule on external.
-function anaVrefNotes() {
-  const box = el("div", "vrefnotes");
+function AnaVrefNotes() {
   const now = anaVrefNow();
-  if (now && !now.ok) { box.appendChild(el("div", "hint vrefbad", T("ana.vref.bad"))).dataset.vrefbad = "1"; }
-  if (anaVref && anaVref.error) { box.appendChild(el("div", "msg bad", anaVref.error)).dataset.vreferr = "1"; }
-  if (anaVref && anaVref.chosen === "ext") { box.appendChild(el("div", "hint warn", T("ana.vref.ext_note"))); }
-  return box;
+  return html`<div class="vrefnotes">
+    ${now && !now.ok ? html`<div class="hint vrefbad" data-vrefbad="1">${T("ana.vref.bad")}</div>` : null}
+    ${anaVref && anaVref.error ? html`<div class="msg bad" data-vreferr="1">${anaVref.error}</div>` : null}
+    ${anaVref && anaVref.chosen === "ext" ? html`<div class="hint warn">${T("ana.vref.ext_note")}</div>` : null}
+  </div>`;
 }
 
 // Select first, then wire; back to internal only once the external source is off (B.4 「外部基准」).
@@ -112,133 +110,105 @@ async function anaVrefSet(src) {
 /* ---------------- 档位与换算 ---------------- */
 
 // On top of the card, each channel's range block with its picker (decision 136).
-function anaRangesBlock(p, chans) {
-  const sec = el("div", "anablk"); sec.dataset.anablk = "range";
-  const sh = el("div", "khead");
-  sh.appendChild(el("b", null, T("rng.title")));
-  sec.appendChild(sh);
-  sec.appendChild(anaRangeHint());
-  const grid = el("div", "anachans");
-  for (const ch of chans) {
-    const it = anaCalOf(p, ch) || anaReadOf(p, ch);
-    for (const n of anaRangeRow(it, "rd")) { grid.appendChild(n); }
-  }
-  sec.appendChild(grid);
-  return sec;
+function AnaRangesBlock({ p, chans }) {
+  return html`<div class="anablk" data-anablk="range">
+    <div class="khead"><b>${T("rng.title")}</b></div>
+    <${AnaRangeHint}/>
+    <div class="anachans">${chans.map(ch => html`<${AnaRangeRow} key=${ch} it=${anaCalOf(p, ch) || anaReadOf(p, ch)} v="rd"/>`)}</div>
+  </div>`;
 }
 
 /* ---------------- 1 校准 ---------------- */
 
-function anaPtsOf(it) {
-  const pts = anaParse(anaPtsText[it.id] !== undefined ? anaPtsText[it.id] : anaDefaultPoints(it));
-  const out = pts.slice(0, ANA_ROWS);
-  while (out.length < ANA_ROWS) { out.push(null); }
+// The point rows as typed, empty rows kept in place, while anaPtsText is what they made:
+// a redraw while one is cleared and typed again does not move the rows below it.
+let anaPtsRows = {};    // cal item id -> {text, rows}
+
+function anaPtsRowsOf(it) {
+  const r = anaPtsRows[it.id];
+  if (r && r.text === anaPtsText[it.id]) { return r.rows.slice(); }
+  const pts = anaParse(anaPtsText[it.id] !== undefined ? anaPtsText[it.id] : anaDefaultPoints(it)).slice(0, ANA_ROWS);
+  const out = pts.map(String);
+  while (out.length < ANA_ROWS) { out.push(""); }
   return out;
 }
 
-function anaCalBlock(p, chans) {
-  const sec = el("div", "anablk"); sec.dataset.anablk = "cal";
-  const sh = el("div", "khead");
-  sh.appendChild(el("b", null, "1  " + T("ana.blk.cal")));
-  if (p === "ain") { sh.appendChild(anaReadBtn("cal")); }
-  sh.appendChild(el("span", "sp"));
-  sec.appendChild(sh);
-  sec.appendChild(el("div", "hint", T(p === "ain" ? "ana.cal_hint_ai" : "ana.cal_hint_ao")));
-  // 记录该点 averages the running reading: none runs until this block's 开始.
-  if (p === "ain") { sec.appendChild(anaReadNote("cal")); }
-  const grid = el("div", "anachans");
-  for (const ch of chans) {
-    const it = anaCalOf(p, ch);
-    if (it) { grid.appendChild(anaCalChan(it)); }
-  }
-  sec.appendChild(grid);
-  return sec;
+function anaPtsOf(it) {
+  return anaPtsRowsOf(it).map(s => (s === "" || !isFinite(Number(s)) ? null : Number(s)));
 }
 
-function anaCalChan(it) {
+// Row i typed x: only good rows make up the list; a red cell is left out (C.3.6 「填数超量程」).
+function anaPtSet(it, i, x) {
+  const rows = anaPtsRowsOf(it);
+  rows[i] = x;
+  rows.forEach((s, j) => { if (j !== i && memoDraft[view + "#pt|" + it.id + "|" + j] !== undefined) { rows[j] = ""; } });
+  const text = rows.filter(s => s !== "").join(", ");
+  anaPtsText[it.id] = text;
+  anaPtsRows[it.id] = { text, rows };
+  if (anaCalRow[it.id]) { anaCalRow[it.id][i] = undefined; }
+  delete anaRes[it.id];
+}
+
+function AnaCalBlock({ p, chans, info }) {
+  return html`<div class="anablk" data-anablk="cal">
+    <div class="khead"><b>${"1  " + T("ana.blk.cal")}</b>${p === "ain" ? html`<${AnaReadBtn} block="cal"/>` : null}<span class="sp"></span></div>
+    <div class="hint">${T(p === "ain" ? "ana.cal_hint_ai" : "ana.cal_hint_ao")}</div>
+    ${p === "ain" ? html`<${AnaReadNote} block="cal"/>` : null}
+    <div class="anachans">${chans.map(ch => anaCalOf(p, ch) ? html`<${AnaCalChan} key=${ch} it=${anaCalOf(p, ch)} info=${info}/>` : null)}</div>
+  </div>`;
+}
+
+function AnaCalChan({ it, info }) {
   const c = anaInfo(it), u = c ? c.unit : "";
-  const box = el("div", "anachan"); box.dataset.anachan = it.id;
-  const nm = el("div", "row"); nm.appendChild(el("b", null, anaChannel(it)));
-  box.appendChild(nm);
-  if (!c) { return box; }
-  box.appendChild(el("div", "hint", anaRangeName(c.range) + " (" + c.unit + ")"));
-
-  const pts = anaPtsOf(it);
-  const rows = anaCalRow[it.id] || [];
-  const ao = it.port === "aout";
+  if (!c) { return html`<div class="anachan" data-anachan=${it.id}><div class="row"><b>${anaChannel(it)}</b></div></div>`; }
+  const pts = anaPtsOf(it), rows = anaCalRow[it.id] || [], ao = it.port === "aout";
   const act = T(ao ? "ana.cal.out" : "ana.cal.take");
-  const tbl = el("table", "gtab anapts");
-  const hr = el("tr");
-  for (const h of [T("ana.col.pt", { u }), T(ao ? "ana.col.measured_ao" : "ana.col.measured_ai"), T("ana.col.err_ref", { tol: CAL_REF_TOL_PCT }), act]) { hr.appendChild(el("th", null, h)); }
-  tbl.appendChild(hr);
-  pts.forEach((v, i) => {
-    const key = it.id + "|" + i;
-    const tr = el("tr"); tr.dataset.row = i;
-    const r = rows[i] || {};
-    const pin = el("input"); pin.className = "pt"; pin.dataset.anapt = key;
-    pin.disabled = !!anaCardBusy;
-    // Only good points make up the list; a red cell is left out (C.3.6 「填数超量程」).
-    const pcell = memoCell(pin, "pt|" + key, () => (v === null ? "" : String(v)), () => {
-      const all = [...document.querySelectorAll('[data-anapt^="' + it.id + '|"]')].filter(x => !x.classList.contains("badcell"))
-        .map(x => x.value.trim()).filter(x => x !== "");
-      anaPtsText[it.id] = all.join(", ");
-      if (anaCalRow[it.id]) { anaCalRow[it.id][i] = undefined; }
-      delete anaRes[it.id];
-    });
-    pin.onchange = () => { if (!pin.classList.contains("badcell")) { renderRight(); } };
-    tr.appendChild(el("td")).appendChild(pcell);
-
-    const got = el("td");
+  const busy = !!anaCardBusy;
+  const row = (v, i) => {
+    const key = it.id + "|" + i, r = rows[i] || {};
     let meas = null;
-    if (!ao && typeof r.raw === "number") { meas = anaNominal(r.raw, c); got.appendChild(el("b", "gotval", anaFmt(meas, u))); }
-    if (ao) {
-      const typed = el("input"); typed.className = "pt"; typed.dataset.anagot = key; typed.type = "text"; typed.inputMode = "decimal";
-      typed.disabled = !!anaCardBusy;
-      got.appendChild(memoCell(typed, "met|" + key, () => anaTyped[key], x => { anaTyped[key] = x; }));
-      typed.onchange = () => { if (!typed.classList.contains("badcell")) { renderRight(); } };
-      const t = Number(anaTyped[key]);
-      if (anaTyped[key] !== undefined && anaTyped[key] !== "" && isFinite(t)) { meas = t; }
-    }
-    tr.appendChild(got);
-    // A row with a measured value is a recorded point (decision 151).
-    if (meas !== null) { tr.classList.add("done"); tr.dataset.done = "1"; }
+    if (!ao && typeof r.raw === "number") { meas = anaNominal(r.raw, c); }
+    if (ao) { const t = Number(anaTyped[key]); if (anaTyped[key] !== undefined && anaTyped[key] !== "" && isFinite(t)) { meas = t; } }
     // Reference only: marked against ±1 % FS, never blocks 存到本地.
     const errOk = v !== null && meas !== null ? Math.abs((meas - v) / c.fs * 100) <= CAL_REF_TOL_PCT : null;
-    const err = el("td", errOk === null ? null : errOk ? "ok" : "bad",
-      errOk === null ? "" : (errOk ? "✅ " : "❌ ") + anaErrText(meas, v, c.fs));
-    err.dataset.anaerr = key;
-    tr.appendChild(err);
-
     // AI: takes the calibration block's reading; AO: outputs this point, one at
     // a time, and pressing the point in effect again cancels it (decision 151).
     const active = ao && anaActive.cal === key;
-    const b = el("button", active ? "act on" : "act", active ? T("ana.cal.out_on") : act); b.dataset.anaset = key;
-    b.disabled = v === null || !!anaCardBusy || (ao ? libRunning() && !rdLive("aout") : !anaAiOn("cal"));
-    if (!ao && !anaAiOn("cal")) { b.title = T("ana.cal_need_read"); }
-    if (active) { b.dataset.active = "1"; }
-    b.onclick = () => (active ? anaCalCancel(it) : anaCalSet(it, i, v));
-    tr.appendChild(el("td")).appendChild(b);
-    tbl.appendChild(tr);
-  });
-  box.appendChild(tbl);
-
-  const fit = el("div", "anafit");
-  const fb = el("button", null, T("ana.fit")); fb.dataset.anafit = it.id;
-  fb.disabled = !!anaCardBusy;
-  fb.onclick = () => anaFit(it);
-  fit.appendChild(fb);
-  fit.appendChild(expl(el("span", "hint", T("ana.fit_method"))));
+    // A row with a measured value is a recorded point (decision 151).
+    return html`<tr data-row=${i} class=${meas !== null ? "done" : undefined} data-done=${meas !== null ? "1" : undefined}>
+      <td><${MemoInput} mkey=${"pt|" + key} get=${() => (v === null ? "" : String(v))} set=${x => anaPtSet(it, i, x)}
+        onGood=${() => renderRight()} cls="pt" data-anapt=${key} disabled=${busy}/></td>
+      <td>${!ao && meas !== null ? html`<b class="gotval">${anaFmt(meas, u)}</b>` : null}${ao ? html`<${MemoInput} mkey=${"met|" + key}
+        get=${() => anaTyped[key]} set=${x => { anaTyped[key] = x; }} onGood=${() => renderRight()}
+        cls="pt" data-anagot=${key} type="text" inputMode="decimal" disabled=${busy}/>` : null}</td>
+      <td class=${errOk === null ? undefined : errOk ? "ok" : "bad"} data-anaerr=${key}>${errOk === null ? "" : (errOk ? "✅ " : "❌ ") + anaErrText(meas, v, c.fs)}</td>
+      <td><button class=${active ? "act on" : "act"} data-anaset=${key} data-active=${active ? "1" : undefined}
+        title=${!ao && !anaAiOn("cal") ? T("ana.cal_need_read") : undefined}
+        disabled=${v === null || busy || (ao ? libRunning() && !rdLive("aout") : !anaAiOn("cal"))}
+        onClick=${() => (active ? anaCalCancel(it) : anaCalSet(it, i, v))}>${active ? T("ana.cal.out_on") : act}</button></td>
+    </tr>`;
+  };
   const res = anaRes[it.id];
-  if (res && res.fit && res.fit.known) {
-    fit.appendChild(el("b", "calkb", T("ui.fitBox.final", { k: res.fit.fit.gain.toFixed(5), b: res.fit.fit.offset.toFixed(4), unit: res.fit.unit })));
-  }
-  box.appendChild(fit);
-  if (res && res.note) { box.appendChild(el("div", "msg" + (res.bad ? " bad" : ""), res.note)); }
-  if (res && res.fit && !res.fit.known) { box.appendChild(el("div", "msg bad", T("ana.fit_failed", { why: res.fit.why || "" }))); }
-  if (res && res.fit && res.fit.refuse) { const n = el("div", "msg bad", res.fit.refuse); n.dataset.anaRefuse = "1"; box.appendChild(n); }
-  box.appendChild(anaButtons(it));
-  box.appendChild(anaCalLines(it));
-  return box;
+  return html`<div class="anachan" data-anachan=${it.id}>
+    <div class="row"><b>${anaChannel(it)}</b></div>
+    <div class="hint">${anaRangeName(c.range) + " (" + c.unit + ")"}</div>
+    <table class="gtab anapts"><tbody>
+      <tr>${[T("ana.col.pt", { u }), T(ao ? "ana.col.measured_ao" : "ana.col.measured_ai"), T("ana.col.err_ref", { tol: CAL_REF_TOL_PCT }), act]
+        .map(h => html`<th>${h}</th>`)}</tr>
+      ${pts.map(row)}
+    </tbody></table>
+    <div class="anafit">
+      <button data-anafit=${it.id} disabled=${busy} onClick=${() => anaFit(it)}>${T("ana.fit")}</button>
+      <span class=${explCls(info, "hint")}>${T("ana.fit_method")}</span>
+      ${res && res.fit && res.fit.known ? html`<b class="calkb">${
+        T("ui.fitBox.final", { k: res.fit.fit.gain.toFixed(5), b: res.fit.fit.offset.toFixed(4), unit: res.fit.unit })}</b>` : null}
+    </div>
+    ${res && res.note ? html`<div class=${"msg" + (res.bad ? " bad" : "")}>${res.note}</div>` : null}
+    ${res && res.fit && !res.fit.known ? html`<div class="msg bad">${T("ana.fit_failed", { why: res.fit.why || "" })}</div>` : null}
+    ${res && res.fit && res.fit.refuse ? html`<div class="msg bad" data-ana-refuse="1">${res.fit.refuse}</div>` : null}
+    <${AnaButtons} it=${it}/>
+    <${AnaCalLines} it=${it}/>
+  </div>`;
 }
 
 // The calibration table's per-point reference, AI and AO alike.
@@ -335,13 +305,11 @@ function anaTickedOf(port) {
 const anaAiOn = block => !!rdLive("ain") && anaAiBlock === block;
 
 // 开始 / 停止 of one AI block; starting one ends the other first.
-function anaReadBtn(block) {
+function AnaReadBtn({ block }) {
   const on = anaAiOn(block);
-  const b = el("button", on ? "stop" : "primary", T(on ? "ana.blk_stop" : "ana.blk_start"));
-  b.dataset.anaread = block;
-  b.disabled = rdBusy || !!rdStarting || libPageBusy || !!anaCardBusy || !state.connected || (libRunning() && !rdLive("ain"));
-  b.onclick = () => anaRead(block);
-  return b;
+  return html`<button class=${on ? "stop" : "primary"} data-anaread=${block}
+    disabled=${rdBusy || !!rdStarting || libPageBusy || !!anaCardBusy || !state.connected || (libRunning() && !rdLive("ain"))}
+    onClick=${() => rdOnce("ain", () => anaRead(block))}>${T(on ? "ana.blk_stop" : "ana.blk_start")}</button>`;
 }
 
 async function anaRead(block) {
@@ -357,13 +325,11 @@ async function anaRead(block) {
 }
 
 // Said in an AI block while its reading is not running.
-function anaReadNote(block) {
-  if (anaAiOn(block) || (rdStarting && anaAiBlock === block)) { return el("span"); }
+function AnaReadNote({ block }) {
+  if (anaAiOn(block) || (rdStarting && anaAiBlock === block)) { return null; }
   const why = anaAiBlock === block ? rdReadWhy : "";
-  const n = el("div", "hint", why ? T("rd.read_failed", { why }) : T(block === "cal" ? "ana.cal_need_read" : "ana.meas_idle"));
-  n.dataset.rdnote = "ain|" + block;
-  if (block === "cal") { n.dataset.calneedread = "1"; }
-  return n;
+  return html`<div class="hint" data-rdnote=${"ain|" + block} data-calneedread=${block === "cal" ? "1" : undefined}>${
+    why ? T("rd.read_failed", { why }) : T(block === "cal" ? "ana.cal_need_read" : "ana.meas_idle")}</div>`;
 }
 
 // The board's k, b the session read at its start (decision 151).
@@ -386,106 +352,86 @@ function anaRefs(port) {
   return out;
 }
 
-function anaMeasBlock(p, chans) {
-  const sec = el("div", "anablk"); sec.dataset.anablk = "meas";
-  const sh = el("div", "khead");
-  sh.appendChild(el("b", null, "2  " + T("ana.blk.meas")));
-  sh.appendChild(p === "aout" ? anaOutBtn() : anaReadBtn("meas"));
-  sh.appendChild(el("span", "sp"));
-  sec.appendChild(sh);
-  sec.appendChild(el("div", "hint", T(p === "ain" ? "ana.meas_hint_ai" : "ana.meas_hint_ao")));
-  if (p === "ain") { sec.appendChild(anaReadNote("meas")); }
+function AnaMeasBlock({ p, chans, info }) {
   // The AI session belongs to this block only while it reads for it.
   const lv = p === "ain" && !anaAiOn("meas") ? null : rdLive(p);
-  if (lv) { sec.appendChild(el("div", "hint", T("lib.live.frames", { n: lv.frames }))).dataset.frames = String(lv.frames); }
-
   const tol = liveTol(p, 1);
   const devHead = tol === undefined ? T("ana.col.dev_pct") : T("ana.col.dev_lim", { tol });
   const heads = p === "ain"
     ? [T("ana.col.ch"), T("ana.col.kb"), T("lib.live.col.raw_ai"), T("ana.col.conv"), T("ana.col.target_ai"), devHead, T("lib.live.col.match")]
     : [T("ana.col.ch"), T("ana.col.kb"), T("ana.col.target"), T("ana.col.board_out"), T("ana.col.actual"), devHead, T("lib.live.col.match")];
-  const tbl = el("table", "gtab anameas");
-  const hr = el("tr");
-  for (const h of heads) { hr.appendChild(el("th", null, h)); }
-  tbl.appendChild(hr);
-  for (const ch of chans) {
-    const it = anaReadOf(p, ch);
-    if (it) { tbl.appendChild(anaMeasRow(it, lv)); }
-  }
-  sec.appendChild(tbl);
-  // The board's k, b were fitted on the internal reference (PORTTOOL-FLOW.md C.3.6 「AI 换算」).
-  if (p === "ain" && anaVref && anaVref.chosen === "ext") { sec.appendChild(el("div", "hint vrefbad", T("ana.conv_ext"))).dataset.convext = "1"; }
-  if (p === "ain") { sec.appendChild(anaNoiseBlock(chans)); }
+  const notes = [];
   for (const a of (lv && lv.analog) || []) {
-    if (!a.unit) { sec.appendChild(el("div", "hint", T("lib.live.no_range"))); break; }
-    if (!a.calibrated) { sec.appendChild(el("div", "hint", T("lib.live.not_cal", { ch: (p === "ain" ? "AI" : "AO") + a.ch }))); }
+    if (!a.unit) { notes.push(html`<div class="hint">${T("lib.live.no_range")}</div>`); break; }
+    if (!a.calibrated) { notes.push(html`<div class="hint">${T("lib.live.not_cal", { ch: (p === "ain" ? "AI" : "AO") + a.ch })}</div>`); }
   }
   // The last round's per-channel results, once the session has ended.
   const st = rdState(p), sit = (catalog.items || []).find(x => x.id === RD_SESSION[p].id);
-  if (st && !st.running && sit && (st.chans || []).length) {
-    const d = el("div", "anares"); d.dataset.item = sit.id; d.appendChild(libPill(sit)); sec.appendChild(d);
-  }
-  return sec;
+  return html`<div class="anablk" data-anablk="meas">
+    <div class="khead"><b>${"2  " + T("ana.blk.meas")}</b>${p === "aout" ? html`<${AnaOutBtn}/>` : html`<${AnaReadBtn} block="meas"/>`}<span class="sp"></span></div>
+    <div class="hint">${T(p === "ain" ? "ana.meas_hint_ai" : "ana.meas_hint_ao")}</div>
+    ${p === "ain" ? html`<${AnaReadNote} block="meas"/>` : null}
+    ${lv ? html`<div class="hint" data-frames=${String(lv.frames)}>${T("lib.live.frames", { n: lv.frames })}</div>` : null}
+    <table class="gtab anameas"><tbody>
+      <tr>${heads.map(h => html`<th>${h}</th>`)}</tr>
+      ${chans.map(ch => anaReadOf(p, ch) ? html`<${AnaMeasRow} key=${ch} it=${anaReadOf(p, ch)} lv=${lv}/>` : null)}
+    </tbody></table>
+    ${p === "ain" && anaVref && anaVref.chosen === "ext" ? html`<div class="hint vrefbad" data-convext="1">${T("ana.conv_ext")}</div>` : null}
+    ${p === "ain" ? html`<${AnaNoise} chans=${chans} info=${info}/>` : null}
+    ${notes}
+    ${st && !st.running && sit && (st.chans || []).length
+      ? html`<div class="anares" data-item=${sit.id}><${LibPill} it=${sit}/></div>` : null}
+  </div>`;
 }
 
-function anaMeasRow(it, lv) {
+function AnaMeasRow({ it, lv }) {
   const c = anaInfo(it), u = c ? c.unit : "";
   const ch = it.channel, ao = it.port === "aout";
   const a = ((lv && lv.analog) || []).find(x => x.ch === ch) || {};
   const r = ((lv && lv.ref) || []).find(x => x.ch === ch);
-  const tr = el("tr"); tr.dataset.item = it.id;
-  tr.appendChild(el("td", "mono", anaChannel(it)));
-  tr.appendChild(el("td", "mono", anaKbText(a, lv))).dataset.anakb = String(ch);
-
-  const tgt = el("input"); tgt.className = "pt"; tgt.type = "text"; tgt.inputMode = "decimal"; tgt.dataset.anatarget = it.id;
   const def = anaParse(anaDefaultPoints(it))[0];
-  if (def !== undefined) { tgt.placeholder = String(def); }
-  const ttd = el("td");
-  ttd.appendChild(memoCell(tgt, "tgt|" + it.id, () => anaTarget[it.id], x => { anaTarget[it.id] = x; }));
-  ttd.appendChild(el("span", "hint", " " + u));
   // Typed any time; a good value goes out at once (decision 151): AI's is the
   // reference the reading is judged against, AO's is output again.
-  tgt.addEventListener("input", () => {
-    if (tgt.classList.contains("badcell")) { return; }
-    if (!ao) { rdRef("ain", "", ch, anaTarget[it.id] ?? ""); return; }
-    if (rdLive("aout") && anaTarget[it.id] !== undefined && anaTarget[it.id] !== "") { anaOutOne(ch); }
-  });
-
+  const sendTarget = x => {
+    if (!ao) { rdRef("ain", "", ch, x); return; }
+    if (rdLive("aout") && x !== "") { anaOutOne(ch); }
+  };
+  const target = html`<td><${MemoInput} mkey=${"tgt|" + it.id} get=${() => anaTarget[it.id]} set=${x => { anaTarget[it.id] = x; }}
+    live=${true} onGood=${sendTarget} cls="pt" type="text" inputMode="decimal" data-anatarget=${it.id}
+    placeholder=${def !== undefined ? String(def) : undefined}/><span class="hint">${" " + u}</span></td>`;
   const num = (x, d) => (typeof x === "number" ? x.toFixed(d) : null);
+  let mid;
   if (!ao) {
     const raw = (num(a.raw, 0) ?? "-") + " / " + (a.pin_mv !== undefined && a.pin_mv !== null ? a.pin_mv + " mV" : "-");
-    tr.appendChild(el("td", "mono", lv ? raw : "-"));
-    tr.appendChild(el("td", !ao && anaVref && anaVref.chosen === "ext" ? "mono vrefbad" : "mono", lv ? (num(a.value, a.unit === "mV" ? 0 : 3) !== null ? num(a.value, a.unit === "mV" ? 0 : 3) + " " + a.unit : T("lib.live.no_conv")) : "-"));
-    tr.appendChild(ttd);
+    const conv = num(a.value, a.unit === "mV" ? 0 : 3);
+    mid = [html`<td class="mono">${lv ? raw : "-"}</td>`,
+      html`<td class=${anaVref && anaVref.chosen === "ext" ? "mono vrefbad" : "mono"}>${lv ? (conv !== null ? conv + " " + a.unit : T("lib.live.no_conv")) : "-"}</td>`,
+      target];
   } else {
-    tr.appendChild(ttd);
     const out = typeof a.set === "number" && typeof a.raw === "number" && typeof a.value === "number"
       ? a.raw + " mV → " + a.value.toFixed(a.unit === "mV" ? 0 : 3) + " " + a.unit : "-";
-    tr.appendChild(el("td", "mono", out)).dataset.aoval = String(ch);
-    const typed = el("input"); typed.className = "pt"; typed.type = "text"; typed.inputMode = "decimal"; typed.dataset.anaactual = it.id;
-    const atd = el("td");
-    atd.appendChild(memoCell(typed, "act|" + it.id, () => (anaMeas[it.id] || {}).actual, x => { (anaMeas[it.id] = anaMeas[it.id] || {}).actual = x; }));
-    typed.addEventListener("input", () => { if (!typed.classList.contains("badcell")) { rdRef("aout", "", ch, (anaMeas[it.id] || {}).actual ?? ""); } });
-    tr.appendChild(atd);
+    mid = [target, html`<td class="mono" data-aoval=${String(ch)}>${out}</td>`,
+      html`<td><${MemoInput} mkey=${"act|" + it.id} get=${() => (anaMeas[it.id] || {}).actual}
+        set=${x => { (anaMeas[it.id] = anaMeas[it.id] || {}).actual = x; }} live=${true}
+        onGood=${x => rdRef("aout", "", ch, x)} cls="pt" type="text" inputMode="decimal" data-anaactual=${it.id}/></td>`];
   }
-  const dev = el("td", "mono", r && typeof r.dev === "number" ? (r.dev >= 0 ? "+" : "") + r.dev.toFixed(2) + " % FS" : "-");
-  tr.appendChild(dev);
   const ok = r && (r.pass === true || r.pass === false) ? r.pass : null;
-  const m = el("td", ok === null ? "mono" : ok ? "mono ok" : "mono bad",
-    ok === null ? "-" : (ok ? "✅ " : "❌ ") + T(ok ? "lib.live.pass" : "lib.live.fail"));
-  m.dataset.cmp = String(ch); m.dataset.pass = ok === null ? "" : ok ? "1" : "0";
-  tr.appendChild(m);
-  return tr;
+  return html`<tr data-item=${it.id}>
+    <td class="mono">${anaChannel(it)}</td>
+    <td class="mono" data-anakb=${String(ch)}>${anaKbText(a, lv)}</td>
+    ${mid}
+    <td class="mono">${r && typeof r.dev === "number" ? (r.dev >= 0 ? "+" : "") + r.dev.toFixed(2) + " % FS" : "-"}</td>
+    <td class=${ok === null ? "mono" : ok ? "mono ok" : "mono bad"} data-cmp=${String(ch)} data-pass=${ok === null ? "" : ok ? "1" : "0"}>${
+      ok === null ? "-" : (ok ? "✅ " : "❌ ") + T(ok ? "lib.live.pass" : "lib.live.fail")}</td>
+  </tr>`;
 }
 
 // AO 实测 开始 / 停止: both channels at their own targets (decisions 137, 138).
-function anaOutBtn() {
+function AnaOutBtn() {
   const on = !!rdLive("aout");
-  const b = el("button", on ? "stop" : "primary", T(on ? "ana.blk_stop" : "ana.blk_start"));
-  b.dataset.rdout = "aout";
-  b.disabled = rdBusy || libPageBusy || (!!anaCardBusy && anaCardBusy !== "out") || (libRunning() && !on);
-  b.onclick = anaOut;
-  return b;
+  return html`<button class=${on ? "stop" : "primary"} data-rdout="aout"
+    disabled=${rdBusy || libPageBusy || (!!anaCardBusy && anaCardBusy !== "out") || (libRunning() && !on)}
+    onClick=${() => rdOnce("aout", anaOut)}>${T(on ? "ana.blk_stop" : "ana.blk_start")}</button>`;
 }
 
 async function anaOut() {
@@ -548,47 +494,36 @@ function anaNoiseStats(xs) {
   return { lo, hi, pp: hi - lo, sd };
 }
 
-function anaNoiseBlock(chans) {
-  const box = el("div", "ananoise"); box.dataset.ananoise = "ain";
-  const hd = el("div", "row");
-  hd.appendChild(el("b", null, T("ana.noise.title")));
-  const lab = el("label", null, T("ana.noise.frames") + " ");
-  const inp = el("input"); inp.type = "number"; inp.min = "2"; inp.step = "1"; inp.dataset.ananoisen = "ain";
-  inp.value = anaNoiseText;
-  inp.oninput = () => {
-    anaNoiseText = inp.value;
-    const n = Number(inp.value);
+function AnaNoise({ chans, info }) {
+  const typed = e => {
+    anaNoiseText = e.currentTarget.value;
+    const n = Number(anaNoiseText);
     if (!Number.isInteger(n) || n < 2) { return; }
     anaNoiseN = n;
     for (const ch of [1, 2]) { const a = anaNoise[ch]; if (a.length > n) { a.splice(0, a.length - n); } }
   };
-  lab.appendChild(inp);
-  hd.appendChild(lab);
-  const clr = el("button", null, T("ana.noise.clear")); clr.dataset.ananoiseclear = "ain";
-  clr.onclick = () => { anaNoiseClear(); renderRight(); };
-  hd.appendChild(clr);
-  box.appendChild(hd);
-  box.appendChild(expl(el("div", "hint", T("ana.noise.hint"))));
-
-  const tbl = el("table", "gtab ananoisetab");
-  const hr = el("tr");
-  for (const h of [T("ana.col.ch"), "", T("ana.noise.col.n"), T("ana.noise.col.min"), T("ana.noise.col.max"),
-                   T("ana.noise.col.pp"), T("ana.noise.col.sd")]) { hr.appendChild(el("th", null, h)); }
-  tbl.appendChild(hr);
+  const rows = [];
   for (const ch of chans) {
     const pts = anaNoise[ch] || [];
     for (const [what, key, d, sdd] of [["raw", "ana.noise.raw", 0, 2], ["pin", "ana.noise.pin", 3, 3]]) {
       const st = anaNoiseStats(pts.map(x => x[what]));
-      const tr = el("tr"); tr.dataset.noise = ch + "|" + what;
-      tr.appendChild(el("td", "mono", what === "raw" ? "AI" + ch : ""));
-      tr.appendChild(el("td", null, T(key)));
-      tr.appendChild(el("td", "mono", String(pts.length)));
-      for (const v of st ? [st.lo.toFixed(d), st.hi.toFixed(d), st.pp.toFixed(d), st.sd.toFixed(sdd)] : ["-", "-", "-", "-"]) {
-        tr.appendChild(el("td", "mono", v));
-      }
-      tbl.appendChild(tr);
+      const vals = st ? [st.lo.toFixed(d), st.hi.toFixed(d), st.pp.toFixed(d), st.sd.toFixed(sdd)] : ["-", "-", "-", "-"];
+      rows.push(html`<tr data-noise=${ch + "|" + what}>
+        <td class="mono">${what === "raw" ? "AI" + ch : ""}</td><td>${T(key)}</td><td class="mono">${String(pts.length)}</td>
+        ${vals.map(v => html`<td class="mono">${v}</td>`)}</tr>`);
     }
   }
-  box.appendChild(tbl);
-  return box;
+  return html`<div class="ananoise" data-ananoise="ain">
+    <div class="row">
+      <b>${T("ana.noise.title")}</b>
+      <label>${T("ana.noise.frames") + " "}<input type="number" min="2" step="1" data-ananoisen="ain" value=${anaNoiseText} onInput=${typed}/></label>
+      <button data-ananoiseclear="ain" onClick=${() => { anaNoiseClear(); renderRight(); }}>${T("ana.noise.clear")}</button>
+    </div>
+    <div class=${explCls(info, "hint")}>${T("ana.noise.hint")}</div>
+    <table class="gtab ananoisetab"><tbody>
+      <tr>${[T("ana.col.ch"), "", T("ana.noise.col.n"), T("ana.noise.col.min"), T("ana.noise.col.max"),
+        T("ana.noise.col.pp"), T("ana.noise.col.sd")].map(h => html`<th>${h}</th>`)}</tr>
+      ${rows}
+    </tbody></table>
+  </div>`;
 }

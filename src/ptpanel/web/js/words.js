@@ -125,20 +125,6 @@ const FIELD_CN = tr({
   np_tx: "field.np_tx", np_rx: "field.np_rx", np_miss: "field.np_miss", np_w_avg: "field.np_w_avg",
 });
 
-// **x** prints bold and newlines break; no other markup, so no other escaping.
-function richText(tag, cls, s) {
-  const node = el(tag, cls);
-  String(s).split("**").forEach((part, i) => {
-    if (part === "") { return; }
-    part.split("\n").forEach((line, k) => {
-      if (k) { node.appendChild(el("br")); }
-      if (line === "") { return; }
-      node.appendChild(i % 2 ? el("b", null, line) : document.createTextNode(line));
-    });
-  });
-  return node;
-}
-
 // A parameter's own help, after its title.
 const PARAM_HELP = tr({
   dout: {duty: "param_help.dout.duty",

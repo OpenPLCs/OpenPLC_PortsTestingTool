@@ -3,6 +3,7 @@ package ptproto
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -97,12 +98,22 @@ type Limit struct {
 // build does not understand would turn a newer firmware into a broken panel.
 func (l Limit) Accepts(value string) (bool, string) {
 	if len(l.Enum) > 0 {
-		for _, e := range l.Enum {
-			if strings.EqualFold(e, value) {
-				return true, ""
+		// A per-channel list "1:hold,3:blink": each word from the set; the
+		// firmware checks the channels and which words a list may hold.
+		words := []string{value}
+		if strings.Contains(value, ":") {
+			words = nil
+			for _, pair := range strings.Split(value, ",") {
+				_, w, _ := strings.Cut(pair, ":")
+				words = append(words, w)
 			}
 		}
-		return false, fmt.Sprintf("must be one of %s", strings.Join(l.Enum, ", "))
+		for _, w := range words {
+			if !slices.ContainsFunc(l.Enum, func(e string) bool { return strings.EqualFold(e, w) }) {
+				return false, fmt.Sprintf("must be one of %s", strings.Join(l.Enum, ", "))
+			}
+		}
+		return true, ""
 	}
 	if l.Min == nil && l.Max == nil {
 		return true, ""

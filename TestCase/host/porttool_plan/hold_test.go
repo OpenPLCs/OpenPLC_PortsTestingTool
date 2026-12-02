@@ -194,12 +194,16 @@ func TestTimedRunRenewsTheDeadmanUntilItIsStopped(t *testing.T) {
 		t.Errorf("the run is still reported after stopping: %v", st["run"])
 	}
 
+	// An R&D run stops its own port, not the others' (decision 205).
 	cmds := strings.Join(f.commands(), "\n")
-	if !strings.Contains(cmds, "pt.stop all") || !strings.Contains(cmds, "pt.hold 0") {
-		t.Fatalf("stopping did not stop the sessions and disarm the deadman:\n%s", cmds)
+	if !strings.Contains(cmds, "pt.stop temp") || !strings.Contains(cmds, "pt.hold 0") {
+		t.Fatalf("stopping did not stop the session and disarm the deadman:\n%s", cmds)
+	}
+	if strings.Contains(cmds, "pt.stop all") {
+		t.Errorf("stopping one R&D run stopped every port:\n%s", cmds)
 	}
 	// Disarming first would leave the outputs driven with nothing watching the PC.
-	if strings.Index(cmds, "pt.stop all") > strings.LastIndex(cmds, "pt.hold 0") {
+	if strings.Index(cmds, "pt.stop temp") > strings.LastIndex(cmds, "pt.hold 0") {
 		t.Error("the deadman was disarmed before the outputs were released")
 	}
 
@@ -269,9 +273,8 @@ func TestSecondTimedRunIsRefusedRatherThanStacked(t *testing.T) {
 	waitFor(t, "the deadman to be armed", time.Second, func() bool { return f.sawCommand("pt.hold 6000") })
 	st := startTimed(t, srv, "forever")
 
-	// Two runs on one deadman: the second one's stop would leave the first
-	// running with nothing renewing it.
-	if e, _ := st["error"].(map[string]any); e["$t"] != "lib.err.busy" || st["started"] == true {
+	// One run per port page (decision 205).
+	if e, _ := st["error"].(map[string]any); e["$t"] != "lib.err.port_busy" || st["started"] == true {
 		t.Fatalf("a second run was accepted on top of the first: %v", st)
 	}
 	if n := count(f.commands(), "pt.start temp period=200"); n != 1 {
@@ -295,7 +298,8 @@ func TestTimedRunRejectsADurationThePageCannotOffer(t *testing.T) {
 	}
 }
 
-func TestAFaultStopsEverythingAndLightsTheLamp(t *testing.T) {
+// An R&D fault stops its own port and lights the lamp (decision 205).
+func TestAFaultStopsItsPortAndLightsTheLamp(t *testing.T) {
 	pump := newTempPump(t)
 	srv, f := holdPanel(t, pump)
 
@@ -306,16 +310,15 @@ func TestAFaultStopsEverythingAndLightsTheLamp(t *testing.T) {
 	waitFor(t, "the failed frame to light the lamp", 3*time.Second, func() bool {
 		return f.sawCommand("pt.led fault=1")
 	})
-	// One port failing stops every port: production wants "this board is bad".
-	if st := getJSON(t, srv, "/api/state"); st["run"] != nil {
-		t.Errorf("the run survived a fault: %v", st["run"])
-	}
+	// The last timed run gone, the deadman is disarmed too.
+	waitFor(t, "the deadman to be disarmed", 3*time.Second, func() bool { return getJSON(t, srv, "/api/state")["run"] == nil })
 	cmds := strings.Join(f.commands(), "\n")
 	lamp := strings.Index(cmds, "pt.led fault=1")
-	for _, want := range []string{"pt.stop all", "pt.hold 0"} {
-		if i := strings.Index(cmds, want); i < 0 || i > lamp {
-			t.Errorf("a fault did not send %q before lighting the lamp; sent:\n%s", want, cmds)
-		}
+	if i := strings.Index(cmds, "pt.stop temp"); i < 0 || i > lamp {
+		t.Errorf("a fault did not stop its port before lighting the lamp; sent:\n%s", cmds)
+	}
+	if !strings.Contains(cmds, "pt.hold 0") || strings.Contains(cmds, "pt.stop all") {
+		t.Errorf("a fault did not disarm the deadman, or stopped every port; sent:\n%s", cmds)
 	}
 	j := waitLib(t, srv, "the run to end", func(j map[string]any) bool { return j["running"] == false })
 	if o := j["states"].(map[string]any)["temp.read"].(map[string]any)["outcome"]; o != "FAIL" {

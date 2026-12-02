@@ -908,6 +908,17 @@ int main(void)
     advance(200);
     run("pt.caps");
 
+    /* A mode per channel (decision 206): DO1 holds while DO3 blinks, so in the
+     * dark half only DO3 drives zero. A list cannot hold quad or name one twice. */
+    run("pt.start dout ch=1,3 mode=1:hold,3:blink duty=255 period=200");
+    advance(200);
+    advance(200);
+    advance(200);
+    run("pt.caps");
+    run("pt.set dout mode=1:quad");
+    run("pt.set dout mode=1:hold,1:blink");
+    run("pt.set dout mode=1:hold,3:fast");
+
     /* ---- a frequency per channel ----------------------------------------
      *
      * Eight independent frequencies (port_dout.h). pt.caps reports the

@@ -50,12 +50,13 @@ func checkDoutBlink(p *Page) {
 	check(card.L("select[data-diosrc]").Count() == 0, "the DO card has no data source")
 	check(!slices.Contains(trimmed(card.L("button").AllTexts()), "开始"), "the DO card has no 开始 (decision 137)")
 	allOut := true
-	for _, b := range []string{"drop", "blink", "pwm"} {
+	for _, b := range []string{"out", "pwm"} {
 		allOut = allOut && card.L(`button[data-rdout="dout:`+b+`"]`).Count() == 1
 	}
-	check(allOut && card.L(`[data-dioblk="drop"] input[data-rdtick="drop|1"]`).Count() == 1,
-		"each DO table has a tick per row and one 输出 on top")
-	check(p.Eval("!libRunning()").Truthy(), "opening the DO page outputs nothing")
+	check(allOut && card.L(`[data-dioblk="out"] input[data-rdtick="out|1"]`).Count() == 1 &&
+		card.L(`[data-dioblk="out"] select[data-diomode]`).Count() == 8,
+		"each DO table has a tick per row and one 输出 on top; 输出 has a mode per row (decision 206)")
+	check(p.Eval("!(libRunning() || (libData.open || []).length)").Truthy(), "opening the DO page outputs nothing")
 	// PWM: several outputs, each with its own frequency and duty, checked on the page.
 	p.L(`#itemcards input[data-diopwm="2"]`).SetChecked(true)
 	p.L(`#itemcards input[data-diopwmduty="2"]`).Fill("300")
@@ -75,12 +76,16 @@ func checkDoutBlink(p *Page) {
 	p.Wait(200)
 	check(!strings.Contains(p.L(`#itemcards input[data-diopwmduty="2"]`).Attr("class"), "badcell") &&
 		p.L("#itemcards [data-diopwmbad]").Count() == 0, "and accepted once it fits")
-	// Toggle count: only the ticked DO1 blinks, then stops by itself.
-	p.L(`#itemcards input[data-rdtick="blink|1"]`).SetChecked(true)
+	// One 输出 table, a mode per row (decision 206): DO1 toggles and stops by
+	// itself, DO2 under load stays on.
+	p.L(`#itemcards select[data-diomode="1"]`).Select("blink")
+	p.Wait(200)
+	p.L(`#itemcards input[data-rdtick="out|1"]`).SetChecked(true)
+	p.L(`#itemcards input[data-rdtick="out|2"]`).SetChecked(true)
 	// Which outputs the board reports on while it blinks (its frames, not the command).
 	p.Eval("() => { window.__doSeen = new Set(); window.__doT = setInterval(() => { const lv = rdLive('dout');" +
-		" if (lv && lv.mode === 'blink' && lv.duty) { lv.duty.forEach((d, i) => { if (d > 0) { __doSeen.add(i + 1); } }); } }, 20); }")
-	p.L(`#itemcards button[data-rdout="dout:blink"]`).Click()
+		" if (lv && String(lv.mode).includes('blink') && lv.duty) { lv.duty.forEach((d, i) => { if (d === 0 && i < 2) { __doSeen.add(i + 1); } }); } }, 20); }")
+	p.L(`#itemcards button[data-rdout="dout:out"]`).Click()
 	if !waitJS(p, "() => { const lv = rdLive('dout'); return !!lv && lv.blink_of > 0 && lv.blink >= lv.blink_of; }", nil,
 		"the ticked DO toggles the plan's count and stops by itself", "() => libState('dout.manual')") {
 		p.Eval("libStop()")
@@ -88,16 +93,22 @@ func checkDoutBlink(p *Page) {
 	}
 	n := int(p.Eval("rdLive('dout').blink_of").N())
 	seen := p.Eval("() => { clearInterval(__doT); return [...__doSeen]; }")
-	check(seen.Len() == 1 && seen.I(0).N() == 1, "only DO1 was asked to blink", seen.String())
+	check(seen.Len() == 1 && seen.I(0).N() == 1, "only DO1 went dark while toggling: DO2 under load stayed on", seen.String())
+	check(p.Eval("((rdLive('dout') || {}).duty || [])[1] > 0").Truthy(), "DO2 under load is still on once DO1 has stopped toggling")
 	v := p.L(`#itemcards input[data-diostd="blink|1"]`)
 	v.Fill(strconv.Itoa(n))
 	v.Dispatch("change")
-	waitJS(p, "() => (document.querySelector('[data-dioblk=\"blink\"] [data-cmp=\"1\"]') || {dataset: {}}).dataset.pass === '1'", nil,
+	waitJS(p, "() => (document.querySelector('[data-dioblk=\"out\"] [data-cmp=\"1\"]') || {dataset: {}}).dataset.pass === '1'", nil,
 		fmt.Sprintf("the %d toggles typed are judged right as they are typed", n), "() => libState('dout.manual')")
-	p.L(`#itemcards button[data-rdout="dout:blink"]`).Click()
-	waitJS(p, "() => { const s = libState('dout.blink') || {}; return !libRunning() && (s.chans || []).length === 1"+
+	p.L(`#itemcards button[data-rdout="dout:out"]`).Click()
+	waitJS(p, "() => { const s = libState('dout.blink') || {}; return !(libRunning() || (libData.open || []).length) && (s.chans || []).length === 1"+
 		" && s.chans[0].ch === 1 && s.chans[0].outcome === 'PASS'; }", nil,
 		"停止输出 records only the ticked DO1 on the toggle count, passed", "() => libState('dout.blink')")
+	check(p.Eval("!((libState('dout.load') || {}).chans || []).some(c => c.ch === 2)").Truthy(),
+		"DO2 under load had no value typed and is not judged")
+	p.L(`#itemcards input[data-rdtick="out|1"]`).SetChecked(false)
+	p.L(`#itemcards input[data-rdtick="out|2"]`).SetChecked(false)
+	p.L(`#itemcards select[data-diomode="1"]`).Select("drop")
 }
 
 // checkLiveCards: the R&D DI and DO cards (decisions 108, 137; PORTTOOL-FLOW.md
@@ -172,7 +183,7 @@ func checkLiveCards(p *Page, com string) {
 		stopped = append(stopped, fmt.Sprintf("DI%d:STOPPED", c))
 	}
 	want := "DI1:PASS,DI2:FAIL," + strings.Join(stopped, ",") + " | DI1/DI2:PASS"
-	waitJS(p, "w => !libRunning() && ("+got+")() === w", want,
+	waitJS(p, "w => !(libRunning() || (libData.open || []).length) && ("+got+")() === w", want,
 		"停止读取 records DI1 passed, DI2 failed, DI3-8 stopped (no standard) and the ticked group 1 passed", got)
 	p.L(lport("temp")).Click()
 	p.Wait(300)
@@ -200,18 +211,26 @@ func checkLiveCards(p *Page, com string) {
 		p.L(fmt.Sprintf(`#itemcards select[data-diostd="level|%d"]`, ch)).Select("")
 	}
 
-	// DO: 输出 turns on only the ticked rows; 停止输出 records them.
+	// DO: the DI reading stays open across the switch (decision 204); 全部停止 ends it.
 	p.L(lport("dout")).Click()
-	waitJS(p, "() => !libRunning()", nil, "leaving DI for DO ends the reading; DO outputs nothing yet", "() => libData.states")
+	p.Wait(800)
+	check(p.Eval("!!rdLive('din') && !rdLive('dout')").B() &&
+		strings.Contains(p.L(`#lports [data-portopen="din"]`).Text(), "读取中"),
+		"switching DI for DO keeps the reading, the port list marks DI 读取中; DO outputs nothing yet",
+		p.L("#lports").Text())
+	check(strings.Contains(p.L("#stopall").Text(), "全部停止（1）"), "全部停止 counts the one open session", p.L("#stopall").Text())
+	p.L("#stopall").Click()
 	lv8 := "() => ((libState('din.level') || {}).chans || []).map(c => c.name + ':' + c.outcome).join(',')"
 	var all8 []string
 	for c := 1; c <= 8; c++ {
 		all8 = append(all8, fmt.Sprintf("DI%d:STOPPED", c))
 	}
-	waitJS(p, "w => ("+lv8+")() === w", strings.Join(all8, ","),
-		"no standard chosen on any DI: leaving still records all eight stopped", lv8)
-	p.L(`#itemcards input[data-rdtick="drop|3"]`).SetChecked(true)
-	p.L(`#itemcards button[data-rdout="dout:drop"]`).Click()
+	waitJS(p, "w => !rdLive('din') && ("+lv8+")() === w", strings.Join(all8, ","),
+		"no standard chosen on any DI: 全部停止 records all eight stopped", lv8)
+	check(p.L(`#lports [data-portopen]`).Count() == 0 && p.L("#stopall").Disabled(),
+		"nothing open: no 读取中 left in the list, 全部停止 greyed")
+	p.L(`#itemcards input[data-rdtick="out|3"]`).SetChecked(true)
+	p.L(`#itemcards button[data-rdout="dout:out"]`).Click()
 	waitJS(p, "() => { const lv = rdLive('dout'); return !!lv && !!lv.duty && lv.duty[2] > 0 && lv.duty[3] === 0 && lv.duty[0] === 0; }", nil,
 		"输出 on 带负载 turns on only the ticked DO3", "() => (rdLive('dout') || {}).duty")
 	duty := p.Eval("(rdLive('dout') || {}).duty || []").Arr()
@@ -220,13 +239,12 @@ func checkLiveCards(p *Page, com string) {
 		only3 = only3 && ((d.N() > 0) == (i == 2))
 	}
 	check(only3, "the board is told the eight duties in one line", show(duty))
-	check(strings.TrimSpace(p.L(`#itemcards button[data-rdout="dout:drop"]`).Text()) == "停止输出" &&
+	check(strings.TrimSpace(p.L(`#itemcards button[data-rdout="dout:out"]`).Text()) == "停止输出" &&
 		p.L(`#itemcards button[data-rdout="dout:pwm"]`).Disabled(),
 		"the button turns to 停止输出 and the other tables wait")
 	heads := func(b string) string { return strings.Join(p.L(`#itemcards [data-dioblk="`+b+`"] th`).AllTexts(), " ") }
-	check(strings.Contains(heads("drop"), "测量值") && !strings.Contains(heads("drop"), "标准值") &&
-		strings.Contains(heads("blink"), "实际次数") && !strings.Contains(heads("blink"), "标准值"),
-		"带负载 asks for 测量值, 翻转计数 for 实际次数 (decision 151 item 9)", heads("drop")+" / "+heads("blink"))
+	check(strings.Contains(heads("out"), "模式") && strings.Contains(heads("out"), "填的值") && !strings.Contains(heads("out"), "标准值"),
+		"输出 has a mode column and asks for 填的值 (decisions 151 item 9, 206)", heads("out"))
 	v := p.L(`#itemcards input[data-diostd="load|3"]`)
 	// A half-typed decimal survives the live card's redraws.
 	v.Fill("0.")
@@ -234,23 +252,23 @@ func checkLiveCards(p *Page, com string) {
 	check(v.Value() == "0.", "typing 0. into 测量值 during 输出 keeps the dot across redraws", v.Value())
 	v.Fill("0.5")
 	v.Dispatch("change")
-	waitJS(p, "() => ("+cmp+")(['drop', 3]) === '1'", nil, "a 0.5 V drop is within the criterion", "() => (rdLive('dout') || {}).blocks")
+	waitJS(p, "() => ("+cmp+")(['out', 3]) === '1'", nil, "a 0.5 V drop is within the criterion", "() => (rdLive('dout') || {}).blocks")
 	// 压降上限 is a parameter on the card (decision 164): default 1 V from the plan; changed during 输出, DO3 is judged again.
 	lim := func() *Loc { return p.L(`#itemcards input[data-libparam="dout.load.drop_max"]`) }
-	check(lim().Count() == 1 && lim().Value() == "1" && strings.Contains(heads("drop"), "≤ 1 V"),
-		"带负载 shows 压降上限 with the plan's 1 V, and the result column says ≤ 1 V", heads("drop"))
+	check(lim().Count() == 1 && lim().Value() == "1" && strings.Contains(heads("out"), "≤ 1 V"),
+		"输出 shows 压降上限 with the plan's 1 V, and the result column says ≤ 1 V", heads("out"))
 	lim().Fill("0.4")
 	lim().Dispatch("change")
-	waitJS(p, "() => ("+cmp+")(['drop', 3]) === '0'", nil, "with 压降上限 0.4 V the 0.5 V drop is judged again and fails", "() => (rdLive('dout') || {}).blocks")
+	waitJS(p, "() => ("+cmp+")(['out', 3]) === '0'", nil, "with 压降上限 0.4 V the 0.5 V drop is judged again and fails", "() => (rdLive('dout') || {}).blocks")
 	lim().Fill("1")
 	lim().Dispatch("change")
-	waitJS(p, "() => ("+cmp+")(['drop', 3]) === '1'", nil, "back to 1 V it passes again", "() => (rdLive('dout') || {}).blocks")
+	waitJS(p, "() => ("+cmp+")(['out', 3]) === '1'", nil, "back to 1 V it passes again", "() => (rdLive('dout') || {}).blocks")
 	// Ticking DO4 while it outputs turns DO4 on at once; left blank, it is not judged.
-	p.L(`#itemcards input[data-rdtick="drop|4"]`).SetChecked(true)
+	p.L(`#itemcards input[data-rdtick="out|4"]`).SetChecked(true)
 	waitJS(p, "() => { const lv = rdLive('dout'); return !!lv && !!lv.duty && lv.duty[3] > 0 && lv.duty[4] === 0; }", nil,
 		"ticking DO4 during 输出 turns it on too: only ticked rows output (decision 151 item 9)", "() => (rdLive('dout') || {}).duty")
-	p.L(`#itemcards button[data-rdout="dout:drop"]`).Click()
-	waitJS(p, "() => { const s = libState('dout.load') || {}; return !libRunning() && (s.chans || []).map(c => c.name + ':' + c.outcome).join(',') === 'DO3:PASS'; }",
+	p.L(`#itemcards button[data-rdout="dout:out"]`).Click()
+	waitJS(p, "() => { const s = libState('dout.load') || {}; return !(libRunning() || (libData.open || []).length) && (s.chans || []).map(c => c.name + ':' + c.outcome).join(',') === 'DO3:PASS'; }",
 		nil, "停止输出 ends the output and records DO3 on DO 带负载; DO4 had no 测量值 and is not judged", "() => libState('dout.load')")
-	p.L(`#itemcards input[data-rdtick="drop|4"]`).SetChecked(false)
+	p.L(`#itemcards input[data-rdtick="out|4"]`).SetChecked(false)
 }

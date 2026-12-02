@@ -2,36 +2,51 @@
 
 // One station's wiring registration window (PORTTOOL-FLOW.md C.3.10 「接线登记」),
 // opened from the big screen's left column and from R&D's connection zone (R&D
-// is station 1). Uses T, el, $ and the page's own api(); both pages have
+// is station 1). Uses T, $, the page's own api() and pv.js; every page has
 // #lnmodal / #lnbox.
 
-const gearAdd = (p, ...c) => { for (const x of c) { if (x) { p.appendChild(x); } } return p; };
-
 const tail8 = uid => (uid ? "…" + uid.slice(-8) : "");
-// What a tile says is on its board: the fixture version, an older one, none, an empty chip.
+// verCmp compares dotted version numbers: <0 when a is older than b, >0 when newer.
+function verCmp(a, b) {
+  const x = String(a).split("."), y = String(b).split(".");
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0);
+    if (d) { return d; }
+  }
+  return 0;
+}
+// What a tile says is on its board: the fixture version, older or newer than the
+// one this package ships, none, an empty chip.
 function fwText(t) {
   if (t.fw === "blank") { return T("line.fw.blank"); }
   if (!t.fw) { return T("line.fw.none"); }
-  if (t.want && t.fw !== t.want) { return T("line.fw.old", { v: t.fw }); }
+  if (t.want && t.fw !== t.want) { return T(verCmp(t.fw, t.want) > 0 ? "line.fw.newer" : "line.fw.old", { v: t.fw }); }
   return t.fw;
 }
+// boardNewer: the board runs a fixture newer than the one this package ships.
+const boardNewer = t => !!(t.want && t.fw && t.fw !== "blank" && verCmp(t.fw, t.want) > 0);
 
+// A menu under anchor: items are [label, f]; any click closes it.
 function popMenu(anchor, items) {
-  document.querySelectorAll(".popmenu").forEach(x => x.remove());
-  const m = el("div", "popmenu"), r = anchor.getBoundingClientRect();
+  document.querySelectorAll(".popmenu").forEach(x => { pvRender(null, x); x.remove(); });
+  const m = document.createElement("div"), r = anchor.getBoundingClientRect();
+  m.className = "popmenu";
   m.style.left = (r.left + scrollX) + "px"; m.style.top = (r.bottom + scrollY + 4) + "px";
-  for (const [label, f] of items) { const d = el("div", null, label); d.onclick = e => { e.stopPropagation(); m.remove(); f(); }; m.appendChild(d); }
+  const close = () => { pvRender(null, m); m.remove(); };
   document.body.appendChild(m);
+  pvRender(items.map(([label, f]) => html`<div onClick=${e => { e.stopPropagation(); close(); f(); }}>${label}</div>`), m);
   // Kept inside the window when the anchor sits near its right edge.
   const over = r.left + m.offsetWidth - (innerWidth - 8);
   if (over > 0) { m.style.left = Math.max(8, r.left - over) + scrollX + "px"; }
-  setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }));
+  setTimeout(() => document.addEventListener("click", close, { once: true }));
 }
-function modal(build, fit) {
-  const m = $("#lnmodal"), b = $("#lnbox");
-  b.textContent = ""; b.classList.toggle("fit", !!fit); build(b); m.classList.add("open");
+// The window #lnbox shows vnode; fit sizes it to its content.
+function modal(vnode, fit) {
+  $("#lnbox").classList.toggle("fit", !!fit);
+  pvRender(vnode, $("#lnbox"));
+  $("#lnmodal").classList.add("open");
 }
-function closeModal() { $("#lnmodal").classList.remove("open"); $("#lnbox").textContent = ""; }
+function closeModal() { $("#lnmodal").classList.remove("open"); pvRender(null, $("#lnbox")); }
 
 // The test type chip every page starts its top bar with (C.3.6, C.3.9 「USB 陪跑页」, C.3.10).
 const TYPE_PAGES = { rd: "/st/1/", line: "/", usb: "/usb.html" };
@@ -41,10 +56,13 @@ async function setType(t) {
   await api("/api/memo", { section: "ui", cells: ui });
   location.href = TYPE_PAGES[t];
 }
+const typeMenu = (anchor, cur) => popMenu(anchor, ["rd", "line", "usb"].map(t => [T(TYPE_NAMES[t]), () => cur !== t && setType(t)]));
+const TypeChip = ({ cur }) => [html`<span class="lab">${T("line.chip.type")}</span>`, html`<b>${T(TYPE_NAMES[cur])}</b>`, html`<span class="lab">▾</span>`];
+// The chip of a page whose top bar is static markup (the big screen, the USB page).
 function typeChip(cur) {
-  const tc = $("#typechip"); tc.textContent = "";
-  gearAdd(tc, el("span", "lab", T("line.chip.type")), el("b", null, T(TYPE_NAMES[cur])), el("span", "lab", "▾"));
-  tc.onclick = () => popMenu(tc, ["rd", "line", "usb"].map(t => [T(TYPE_NAMES[t]), () => cur !== t && setType(t)]));
+  const tc = $("#typechip");
+  pvRender(html`<${TypeChip} cur=${cur}/>`, tc);
+  tc.onclick = () => typeMenu(tc, cur);
 }
 
 // The rows of one station's wiring. d: its panel's /api/conn, /api/state and
@@ -82,29 +100,22 @@ async function gearData(n, stlink) {
 }
 
 // gearModal opens station n's registration window; after runs once something was changed.
-async function gearModal(n, after) {
+// redraw: only refresh a window still open; one closed meanwhile stays closed.
+async function gearModal(n, after, redraw) {
   const d = await gearData(n, true);
-  modal(b => {
-    const h = el("div", "mhd"), x = el("button", "x", "✕");
-    x.title = T("line.detail.close"); x.onclick = closeModal;
-    gearAdd(h, el("h2", null, T("line.gear.title", { n })), x);
-    const tb = el("table", "reg");
-    let blk = "";
-    for (const r of gearRows(d)) {
-      const tr0 = el("tr", r.blk !== blk ? "first" : null);
+  if (redraw && !$("#lnmodal").classList.contains("open")) { return; }
+  const rows = gearRows(d);
+  modal(html`<div class="mhd"><h2>${T("line.gear.title", { n })}</h2>
+      <button class="x" title=${T("line.detail.close")} onClick=${closeModal}>✕</button></div>
+    <table class="reg"><tbody>${rows.map((r, i) => {
+      const first = !i || rows[i - 1].blk !== r.blk;
       const val = r.reserved ? T("line.gear.reserved") : r.note ? T(r.note) + (r.val ? " · " + r.val : "") : (r.val || T("line.gear.none"));
-      const cell = el("td");
-      if (r.reg) {
-        const chg = el("button", null, T("line.gear.change"));
-        chg.dataset.gear = r.reg;
-        chg.onclick = () => gearPick(n, r.reg, d, chg, after);
-        cell.appendChild(chg);
-      }
-      gearAdd(tr0, el("td", "g", r.blk !== blk ? T(r.blk) : ""), el("td", null, T(r.name)), el("td", "d", val), cell);
-      blk = r.blk; tb.appendChild(tr0);
-    }
-    gearAdd(b, h, tb, el("div", "hint", T("line.gear.serial_note")));
-  }, true);
+      return html`<tr class=${first ? "first" : undefined}>
+        <td class="g">${first ? T(r.blk) : ""}</td><td>${T(r.name)}</td><td class="d">${val}</td>
+        <td>${r.reg ? html`<button data-gear=${r.reg} onClick=${e => gearPick(n, r.reg, d, e.currentTarget, after)}>${T("line.gear.change")}</button>` : null}</td>
+      </tr>`;
+    })}</tbody></table>
+    <div class="hint">${T("line.gear.serial_note")}</div>`, true);
 }
 
 // gearPick lists this kind's candidates and stores the one picked.
@@ -125,7 +136,8 @@ function gearPick(n, reg, d, anchor, after) {
     else { r = await api(base + "/api/unlink", { port: reg }); }
     if (r.error) { alert(r.error); }
     if (after) { await after(); }
-    gearModal(n, after);
+    // Closed while the choice was being saved: it stays closed.
+    if ($("#lnmodal").classList.contains("open")) { gearModal(n, after, true); }
   }
   if (reg === "stlink") {
     for (const p of ((d.conn.stlink || {}).probes || [])) { items.push([p.sn + (p.board ? " · " + p.board : ""), () => store(p.sn)]); }

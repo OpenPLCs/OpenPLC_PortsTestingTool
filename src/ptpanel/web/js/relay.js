@@ -116,20 +116,16 @@ function relayTick(v, ch, on) {
 }
 
 // The header's select-all: half-ticked when only some relays are (decision 151 item 10).
-function relayAllBox(v, locked) {
-  const th = el("th");
+function RelayAll({ v, locked }) {
   const n = Array.from({ length: RELAY_N }, (_, i) => relayRow(v, i + 1)).filter(r => r.on).length;
-  const all = el("input"); all.type = "checkbox"; all.dataset.relayall = "1"; all.disabled = locked;
-  all.title = T("relay.all");
-  all.checked = n === RELAY_N; all.indeterminate = n > 0 && n < RELAY_N;
-  all.onchange = () => {
-    relayStore(v, P => {
-      if (all.checked) { P.ch = Array.from({ length: RELAY_N }, (_, i) => i + 1).join(","); } else { delete P.ch; }
-    });
+  const pick = e => {
+    const on = e.currentTarget.checked;
+    relayStore(v, P => { if (on) { P.ch = Array.from({ length: RELAY_N }, (_, i) => i + 1).join(","); } else { delete P.ch; } });
+    // A configuration redraws once its save is back (cfgChange); before that the old ticks would come back.
     if (!isCfgView(v)) { renderRight(); }
   };
-  th.appendChild(all);
-  return th;
+  return html`<th><input type="checkbox" data-relayall="1" disabled=${locked} title=${T("relay.all")}
+    checked=${n === RELAY_N} indeterminate=${n > 0 && n < RELAY_N} onChange=${pick}/></th>`;
 }
 
 function relayFmt(s) {
@@ -139,46 +135,33 @@ function relayFmt(s) {
   return (h ? T("relay.t.h", { n: h }) + " " : "") + (h || m ? T("relay.t.m", { n: m }) + " " : "") + T("relay.t.s", { n: x });
 }
 
-function relaySeg(name, cur, opts, onpick, disabled) {
-  const seg = el("span", "seg"); seg.dataset.relayseg = name;
-  for (const [val, key] of opts) {
-    const lb = el("label", cur === val ? "cur" : "");
-    const i = el("input"); i.type = "radio"; i.name = "relay-" + name; i.value = val; i.checked = cur === val; i.disabled = disabled;
-    i.onchange = () => onpick(val);
-    lb.appendChild(i); lb.appendChild(document.createTextNode(T(key)));
-    seg.appendChild(lb);
-  }
-  return seg;
+function RelaySeg({ name, cur, opts, onPick, disabled }) {
+  return html`<span class="seg" data-relayseg=${name}>${opts.map(([val, key]) => html`
+    <label class=${cur === val ? "cur" : ""}><input type="radio" name=${"relay-" + name} value=${val}
+      checked=${cur === val} disabled=${disabled} onChange=${() => onPick(val)}/>${T(key)}</label>`)}</span>`;
 }
 
 // One cycle of the first ticked relay, so people see which hold is which.
-function relayWave(v) {
+function RelayWave({ v }) {
   const r = Array.from({ length: RELAY_N }, (_, i) => relayRow(v, i + 1)).find(x => x.on);
   const p = r && relayPlan(r, relayBy(v));
   const ok = p && !p.missing && p.close > 0 && p.open > 0;
   const c = ok ? p.close / 1000 : 1, o = ok ? p.open / 1000 : 1, W = 520, k = W / 2.5 / (c + o);
   const xs = [0, o * k, (o + c) * k, (2 * o + c) * k, (2 * o + 2 * c) * k].map(x => 70 + x);
-  const hi = 12, lo = 40, NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("width", W + 140); svg.setAttribute("height", 62);
-  const text = (x, y, t, mid) => {
-    const n = document.createElementNS(NS, "text"); n.setAttribute("x", x); n.setAttribute("y", y);
-    if (mid) { n.setAttribute("text-anchor", "middle"); }
-    n.textContent = t; svg.appendChild(n);
-  };
-  text(0, hi + 4, T("relay.wave.closed")); text(0, lo + 4, T("relay.wave.open"));
-  const path = document.createElementNS(NS, "path");
-  path.setAttribute("d", `M${xs[0]},${lo} H${xs[1]} V${hi} H${xs[2]} V${lo} H${xs[3]} V${hi} H${Math.min(xs[4], 70 + W)}`);
-  path.setAttribute("fill", "none"); path.setAttribute("stroke", "var(--accent)"); path.setAttribute("stroke-width", "2");
-  svg.appendChild(path);
+  const hi = 12, lo = 40;
   const secs = x => ok ? " " + T("relay.secs", { n: x.toFixed(1) }) : "";
-  text((xs[0] + xs[1]) / 2, 56, T("relay.wave.open_hold") + secs(o), true);
-  text((xs[1] + xs[2]) / 2, 8, T("relay.wave.close_hold") + secs(c), true);
-  text((xs[2] + xs[3]) / 2, 56, T("relay.wave.one"), true);
-  const box = el("div", "rlwave");
-  box.appendChild(svg);
-  box.appendChild(el("div", "hint", r ? T("relay.wave.note", { n: r.ch }) : ""));
-  return box;
+  const text = (x, y, t, mid) => html`<text x=${x} y=${y} text-anchor=${mid ? "middle" : undefined}>${t}</text>`;
+  return html`<div class="rlwave">
+    <svg width=${W + 140} height="62">
+      ${text(0, hi + 4, T("relay.wave.closed"))}${text(0, lo + 4, T("relay.wave.open"))}
+      <path d=${`M${xs[0]},${lo} H${xs[1]} V${hi} H${xs[2]} V${lo} H${xs[3]} V${hi} H${Math.min(xs[4], 70 + W)}`}
+        fill="none" stroke="var(--accent)" stroke-width="2"/>
+      ${text((xs[0] + xs[1]) / 2, 56, T("relay.wave.open_hold") + secs(o), true)}
+      ${text((xs[1] + xs[2]) / 2, 8, T("relay.wave.close_hold") + secs(c), true)}
+      ${text((xs[2] + xs[3]) / 2, 56, T("relay.wave.one"), true)}
+    </svg>
+    <div class="hint">${r ? T("relay.wave.note", { n: r.ch }) : ""}</div>
+  </div>`;
 }
 
 // Why Start would be refused; "" when it can start.
@@ -207,156 +190,69 @@ function relaySummary(v) {
   return T("relay.sum", { n: on.length, order: T(order === "par" ? "relay.order.par" : "relay.order.ser"), t: relayFmt(t) });
 }
 
-// Redraws the parts that follow typed values, keeping focus in the cell.
-function relayRefresh(card, v) {
-  for (let c = 1; c <= RELAY_N; c++) {
-    const r = relayRow(v, c), p = relayPlan(r, relayBy(v));
-    const w = card.querySelector(`[data-relaywarn="${c}"]`);
-    if (w) { w.hidden = !p.over; }
-    const f = card.querySelector(`[data-relayfast="${c}"]`);
-    if (f) { f.hidden = !p.tooFast; }
-    const d = card.querySelector(`[data-relayderived="${c}"]`);
-    if (d) {
-      d.textContent = p.missing ? "—" : relayBy(v) === "gap" ? relayFmt(p.total)
-        : T("relay.derived", { c: (p.close / 1000).toFixed(1), o: (p.open / 1000).toFixed(1) });
-    }
-    const of = card.querySelector(`[data-relayof="${c}"]`);
-    if (of) { of.textContent = " / " + (isFinite(p.n) ? p.n : "—"); }
-  }
-  card.querySelector("[data-relaysum]").textContent = relaySummary(v);
-  const wave = card.querySelector(".rlwave");
-  if (wave) { wave.replaceWith(relayWave(v)); }
-}
-
-function relayInput(card, v, r, k, step, locked) {
-  const i = el("input"); i.type = "number"; i.min = "0"; i.step = step;
-  i.value = r[k]; i.placeholder = T("relay.required"); i.disabled = locked;
-  i.dataset.relay = r.ch + "|" + k;
-  i.oninput = () => {
-    relayText[v + "|" + r.ch + "|" + k] = i.value;
-    if (!isCfgView(v)) { relayStore(v, () => {}); }
-    relayRefresh(card, v);
+// One relay's cell: what is typed is kept as typed (relayText) and stored at once
+// in R&D; a configuration saves on leaving the cell.
+function RelayInput({ v, r, k, step, locked }) {
+  const cfg = isCfgView(v);
+  const typed = e => {
+    relayText[v + "|" + r.ch + "|" + k] = e.currentTarget.value;
+    if (!cfg) { relayStore(v, () => {}); }
+    renderRight();
   };
-  // Configurations save on leaving the cell: saving redraws the card.
-  if (isCfgView(v)) { i.onchange = () => relayStore(v, () => {}); }
-  return i;
+  return html`<input type="number" min="0" step=${step} value=${r[k]} placeholder=${T("relay.required")}
+    disabled=${locked} data-relay=${r.ch + "|" + k} onInput=${typed}
+    onChange=${cfg ? () => relayStore(v, () => {}) : undefined}/>`;
 }
 
 const RELAY_CRIT = { human: "relay.crit.rd", self: "relay.crit.self", ref: "relay.crit.ref", ext: "relay.crit.ext" };
 
-function relayCard(port) {
+// One relay's row: its tick, holds, count, and while it runs k / N and its state.
+function RelayRow({ v, c, by, timed, cfg, locked, lc }) {
+  const r = relayRow(v, c), p = relayPlan(r, by);
+  const cell = (k, step, unit, extra) => html`<td><${RelayInput} v=${v} r=${r} k=${k} step=${step} locked=${locked}/>${unit ? html`<span class="unit">${T(unit)}</span>` : null}${extra}</td>`;
+  const fast = html`<div class="rlerr" data-relayfast=${c} hidden=${!p.tooFast}>${T("relay.too_fast")}</div>`;
+  const warn = html`<span class="rlwarn" data-relaywarn=${c} hidden=${!p.over}>${T("relay.warn100")}</span>`;
+  const derivedText = p.missing ? "—" : by === "gap" ? relayFmt(p.total)
+    : T("relay.derived", { c: (p.close / 1000).toFixed(1), o: (p.open / 1000).toFixed(1) });
+  const tick = e => { relayTick(v, c, e.currentTarget.checked); if (!cfg) { renderRight(); } };
+  const n = lc.count || p.n;
+  const phase = lc.phase === "run" ? (lc.closed ? "relay.state.closed" : "relay.state.open")
+    : { queue: "relay.state.queue", done: "relay.state.done", stopped: "relay.state.stopped" }[lc.phase];
+  return html`<tr class=${r.on ? "" : "off"} data-relayrow=${c}>
+    <td><input type="checkbox" checked=${r.on} disabled=${locked} data-relaytick=${c} onChange=${tick}/></td>
+    <td>${T("relay.row", { n: c })}</td>
+    ${by === "gap" ? [
+      cell("closeS", "0.1", "relay.unit.s"),
+      cell("openS", "0.1", "relay.unit.s", fast),
+      cell("count", "1", null, warn),
+      html`<td class="mono" data-relayderived=${c}>${derivedText}</td>`] : [
+      timed ? null : cell("minutes", "1", "relay.unit.min"),
+      cell("count", "1", null, warn),
+      html`<td class="mono" data-relayderived=${c}>${derivedText}${fast}</td>`]}
+    ${cfg ? null : html`<td class="rlrun">
+      <span class=${"rllamp" + (lc.closed ? " on" : "")}></span>
+      <span class="mono rlcnt" data-relaycnt=${c}>${String(lc.n || 0)}</span>
+      <span class="hint" data-relayof=${c}>${" / " + (isFinite(p.n) ? p.n : "—")}</span>
+      <span class="rlbar"><i style=${"width:" + (n > 0 ? Math.min(100, (lc.n || 0) * 100 / n) : 0) + "%"}></i></span>
+      <span class="hint" data-relayphase=${c}>${phase ? T(phase) : ""}</span></td>`}
+  </tr>`;
+}
+
+// The relay card in every test type (decision 123), a Preact window (decision 207).
+function RelayCard() {
   const v = view, it = relayItemIn(v);
-  if (!it) { return el("div"); }
-  const cfg = isCfgView(v), locked = libRunning();
+  if (!it) { return null; }
+  const cfg = isCfgView(v), locked = cfgLocked(v);
   const P = relayParams(v), by = relayBy(v), order = P.order || "par", timed = relayTimed(v);
   const st = libState(RELAY_ID) || {};
   const live = {};
   for (const c of (st.relay || {}).chans || []) { live[c.ch] = c; }
-
-  const card = el("div", "item relaycard" + (cfg && !itemOnIn(v, it) ? " off" : ""));
-  card.dataset.item = RELAY_ID;
-  const hd = el("div", "ih");
-  if (cfg) {
-    const c = el("input"); c.type = "checkbox"; c.checked = itemOnIn(v, it); c.dataset.pick = RELAY_ID;
-    c.disabled = locked; c.onchange = () => cfgTick(v, it, c.checked);
-    hd.appendChild(c);
-  }
-  hd.appendChild(el("b", null, it.name));
-  hd.appendChild(el("span", "hint", T("relay.card.hint")));
-  hd.appendChild(el("span", "sp"));
-  // Who reports the load's cycles: a person in R&D, the reference DI in the fixture tests (decisions 130, 133).
-  if (cfg) {
-    // Functional / user-level: the board's own or the reference board's DI counts, or an outside instrument watches (decisions 196, 197).
-    hd.appendChild(cfgMethodHead(v, "relay", locked));
-  } else {
-    hd.appendChild(libPill(it)); // a sub-test's card shows no result (decision 125)
-  }
-  card.appendChild(hd);
-  if (cfg && cfgMethod(v, "relay") === "self") {
-    const n = el("div", "hint", T("cfg.relay_loop")); n.dataset.relayloop = "1";
-    card.appendChild(n);
-  }
-
-  const body = el("div", "rlbody");
-  const opts = el("div", "rlopts");
-  opts.appendChild(el("span", "lb", T("relay.by")));
-  const o1 = el("span");
-  if (timed) {
-    o1.appendChild(el("span", "hint", T("relay.by.test", { d: durLabel(cfgDuration(v)) }))).dataset.relaybytest = "1";
-  } else {
-    o1.appendChild(relaySeg("by", by, [["gap", "relay.by.gap"], ["time", "relay.by.time"]], x => { relayForget(v); relaySetKey(v, "by", x); renderRight(); }, locked));
-    o1.appendChild(el("span", "hint", T(by === "gap" ? "relay.by.gap_d" : "relay.by.time_d")));
-  }
-  opts.appendChild(o1);
-  opts.appendChild(el("span", "lb", T("relay.order")));
-  const o2 = el("span");
-  o2.appendChild(relaySeg("order", order, [["par", "relay.order.par"], ["ser", "relay.order.ser"]], x => { relaySetKey(v, "order", x); renderRight(); }, locked));
-  o2.appendChild(el("span", "hint", T(order === "par" ? "relay.order.par_d" : "relay.order.ser_d")));
-  opts.appendChild(o2);
-  body.appendChild(opts);
-  body.appendChild(relayWave(v));
-
-  const tbl = el("table", "gtab rltab"), hr = el("tr");
   const cols = by === "gap"
     ? ["", "relay.col.relay", "relay.col.close", "relay.col.open", "relay.col.count", "relay.col.est", "relay.col.run"]
     : ["", "relay.col.relay", "relay.col.minutes", "relay.col.count", "relay.col.derived", "relay.col.run"];
   if (timed) { cols.splice(2, 1); } // the minutes are the test's own
   if (cfg) { cols.pop(); } // no run column in a sub-test (decision 125)
-  for (const k of cols) { hr.appendChild(k ? el("th", null, T(k)) : relayAllBox(v, locked)); }
-  tbl.appendChild(hr);
-  for (let c = 1; c <= RELAY_N; c++) {
-    const r = relayRow(v, c);
-    const tr = el("tr", r.on ? "" : "off"); tr.dataset.relayrow = c;
-    const tick = el("input"); tick.type = "checkbox"; tick.checked = r.on; tick.disabled = locked;
-    tick.dataset.relaytick = c;
-    tick.onchange = () => { relayTick(v, c, tick.checked); if (!cfg) { renderRight(); } };
-    tr.appendChild(el("td")).appendChild(tick);
-    tr.appendChild(el("td", null, T("relay.row", { n: c })));
-    const cell = (k, step, unit) => {
-      const td = el("td");
-      td.appendChild(relayInput(card, v, r, k, step, locked));
-      if (unit) { td.appendChild(el("span", "unit", T(unit))); }
-      return td;
-    };
-    const countTd = cell("count", "1");
-    const warn = el("span", "rlwarn", T("relay.warn100")); warn.dataset.relaywarn = c;
-    countTd.appendChild(warn);
-    const fast = el("div", "rlerr", T("relay.too_fast")); fast.dataset.relayfast = c;
-    const derived = el("td", "mono"); derived.dataset.relayderived = c;
-    if (by === "gap") {
-      tr.appendChild(cell("closeS", "0.1", "relay.unit.s"));
-      const openTd = cell("openS", "0.1", "relay.unit.s"); openTd.appendChild(fast); tr.appendChild(openTd);
-      tr.appendChild(countTd);
-      tr.appendChild(derived);
-    } else {
-      if (!timed) { tr.appendChild(cell("minutes", "1", "relay.unit.min")); }
-      tr.appendChild(countTd);
-      derived.appendChild(fast); tr.appendChild(derived);
-    }
-    // While it runs, and after: k / N and whether it is closed now.
-    const lc = live[c] || {};
-    const run = el("td", "rlrun");
-    run.appendChild(el("span", "rllamp" + (lc.closed ? " on" : "")));
-    const cnt = el("span", "mono rlcnt", String(lc.n || 0)); cnt.dataset.relaycnt = c;
-    run.appendChild(cnt);
-    const of = el("span", "hint"); of.dataset.relayof = c; run.appendChild(of);
-    const bar = el("span", "rlbar"), fill = el("i");
-    const n = lc.count || relayPlan(r, relayBy(v)).n;
-    fill.style.width = (n > 0 ? Math.min(100, (lc.n || 0) * 100 / n) : 0) + "%";
-    bar.appendChild(fill); run.appendChild(bar);
-    const phase = lc.phase === "run" ? (lc.closed ? "relay.state.closed" : "relay.state.open")
-      : { queue: "relay.state.queue", done: "relay.state.done", stopped: "relay.state.stopped" }[lc.phase];
-    const ph = el("span", "hint", phase ? T(phase) : ""); ph.dataset.relayphase = c; run.appendChild(ph);
-    if (!cfg) { tr.appendChild(run); }
-    tbl.appendChild(tr);
-  }
-  body.appendChild(tbl);
-
-  // R&D's criterion follows the wiring (decision 191).
-  if (!cfg) { body.appendChild(expl(el("div", "hint", T(RELAY_CRIT[wireOf("relay")])))); }
-  const foot = el("div", "rlfoot");
-  const copy = el("button", null, T("relay.copy")); copy.dataset.relaycopy = "1"; copy.disabled = locked;
-  copy.onclick = () => {
+  const copy = () => {
     const on = Array.from({ length: RELAY_N }, (_, i) => relayRow(v, i + 1)).filter(r => r.on);
     if (on.length < 2) { return; }
     for (const r of on.slice(1)) {
@@ -365,37 +261,56 @@ function relayCard(port) {
     relayStore(v, () => {});
     renderRight();
   };
-  foot.appendChild(copy);
-  const sum = el("span", "hint"); sum.dataset.relaysum = "1"; foot.appendChild(sum);
-  foot.appendChild(el("span", "sp"));
-  if (!cfg) {
-    const start = libItemStart([RELAY_ID]);
-    if (!start.classList.contains("stop")) {
-      start.onclick = () => {
-        relayStartErr = relayWhyNot(v);
-        if (relayStartErr) { renderRight(); return; }
-        // Loop-back judges the relays through this board's DO and DI: those first (decision 191).
-        if (wireOf("relay") === "self" && !confirm(T("relay.confirm_dio"))) { return; }
-        libStartOnly([RELAY_ID]);
-      };
-    }
-    foot.appendChild(start);
-  }
-  body.appendChild(foot);
-  const err = el("div", "rlerr"); err.dataset.relayerr = "1";
-  err.textContent = cfg ? "" : relayStartErr;
-  if (!cfg && !relayWhyNot(v)) { relayStartErr = ""; err.textContent = ""; }
-  body.appendChild(err);
-
-  if (st.answer && !cfg) {
-    const a = st.answer === "yes" ? T("lib.res.yes") : st.answer === "no" ? T("lib.res.no") : st.answer;
-    body.appendChild(el("div", null, T("lib.res.answer", { a })));
-  }
-  if (st.reason && !cfg) { body.appendChild(el("div", "hint", st.reason)); }
-  if (st.detail && !cfg) { body.appendChild(el("div", "hint mono", T("lib.res.detail", { detail: st.detail }))); }
-  card.appendChild(body);
-  if (cfg) { card.appendChild(cfgItemInfo(v, it)); } // what, criterion, how it runs here (C.3.6 layer 3)
-  infoButton(card, hd, RELAY_ID);
-  relayRefresh(card, v);
-  return card;
+  const start = () => {
+    relayStartErr = relayWhyNot(v);
+    if (relayStartErr) { renderRight(); return; }
+    // Loop-back judges the relays through this board's DO and DI: those first (decision 191).
+    if (wireOf("relay") === "self" && !confirm(T("relay.confirm_dio"))) { return; }
+    libStartOnly([RELAY_ID]);
+  };
+  if (!cfg && !relayWhyNot(v)) { relayStartErr = ""; }
+  const ans = st.answer === "yes" ? T("lib.res.yes") : st.answer === "no" ? T("lib.res.no") : st.answer;
+  return html`<div class=${"item relaycard" + (cfg && !itemOnIn(v, it) ? " off" : "")} data-item=${RELAY_ID}>
+    <div class="ih">
+      ${cfg ? html`<input type="checkbox" checked=${itemOnIn(v, it)} data-pick=${RELAY_ID} disabled=${locked}
+        onChange=${e => cfgTick(v, it, e.currentTarget.checked)}/>` : null}
+      <b>${it.name}</b>
+      <span class="hint">${T("relay.card.hint")}</span>
+      <span class="sp"></span>
+      ${cfg ? html`<${CfgMethodHead} v=${v} port="relay" locked=${locked}/>` : html`<${LibPill} it=${it}/>`}
+      <${InfoBtn} id=${RELAY_ID} redraw=${renderRight}/>
+    </div>
+    ${cfg && cfgMethod(v, "relay") === "self" ? html`<div class="hint" data-relayloop="1">${T("cfg.relay_loop")}</div>` : null}
+    <div class="rlbody">
+      <div class="rlopts">
+        <span class="lb">${T("relay.by")}</span>
+        <span>${timed ? html`<span class="hint" data-relaybytest="1">${T("relay.by.test", { d: durLabel(cfgDuration(v)) })}</span>` : [
+          html`<${RelaySeg} name="by" cur=${by} opts=${[["gap", "relay.by.gap"], ["time", "relay.by.time"]]} disabled=${locked}
+            onPick=${x => { relayForget(v); relaySetKey(v, "by", x); renderRight(); }}/>`,
+          html`<span class="hint">${T(by === "gap" ? "relay.by.gap_d" : "relay.by.time_d")}</span>`]}</span>
+        <span class="lb">${T("relay.order")}</span>
+        <span><${RelaySeg} name="order" cur=${order} opts=${[["par", "relay.order.par"], ["ser", "relay.order.ser"]]} disabled=${locked}
+            onPick=${x => { relaySetKey(v, "order", x); renderRight(); }}/>
+          <span class="hint">${T(order === "par" ? "relay.order.par_d" : "relay.order.ser_d")}</span></span>
+      </div>
+      <${RelayWave} v=${v}/>
+      <table class="gtab rltab"><tbody>
+        <tr>${cols.map(k => k ? html`<th>${T(k)}</th>` : html`<${RelayAll} v=${v} locked=${locked}/>`)}</tr>
+        ${Array.from({ length: RELAY_N }, (_, i) => html`<${RelayRow} key=${i + 1} v=${v} c=${i + 1} by=${by}
+          timed=${timed} cfg=${cfg} locked=${locked} lc=${live[i + 1] || {}}/>`)}
+      </tbody></table>
+      ${cfg ? null : html`<div class=${explCls(RELAY_ID, "hint")}>${T(RELAY_CRIT[wireOf("relay")])}</div>`}
+      <div class="rlfoot">
+        <button data-relaycopy="1" disabled=${locked} onClick=${copy}>${T("relay.copy")}</button>
+        <span class="hint" data-relaysum="1">${relaySummary(v)}</span>
+        <span class="sp"></span>
+        ${cfg ? null : html`<${LibItemStart} ids=${[RELAY_ID]} onStart=${start}/>`}
+      </div>
+      <div class="rlerr" data-relayerr="1">${cfg ? "" : relayStartErr}</div>
+      ${st.answer && !cfg ? html`<div>${T("lib.res.answer", { a: ans })}</div>` : null}
+      ${st.reason && !cfg ? html`<div class="hint">${st.reason}</div>` : null}
+      ${st.detail && !cfg ? html`<div class="hint mono">${T("lib.res.detail", { detail: st.detail })}</div>` : null}
+    </div>
+    ${cfg ? html`<${CfgItemInfo} v=${v} it=${it} xid=${RELAY_ID} keep=${true}/>` : null}
+  </div>`;
 }

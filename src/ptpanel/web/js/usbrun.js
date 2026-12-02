@@ -12,28 +12,21 @@ function usbBytes(n) {
   return (n / 1024).toFixed(1) + " KB";
 }
 
-function usbRender(d) {
-  const page = $("#lnpage"); page.textContent = "";
-  add(page, el("h2", null, T("line.type.usb")), el("div", "kv", T("usb.note")));
-  const btn = el("button", "act", T(d.on ? "usb.stop" : "usb.start"));
-  btn.dataset.usbrun = d.on ? "on" : "off";
-  btn.onclick = async () => { usbRender(await api("/api/usbrun", { on: !d.on })); };
-  const bar = el("p"); bar.append(btn, " ", el("span", "kv", T(d.on ? "usb.state_on" : "usb.state_off")));
-  page.appendChild(bar);
+function UsbPage({ d }) {
   const ports = d.ports || [];
-  if (!ports.length) { page.appendChild(el("div", "kv", T(d.on ? "usb.none" : "usb.off_hint"))); return; }
-  const tb = el("table"), hr = el("tr");
-  for (const k of ["usb.col.serial", "usb.col.com", "usb.col.state", "usb.col.bytes", "usb.col.last"]) { hr.appendChild(el("th", null, T(k))); }
-  tb.appendChild(hr);
-  for (const p of ports) {
-    const tr = el("tr", p.stale ? "bad" : "");   // more than 10 s without data, or disconnected (usbRunStale)
-    tr.dataset.usbserial = p.serial || p.com;
-    const last = p.idle_ms < 0 ? T("usb.never") : T("usb.ago", { s: Math.round(p.idle_ms / 1000) });
-    for (const v of [p.serial || "—", p.com, T(p.reading ? "usb.reading" : "usb.gone"), usbBytes(p.bytes), last]) { tr.appendChild(el("td", null, v)); }
-    tb.appendChild(tr);
-  }
-  page.appendChild(tb);
+  const flip = async () => { usbRender(await api("/api/usbrun", { on: !d.on })); };
+  return [html`<h2>${T("line.type.usb")}</h2>`, html`<div class="kv">${T("usb.note")}</div>`,
+    html`<p><button class="act" data-usbrun=${d.on ? "on" : "off"} onClick=${flip}>${T(d.on ? "usb.stop" : "usb.start")}</button>${" "}<span
+      class="kv">${T(d.on ? "usb.state_on" : "usb.state_off")}</span></p>`,
+    !ports.length ? html`<div class="kv">${T(d.on ? "usb.none" : "usb.off_hint")}</div>` : html`<table><tbody>
+      <tr>${["usb.col.serial", "usb.col.com", "usb.col.state", "usb.col.bytes", "usb.col.last"].map(k => html`<th>${T(k)}</th>`)}</tr>
+      ${ports.map(p => html`<tr class=${p.stale ? "bad" : ""} data-usbserial=${p.serial || p.com}>${
+        // stale: more than 10 s without data, or disconnected (usbRunStale)
+        [p.serial || "—", p.com, T(p.reading ? "usb.reading" : "usb.gone"), usbBytes(p.bytes),
+          p.idle_ms < 0 ? T("usb.never") : T("usb.ago", { s: Math.round(p.idle_ms / 1000) })].map(v => html`<td>${v}</td>`)}</tr>`)}
+    </tbody></table>`];
 }
+const usbRender = d => pvRender(html`<${UsbPage} d=${d}/>`, $("#lnpage"));
 
 async function usbBoot() {
   document.title = T("line.type.usb");

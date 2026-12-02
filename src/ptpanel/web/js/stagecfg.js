@@ -202,36 +202,35 @@ function cfgBandwidthWarning(v, c) {
 }
 
 // The editable parameters of an item on a configuration page; empty = the board's value.
-function cfgParamEditor(v, it) {
-  const box = el("div", "cfgparams");
-  if (!(it.params || []).length) { box.appendChild(el("div", null, T("shell.item.noparams"))); return box; }
+// A Preact piece (decision 207): it draws its own lock and keeps what is typed; a bad
+// typed value stays red in the cell and is not sent (memo.js, C.3.6 「填数超量程」).
+function CfgParams({ v, it, locked }) {
+  if (!(it.params || []).length) { return html`<div class="cfgparams"><div>${T("shell.item.noparams")}</div></div>`; }
   const p = (state.ports || []).find(x => x.name === it.port);
   const set = cfgItem(v, it.id).params || {};
-  for (const k of it.params) {
-    const lb = el("label", null, paramLabel(it, k) + " ");
-    const inp = paramField(it.port, k, set[k] || "",
-      String(((libData.defaults || {})[it.id] || {})[k] ?? ((p && p.values) || {})[k] ?? ""));
-    inp.dataset.cfgparam = it.id + "|" + k;
-    if (inp.tagName === "INPUT") {
-      // A bad value stays red in the cell and is not sent (memo.js, C.3.6 「填数超量程」).
-      lb.appendChild(memoCell(inp, "par|" + it.id + "|" + k, () => set[k] || "", () => {}));
-      inp.onchange = () => { if (!inp.classList.contains("badcell")) { cfgSetParam(v, it, k, inp.value.trim()); } };
+  return html`<div class="cfgparams">${(it.params || []).map(k => {
+    const blank = String(((libData.defaults || {})[it.id] || {})[k] ?? ((p && p.values) || {})[k] ?? "");
+    const en = p && p.limits && p.limits[k] && p.limits[k].enum;
+    let field;
+    if (en && en.length) {
+      const now = set[k] || "", note = (PARAM_VALUE_NOTE[it.port] || {})[k] || {};
+      const opts = [["", T("param.default_opt", { v: blank })]].concat(en.map(x => [x, note[x] || valueCN(x)]));
+      if (now !== "" && !en.includes(String(now))) { opts.push([String(now), String(now)]); }
+      field = html`<select data-cfgparam=${it.id + "|" + k} disabled=${locked} value=${String(now)}
+        onChange=${e => cfgSetParam(v, it, k, e.currentTarget.value.trim())}>${opts.map(([x, t]) => html`<option value=${x}>${t}</option>`)}</select>`;
     } else {
-      inp.onchange = () => cfgSetParam(v, it, k, inp.value.trim());
-      lb.appendChild(inp);
+      field = html`<${MemoInput} mkey=${"par|" + it.id + "|" + k} get=${() => set[k] || ""} set=${() => {}}
+        onGood=${x => cfgSetParam(v, it, k, x)} data-cfgparam=${it.id + "|" + k} placeholder=${blank} disabled=${locked}/>`;
     }
-    box.appendChild(lb);
-  }
-  return box;
+    return html`<label>${paramLabel(it, k) + " "}${field}</label>`;
+  })}</div>`;
 }
 
 // What the card says when the reference board is unused and this item needed it.
-function cfgSubstNote(v, it) {
+function CfgSubstNote({ v, it }) {
   const s = stageCfgs && stageCfgs.ref_unused && (stageCfgs.subst || {})[it.id];
   if (!s || cfgPeer(v, it) !== "ref") { return null; }
-  const d = el("div", "hint warn", T("cfg.subst", { note: s.note }));
-  d.dataset.subst = it.id;
-  return d;
+  return html`<div class="hint warn" data-subst=${it.id}>${T("cfg.subst", { note: s.note })}</div>`;
 }
 
 // The peer an item runs with in this configuration: with the reference board
@@ -270,46 +269,45 @@ function cfgRunText(v, it, peer) {
   return T("cfg.run.timed", { d });
 }
 
+// The warnings CfgItemNotes keeps in sight while the card's 说明 is closed (decision 195).
+function cfgItemWarns(v, it) {
+  const peer = cfgEffPeer(v, it);
+  return !!(peer === "ref" && ((stageCfgs || {}).mismatch || {})[it.id]) || (cfgFixedRef(it) && peer === "human");
+}
+
 // The lines a configuration card adds below the item's settings: what a
-// person gives, how it runs here, which sub-tests have it.
-function cfgItemNotes(v, it) {
-  const peer = cfgEffPeer(v, it), out = [];
+// person gives, how it runs here, which sub-tests have it. xid: the card whose 说明 opens them.
+function CfgItemNotes({ v, it, xid }) {
+  const peer = cfgEffPeer(v, it), h = cfgHumanText(it, peer);
   const mm = peer === "ref" && ((stageCfgs || {}).mismatch || {})[it.id];   // decision 134
-  if (mm) { const d = el("div", "hint warn", mm); d.dataset.cfgmismatch = it.id; out.push(d); }
-  if (cfgFixedRef(it) && peer === "human") {
-    const d = el("div", "hint warn", T("cfg.no_auto")); d.dataset.cfgnoauto = it.id; out.push(d);
-  } else {
-    const h = cfgHumanText(it, peer);
-    if (h) { const d = expl(el("div", "hint", h)); d.dataset.cfghuman = it.id; out.push(d); }
-  }
-  // Explanation, behind the card's 「说明」 (decision 195); the warnings above stay in sight.
-  out.push(expl(el("h3", null, T("cfg.run.head"))));
-  const r = expl(el("div", null, cfgRunText(v, it, peer)));
-  r.dataset.cfgrun = it.id; out.push(r);
   const subs = TPL_SUBS.filter(s => s.k !== "safety" && it.stages.includes(s.k)).map(s => T(s.name));
-  const i = expl(el("div", "hint", T("cfg.run.in", { list: subs.join(T("shell.list_sep")) })));
-  i.dataset.cfgin = it.id; out.push(i);
-  return out;
+  return [
+    mm ? html`<div class="hint warn" data-cfgmismatch=${it.id}>${mm}</div>` : null,
+    cfgFixedRef(it) && peer === "human" ? html`<div class="hint warn" data-cfgnoauto=${it.id}>${T("cfg.no_auto")}</div>`
+      : h ? html`<div class=${explCls(xid, "hint")} data-cfghuman=${it.id}>${h}</div>` : null,
+    // Explanation, behind the card's 「说明」 (decision 195); the warnings above stay in sight.
+    html`<h3 class=${explCls(xid, "")}>${T("cfg.run.head")}</h3>`,
+    html`<div class=${explCls(xid, "")} data-cfgrun=${it.id}>${cfgRunText(v, it, peer)}</div>`,
+    html`<div class=${explCls(xid, "hint")} data-cfgin=${it.id}>${T("cfg.run.in", { list: subs.join(T("shell.list_sep")) })}</div>`,
+  ];
 }
 
 // One item's description, criteria and notes for the AI / AO / DI / DO and
-// relay cards of a configuration (cfgcard.js, relay.js).
-function cfgItemInfo(v, it) {
-  const box = el("div", "cfginfo"); box.dataset.cfginfo = it.id;
-  box.appendChild(el("b", null, it.name));
-  goalHow(box.appendChild(expl(el("div"))), it.goal, it.how, false);
-  for (const n of cfgItemNotes(v, it)) { box.appendChild(n); }
-  box.appendChild(expl(el("h3", null, T("full.crit"))));
-  const ib = ITEM_BODIES[it.id];
-  const ext = cfgEffPeer(v, it) === "ext";
+// relay cards of a configuration (cfgcard.js, relay.js). keep: the box and its name stay in sight (the relay card).
+function CfgItemInfo({ v, it, xid, keep }) {
+  const ib = ITEM_BODIES[it.id], peer = cfgEffPeer(v, it), x = cls => explCls(xid, cls);
   let crit;
-  if (ext) { crit = el("div", "hint", T({ "din.expect": "cfg.crit.din_expect", "ain.expect": "cfg.crit.ain_expect" }[it.id] || "cfg.crit.emit")); }
-  else if (it.id === "relay.cycle") { crit = el("div", "hint", T(cfgEffPeer(v, it) === "self" ? "cfg.crit.relay_loop" : "cfg.crit.relay")); }
-  else if (it.id === "dout.load" && cfgEffPeer(v, it) === "ref") { crit = el("div", "hint", T("cfg.crit.dout_chain")); }
-  else if (it.id === "dout.load" && cfgEffPeer(v, it) === "self") { crit = el("div", "hint", T("cfg.crit.dout_loop")); }
-  else { crit = ib ? el("div", "hint", ib.crit(it, v)) : libCritTable(it, null, true, cfgEffPeer(v, it)); }
-  box.appendChild(expl(crit));
+  if (peer === "ext") { crit = T({ "din.expect": "cfg.crit.din_expect", "ain.expect": "cfg.crit.ain_expect" }[it.id] || "cfg.crit.emit"); }
+  else if (it.id === "relay.cycle") { crit = T(peer === "self" ? "cfg.crit.relay_loop" : "cfg.crit.relay"); }
+  else if (it.id === "dout.load" && peer === "ref") { crit = T("cfg.crit.dout_chain"); }
+  else if (it.id === "dout.load" && peer === "self") { crit = T("cfg.crit.dout_loop"); }
+  else if (ib) { crit = ib.crit(it, v); }
   // Only a warning keeps the box (and its item name) in sight while closed (decision 195).
-  if (!box.querySelector(".warn")) { expl(box); }
-  return box;
+  return html`<div class=${keep || cfgItemWarns(v, it) ? "cfginfo" : x("cfginfo")} data-cfginfo=${it.id}>
+    <b>${it.name}</b>
+    <div class=${x("")}><${GoalHow} goal=${it.goal} how=${it.how}/></div>
+    <${CfgItemNotes} v=${v} it=${it} xid=${xid}/>
+    <h3 class=${x("")}>${T("full.crit")}</h3>
+    ${crit !== undefined ? html`<div class=${x("hint")}>${crit}</div>` : html`<${LibCritTable} it=${it} plain=${true} peer=${peer} cls=${x("")}/>`}
+  </div>`;
 }

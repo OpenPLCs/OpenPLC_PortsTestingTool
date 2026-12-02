@@ -20,12 +20,12 @@ func (s *Server) handlePeek(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.peekMu.Unlock()
 	s.mu.Lock()
-	b, timed := s.board, s.run != nil
+	b := s.board
 	s.mu.Unlock()
 	s.full.mu.Lock()
 	full := s.full.running
 	s.full.mu.Unlock()
-	if b == nil || timed || full || s.libBusy() || s.probing() {
+	if b == nil || full || s.portBusy("ain") || s.probing() {
 		writeJSON(w, 200, map[string]any{"busy": true})
 		return
 	}

@@ -95,6 +95,15 @@ body.embed-template #afterconn>*{opacity:1;pointer-events:auto}
 .lport .nm{flex:1;font-size:12.5px}
 .lport .cnt{font:11px var(--mono);color:var(--ink3)}
 .lport.dim{opacity:.4;cursor:default}
+/* The R&D status cell and Stop all (decision 204) */
+.lport .pst{font-size:11px;padding:0 7px;border-radius:9px;white-space:nowrap;line-height:18px}
+.lport .pst.out{background:var(--accent-bg);color:var(--accent)}
+.lport .pst.read{background:#e8eff9;color:#1f5fbf}
+.lport .pst.test{background:#fdf1dc;color:#9a5b00}
+.lport .pst::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:currentColor;margin-right:4px;vertical-align:1px;animation:pstblink 1.2s infinite}
+@keyframes pstblink{50%{opacity:.25}}
+#stopall{font-size:12px;padding:0 8px;margin:0 0 4px}
 
 /* Right: title, duration and the one Start. */
 #rtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);

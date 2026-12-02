@@ -1,5 +1,5 @@
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1,2,3,4,5,6,7,8 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -56,7 +56,7 @@ OK port=reset board=bridge kind=run blk=- term=- channels=1 loop=none runs=reset
 OK port=led board=bridge kind=run blk=- term=- channels=1 loop=none runs=led.blink
 OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=none runs=match
 >>> pt.id
-OK uid=003400413135511439303538 porttool=0.18.15 rx_errors=0 rx_dropped=0
+OK uid=003400413135511439303538 porttool=0.18.17 rx_errors=0 rx_dropped=0
 >>> pt.cal
 OK cal=4F43414C010004004100340014513531383530390000883F000048C10000783F0000003E0000843F000080BE0000703F0000003F179E8809
 >>> pt.cal
@@ -92,7 +92,7 @@ ERR relay start refused: close="100" must be at least 1000 ms
 OK running=din
 OK running=relay
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=1
 OK vals=din ch=1,3,5 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -383,9 +383,9 @@ OK stopped eth
 OK started eth
 TEST eth_mirror_connect=1
 >>> (host) 100 ms later
-!eth t=3700 seq=1 rx=0 miss=0 ip=192.168.9.9 link=1 conn=1 mode=mirror port=5000 rx_bytes=300 tx_bytes=256 kbps=24 drop=0
+!eth t=3700 seq=1 rx=0 miss=0 ip=192.168.9.9 link=1 conn=1 mode=mirror port=5000 rx_bytes=300 tx_bytes=256 kbps=44 drop=0
 >>> (host) 100 ms later
-!eth t=3800 seq=1 rx=0 miss=0 ip=192.168.9.9 link=1 conn=1 mode=mirror port=5000 rx_bytes=300 tx_bytes=300 kbps=0 drop=0
+!eth t=3800 seq=1 rx=0 miss=0 ip=192.168.9.9 link=1 conn=1 mode=mirror port=5000 rx_bytes=300 tx_bytes=300 kbps=3 drop=0
 TEST eth_mirror_same=1 len=300
 >>> pt.start eth mode=sideways
 ERR eth start refused: mode="sideways" must be echo, sink, source, mirror or file
@@ -573,7 +573,7 @@ OK stopped knx
 >>> pt.stop all
 OK stopped all
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=2,4 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -718,7 +718,7 @@ OK stopped all
 >>> pt.start relay ch=1,2,3 mode=hold on=1:1,2:0,3:1
 OK started relay
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -777,7 +777,7 @@ OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=no
 >>> pt.set relay on=2:1
 OK set relay
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -842,7 +842,7 @@ ERR relay start refused: on="1:1,1:0" must be like 1:1,2:0 - relays 1..6, level 
 >>> pt.start relay on=1:
 ERR relay start refused: on="1:" must be like 1:1,2:0 - relays 1..6, level 0 or 1, each relay named at most once
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -903,7 +903,7 @@ OK stopped all
 >>> pt.start din ch=2,4 period=nonsense
 ERR din start refused: period="nonsense" is not a number
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -962,7 +962,7 @@ OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=no
 >>> pt.start dout ch=1,5 mode=hold duty=1:51,5:191 freq=1000
 OK started dout
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1027,7 +1027,7 @@ OK started dout
 >>> (host) 200 ms later
 !dout t=30940 seq=1 rx=0 miss=0 mode=blink res=8 tick=256000 ch1=0 ch2=0
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1086,7 +1086,7 @@ OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=no
 >>> (host) 200 ms later
 !dout t=31140 seq=1 rx=0 miss=1 mode=blink res=8 tick=256000 ch1=255 ch2=255
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1142,12 +1142,83 @@ OK port=rtc board=bridge kind=run blk=- term=- channels=1 loop=none runs=rtc.rea
 OK port=reset board=bridge kind=run blk=- term=- channels=1 loop=none runs=reset.cause
 OK port=led board=bridge kind=run blk=- term=- channels=1 loop=none runs=led.blink
 OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=none runs=match
+>>> pt.start dout ch=1,3 mode=1:hold,3:blink duty=255 period=200
+OK started dout
+>>> (host) 200 ms later
+!dout t=31340 seq=1 rx=0 miss=0 mode=1:hold,3:blink res=8 tick=256000 ch1=255 ch3=0
+>>> (host) 200 ms later
+!dout t=31540 seq=1 rx=0 miss=1 mode=1:hold,3:blink res=8 tick=256000 ch1=255 ch3=255
+>>> (host) 200 ms later
+!dout t=31740 seq=1 rx=0 miss=2 mode=1:hold,3:blink res=8 tick=256000 ch1=255 ch3=0
+>>> pt.caps
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
+OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
+OK vals=din ch=1 mode=level period=200
+OK limits=din ch:1..8 mode:level|quad period:50..
+OK port=dout board=lower kind=session blk=A term=A03-A10 channels=8 loop=ctrl params=ch,mode,res,duty,freq,period,cycles running=1
+OK vals=dout ch=1,3 mode=1:hold,3:blink res=8 duty=1:255,3:255 freq=1:1000,2:1000,3:1000,4:1000,5:1000,6:1000,7:1000,8:1000 period=200 cycles=100
+OK limits=dout ch:1..8 mode:hold|blink|quad res:1..16 duty:0..65535 freq:1..128000 period:50.. cycles:1..10000
+OK port=relay board=lower kind=session blk=B term=B01-B12 channels=6 loop=ctrl params=ch,mode,on,close,open,count running=0
+OK vals=relay ch=1,2,3 mode=hold on=1:0,2:0,3:0 close=2000 open=2000 count=10
+OK terms=relay B01+B02,B03+B04,B05+B06,B07+B08,B09+B10,B11+B12
+OK limits=relay ch:1..6 mode:hold|cycle on:0..1 close:1000.. open:1000.. count:1..1000000
+OK port=ain board=upper kind=session blk=D term=D12,D13 channels=2 loop=ctrl params=ch,period running=0 runs=vref
+OK vals=ain ch=1,2 period=500
+OK terms=ain D12,D13
+OK limits=ain ch:1..2 period:50..
+OK port=aout board=upper kind=session blk=D term=D14,D15 channels=2 loop=ctrl params=ch,mv,period running=0
+OK vals=aout ch=1,2 mv=1:0,2:0 period=1000
+OK terms=aout D14,D15
+OK limits=aout ch:1..2 mv:0..2500 period:50..
+OK port=temp board=lower kind=session blk=- term=- channels=2 loop=ctrl params=ch,period running=0
+OK vals=temp ch=1,2 period=1000
+OK terms=temp SC-protect,HS-switch
+OK limits=temp ch:1..2 period:50..
+OK port=rs232 board=upper kind=session blk=C term=C05,C06 channels=1 loop=self params=baud,period running=0
+OK vals=rs232 baud=115200 period=3000
+OK terms=rs232 C05+C06
+OK limits=rs232 baud:9600|19200|38400|57600|115200|230400 period:50..
+OK port=rs485 board=upper kind=session blk=C term=C10,C11 channels=1 loop=link params=baud,period running=0 runs=rs485.pins
+OK vals=rs485 baud=115200 period=3000
+OK terms=rs485 C10+C11
+OK limits=rs485 baud:9600|19200|38400|57600|115200 period:50..
+OK port=can board=upper kind=session blk=C term=C07,C08 channels=1 loop=link params=baud,mode,period running=0
+OK vals=can baud=250000 mode=normal period=100
+OK terms=can C07+C08
+OK limits=can baud:125000|250000|500000|1000000 mode:normal|listen|loopback|extloop|echo|bus period:50..
+OK info=can clk=HSE clk_hz=25000000 presc=1 seg1=43 seg2=6 sjw=4 tq=50 bps=500000
+OK port=knx board=upper kind=session blk=C term=C03,C04 channels=1 loop=link params=mode,period,ga,src,val running=0 runs=knx.edges,knx.hist,knx.pullup
+OK vals=knx mode=listen period=1000 ga=31/7/255 src=15.15.250 val=toggle
+OK terms=knx C03+C04
+OK limits=knx mode:loopback|listen|frames period:50.. val:toggle|0|1
+OK port=eth board=bridge kind=session blk=- term=J1 channels=1 loop=link params=mode,port,ip,period running=0 runs=eth.link
+OK vals=eth mode=file port=5000 ip=192.168.9.9 period=100
+OK limits=eth mode:echo|sink|source|mirror|file port:1..65535 period:50..
+OK port=usb board=bridge kind=session blk=- term=J2 channels=1 loop=link params=mode,period running=0
+OK vals=usb mode=mirror period=100
+OK limits=usb mode:echo|sink|source|info|mirror|file period:50..
+OK port=sd board=bridge kind=session blk=- term=J6 channels=1 loop=ctrl params=period running=0 runs=sd.probe,sd.integrity,sd.speed,sd.put,sd.get,sd.ls,sd.rm,sd.eject
+OK vals=sd period=1000
+OK limits=sd period:50..
+OK port=sdram board=bridge kind=session blk=- term=U6 channels=1 loop=ctrl params=wait,period running=0 runs=sdram.probe,sdram.sweep,sdram.crc
+OK vals=sdram wait=5000 period=1000
+OK limits=sdram wait:1000.. period:50..
+OK port=rtc board=bridge kind=run blk=- term=- channels=1 loop=none runs=rtc.read,lse,lse.freq
+OK port=reset board=bridge kind=run blk=- term=- channels=1 loop=none runs=reset.cause
+OK port=led board=bridge kind=run blk=- term=- channels=1 loop=none runs=led.blink
+OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=none runs=match
+>>> pt.set dout mode=1:quad
+ERR dout set refused: mode="1:quad" is not hold, blink, quad or a list like 1:hold,3:blink
+>>> pt.set dout mode=1:hold,1:blink
+ERR dout set refused: mode="1:hold,1:blink" is not hold, blink, quad or a list like 1:hold,3:blink
+>>> pt.set dout mode=1:hold,3:fast
+ERR dout set refused: mode="1:hold,3:fast" is not hold, blink, quad or a list like 1:hold,3:blink
 >>> pt.stop all
 OK stopped all
 >>> pt.start dout ch=1,2,3 mode=hold res=7 duty=64 freq=1:2000,2:1000,3:250
 OK started dout
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1204,11 +1275,11 @@ OK port=reset board=bridge kind=run blk=- term=- channels=1 loop=none runs=reset
 OK port=led board=bridge kind=run blk=- term=- channels=1 loop=none runs=led.blink
 OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=none runs=match
 >>> (host) 1000 ms later
-!dout t=32140 seq=1 rx=0 miss=0 mode=hold res=7 tick=256000 ch1=64 ch2=64 ch3=64
+!dout t=32740 seq=1 rx=0 miss=0 mode=hold res=7 tick=256000 ch1=64 ch2=64 ch3=64
 >>> pt.set dout freq=1:2000,2:1
 OK set dout
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1267,7 +1338,7 @@ OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=no
 >>> pt.set dout freq=500
 OK set dout
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1324,7 +1395,7 @@ OK port=reset board=bridge kind=run blk=- term=- channels=1 loop=none runs=reset
 OK port=led board=bridge kind=run blk=- term=- channels=1 loop=none runs=led.blink
 OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=none runs=match
 >>> (host) 1000 ms later
-!dout t=33140 seq=1 rx=0 miss=1 mode=hold res=7 tick=64000 ch1=64 ch2=64 ch3=64
+!dout t=33740 seq=1 rx=0 miss=1 mode=hold res=7 tick=64000 ch1=64 ch2=64 ch3=64
 >>> pt.set dout res=10
 ERR dout set refused: output 1 keeps 500 Hz, over 250 Hz at res=10 - give freq= with res=
 >>> pt.set dout res=10 freq=250
@@ -1332,7 +1403,7 @@ OK set dout
 >>> pt.set dout res=10 duty=1023
 OK set dout
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1389,13 +1460,13 @@ OK port=reset board=bridge kind=run blk=- term=- channels=1 loop=none runs=reset
 OK port=led board=bridge kind=run blk=- term=- channels=1 loop=none runs=led.blink
 OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=none runs=match
 >>> (host) 1000 ms later
-!dout t=34140 seq=1 rx=0 miss=2 mode=hold res=10 tick=256000 ch1=1023 ch2=1023 ch3=1023
+!dout t=34740 seq=1 rx=0 miss=2 mode=hold res=10 tick=256000 ch1=1023 ch2=1023 ch3=1023
 >>> pt.set dout res=4
 ERR dout set refused: output 1 keeps duty 1023, over 15 at res=4 - give duty= with res=
 >>> pt.set dout res=4 duty=15 freq=16000
 OK set dout
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1452,7 +1523,7 @@ OK port=reset board=bridge kind=run blk=- term=- channels=1 loop=none runs=reset
 OK port=led board=bridge kind=run blk=- term=- channels=1 loop=none runs=led.blink
 OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=none runs=match
 >>> (host) 1000 ms later
-!dout t=35140 seq=1 rx=0 miss=3 mode=hold res=4 tick=256000 ch1=15 ch2=15 ch3=15
+!dout t=35740 seq=1 rx=0 miss=3 mode=hold res=4 tick=256000 ch1=15 ch2=15 ch3=15
 >>> (host) dout after res=4
 TEST dout_res4_duty=15,15,15,0,0,0,0,0
 >>> pt.set dout res=0
@@ -1474,11 +1545,11 @@ ERR dout start refused: freq="1:99999" must be like 1:1000,5:250 - outputs 1..8,
 >>> pt.start dout freq=9:500
 ERR dout start refused: freq="9:500" must be like 1:1000,5:250 - outputs 1..8, 1..1000 Hz at res=8, each output named a
 >>> pt.start dout mode=sideways
-ERR dout start refused: mode="sideways" is not hold, blink or quad
+ERR dout start refused: mode="sideways" is not hold, blink, quad or a list like 1:hold,3:blink
 >>> pt.start dout mode=quad cycles=2 period=1000
 OK started dout
 >>> (host) 100 ms later
-!dout t=35240 seq=1 rx=0 miss=0 mode=quad cycles=2 sent=1 done=0
+!dout t=35840 seq=1 rx=0 miss=0 mode=quad cycles=2 sent=1 done=0
 >>> (host) 3 ms later
 >>> (host) 3 ms later
 >>> (host) 3 ms later
@@ -1486,7 +1557,7 @@ OK started dout
 >>> (host) 3 ms later
 >>> (host) 3 ms later
 >>> (host) 3 ms later
-!dout t=35261 seq=1 rx=0 miss=1 mode=quad cycles=2 sent=8 done=1
+!dout t=35861 seq=1 rx=0 miss=1 mode=quad cycles=2 sent=8 done=1
 >>> (host) 3 ms later
 >>> (host) 3 ms later
 >>> (host) 3 ms later
@@ -1517,7 +1588,7 @@ OK started temp
 >>> pt.start aout ch=1,2 mv=1:500,2:1234
 OK started aout
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1574,15 +1645,15 @@ OK port=reset board=bridge kind=run blk=- term=- channels=1 loop=none runs=reset
 OK port=led board=bridge kind=run blk=- term=- channels=1 loop=none runs=led.blink
 OK port=match board=upper kind=run blk=C term=C07,C08,C10,C11 channels=1 loop=none runs=match
 >>> (host) 1000 ms later
-!ain t=36273 seq=1 rx=0 miss=0 vdda=3287 ok=1 ch1=21850/2071 ch2=530/50
-!aout t=36273 seq=1 rx=0 miss=0 ch1=500/500/4882 ef1=0 ch2=1234/1233/12041 ef2=0
-!temp t=36273 seq=1 rx=0 miss=0 vdda=3287 ok=1 ch1=738/238 ch2=751/251
+!ain t=36873 seq=1 rx=0 miss=0 vdda=3287 ok=1 ch1=21850/2071 ch2=530/50
+!aout t=36873 seq=1 rx=0 miss=0 ch1=500/500/4882 ef1=0 ch2=1234/1233/12041 ef2=0
+!temp t=36873 seq=1 rx=0 miss=0 vdda=3287 ok=1 ch1=738/238 ch2=751/251
 >>> (host) DAC outputs now
 TEST dac_mv=500,1234 vref_enables=6
 >>> (host) 1000 ms later
-!ain t=37273 seq=1 rx=0 miss=1 vdda=3287 ok=1 ch1=21850/2071 ch2=530/50
-!aout t=37273 seq=1 rx=0 miss=1 ch1=500/500/4882 ef1=1 ch2=1234/1233/12041 ef2=0
-!temp t=37273 seq=1 rx=0 miss=1 vdda=3287 ok=1 ch1=738/238 ch2=751/251
+!ain t=37873 seq=1 rx=0 miss=1 vdda=3287 ok=1 ch1=21850/2071 ch2=530/50
+!aout t=37873 seq=1 rx=0 miss=1 ch1=500/500/4882 ef1=1 ch2=1234/1233/12041 ef2=0
+!temp t=37873 seq=1 rx=0 miss=1 vdda=3287 ok=1 ch1=738/238 ch2=751/251
 >>> pt.start aout mv=9999
 ERR aout start refused: mv="9999" must be 0..2500 millivolts
 >>> pt.start aout mv=1:4000
@@ -1596,13 +1667,13 @@ TEST dac_after_stop=0,0
 >>> pt.start rs485 baud=115200 period=200
 OK started rs485
 >>> (host) 200 ms later
-!rs485 t=37473 seq=1 rx=0 miss=0 baud=115200 rxbytes=0 junk=0 overrun=0
+!rs485 t=38073 seq=1 rx=0 miss=0 baud=115200 rxbytes=0 junk=0 overrun=0
 >>> (host) 200 ms later
-!rs485 t=37673 seq=2 rx=1 miss=0 baud=115200 rxbytes=2 junk=0 overrun=0
+!rs485 t=38273 seq=2 rx=1 miss=0 baud=115200 rxbytes=2 junk=0 overrun=0
 >>> (host) 200 ms later
-!rs485 t=37873 seq=2 rx=1 miss=1 baud=115200 rxbytes=2 junk=0 overrun=0
+!rs485 t=38473 seq=2 rx=1 miss=1 baud=115200 rxbytes=2 junk=0 overrun=0
 >>> (host) 200 ms later
-!rs485 t=38073 seq=2 rx=1 miss=2 baud=115200 rxbytes=10 junk=1 overrun=0
+!rs485 t=38673 seq=2 rx=1 miss=2 baud=115200 rxbytes=10 junk=1 overrun=0
 >>> (host) what went out on the pair
 TEST rs485_sent=1|2|2|2| driving=0 baud=115200
 >>> pt.echo rs485 2
@@ -1632,19 +1703,19 @@ OK match busy=0 ms=10000 baud=115200 bps=500000 rs485=- rs485_ok=1 rs485_bytes=0
 >>> pt.start relay ch=1,2 mode=cycle close=1:1000,2:2000 open=1000 count=1:2,2:1
 OK started relay
 >>> (host) 1 ms later
-!relay t=38074 seq=1 rx=0 miss=0 mode=cycle ch1=0 n1=0 ch2=0 n2=0 done=0
+!relay t=38674 seq=1 rx=0 miss=0 mode=cycle ch1=0 n1=0 ch2=0 n2=0 done=0
 >>> (host) 999 ms later
-!relay t=39073 seq=1 rx=0 miss=1 mode=cycle ch1=1 n1=0 ch2=1 n2=0 done=0
+!relay t=39673 seq=1 rx=0 miss=1 mode=cycle ch1=1 n1=0 ch2=1 n2=0 done=0
 >>> (host) 1000 ms later
-!relay t=40073 seq=1 rx=0 miss=2 mode=cycle ch1=0 n1=1 ch2=1 n2=0 done=0
+!relay t=40673 seq=1 rx=0 miss=2 mode=cycle ch1=0 n1=1 ch2=1 n2=0 done=0
 >>> (host) 1000 ms later
-!relay t=41073 seq=1 rx=0 miss=3 mode=cycle ch1=1 n1=1 ch2=0 n2=1 done=0
+!relay t=41673 seq=1 rx=0 miss=3 mode=cycle ch1=1 n1=1 ch2=0 n2=1 done=0
 >>> (host) 1000 ms later
-!relay t=42073 seq=1 rx=0 miss=4 mode=cycle ch1=0 n1=2 ch2=0 n2=1 done=1
+!relay t=42673 seq=1 rx=0 miss=4 mode=cycle ch1=0 n1=2 ch2=0 n2=1 done=1
 >>> (host) 1000 ms later
 TEST relay_cycle_energised=0
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1713,7 +1784,7 @@ ERR relay start refused: mode="square" is not hold or cycle
 >>> pt.start relay ch=1,2,3,4,5,6 mode=cycle close=1:1000001,2:1000002,3:1000003,4:1000004,5:1000005,6:1000006 open=1:2000001,2:2000002,3:2000003,4:2000004,5:2000005,6:2000006 count=1:1000000,2:999999,3:999998,4:999997,5:999996,6:999995
 OK started relay
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1774,13 +1845,13 @@ OK stopped all
 >>> pt.start rs232 period=200
 OK started rs232
 >>> (host) 200 ms later
-!rs232 t=43273 seq=1 rx=0 miss=0 rxlines=0 baud=115200
+!rs232 t=43873 seq=1 rx=0 miss=0 rxlines=0 baud=115200
 >>> pt.echo rs232 1
 OK echo rs232 1
 >>> (host) 200 ms later
-!rs232 t=43473 seq=2 rx=1 miss=0 rxlines=0 baud=115200
+!rs232 t=44073 seq=2 rx=1 miss=0 rxlines=0 baud=115200
 >>> pt.caps
-OK porttool=0.18.15 ports=18 lines=55 hold=1 led=1
+OK porttool=0.18.17 ports=18 lines=55 hold=1 led=1
 OK port=din board=upper kind=session blk=D term=D02-D09 channels=8 loop=ctrl params=ch,mode,period running=0
 OK vals=din ch=1 mode=level period=200
 OK limits=din ch:1..8 mode:level|quad period:50..
@@ -1844,15 +1915,15 @@ TEST line_after_start uart4_baud=19200
 >>> (host) 200 ms later
 >>> (host) a byte at the new rate
 >>> (host) 200 ms later
-!rs232 t=43873 seq=1 rx=0 miss=0 rxlines=0 baud=19200
+!rs232 t=44473 seq=1 rx=0 miss=0 rxlines=0 baud=19200
 >>> pt.stop rs232
 OK stopped rs232 line=115200
 TEST line_after_stop uart4_baud=115200
 >>> pt.start rs232 baud=57600 period=200
 OK started rs232 line=57600
 >>> (host) 3000 ms later
-!line t=46873 baud=115200 reverted=1
-!rs232 t=46873 seq=1 rx=0 miss=0 rxlines=0 baud=115200
+!line t=47473 baud=115200 reverted=1
+!rs232 t=47473 seq=1 rx=0 miss=0 rxlines=0 baud=115200
 TEST line_after_silence uart4_baud=115200
 >>> pt.stop all
 OK stopped all
@@ -1866,4 +1937,4 @@ TEST rx_before=0 isr_raised=0x8
 TEST rx_after=1 icr_written=0xE state=32 error_code=0
 >>> (host) a command delivered one byte at a time through the ISR
 TEST fed=6
-OK uid=003400413135511439303538 porttool=0.18.15 rx_errors=7 rx_dropped=0
+OK uid=003400413135511439303538 porttool=0.18.17 rx_errors=7 rx_dropped=0

@@ -46,15 +46,8 @@ function waitForNewFrames(port, n, ms) {
 
 // Regression plot: the measured points and the fitted line y = k·x + b; colours
 // come from CSS variables so it follows the page theme.
-function calPlot(pts, f, unit, xName, yName) {
-  const NS = "http://www.w3.org/2000/svg";
+function CalPlot({ pts, f, xName, yName }) {
   const W = 340, H = 210, L = 56, R = 12, TOP = 10, B = 40;
-  const mk = (tag, attrs, text) => {
-    const n = document.createElementNS(NS, tag);
-    for (const [a, v] of Object.entries(attrs)) n.setAttribute(a, v);
-    if (text !== undefined) n.textContent = text;
-    return n;
-  };
   const xs = pts.map(p => p.want), ys = pts.map(p => p.got);
   let x0 = Math.min(0, ...xs), x1 = Math.max(...xs);
   if (x1 === x0) x1 = x0 + 1;
@@ -65,26 +58,18 @@ function calPlot(pts, f, unit, xName, yName) {
   const sx = x => L + (x - x0) / (x1 - x0) * (W - L - R);
   const sy = y => TOP + (y1 - y) / (y1 - y0) * (H - TOP - B);
   const fmt = v => Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2);
-
-  const svg = mk("svg", {viewBox: "0 0 " + W + " " + H, class: "calplot", "data-cal": "plot",
-                         role: "img", "aria-label": T("ui.fitBox.plot")});
-  svg.appendChild(mk("line", {x1: L, y1: H - B, x2: W - R, y2: H - B, class: "ax"}));
-  svg.appendChild(mk("line", {x1: L, y1: TOP, x2: L, y2: H - B, class: "ax"}));
-  svg.appendChild(mk("text", {x: sx(x0), y: H - B + 13, "text-anchor": "start", class: "tk"}, fmt(x0)));
-  svg.appendChild(mk("text", {x: sx(x1), y: H - B + 13, "text-anchor": "end", class: "tk"}, fmt(x1)));
-  for (const v of [Math.min(...ys), Math.max(...ys)]) {
-    svg.appendChild(mk("text", {x: L - 4, y: sy(v) + 4, "text-anchor": "end", class: "tk"}, fmt(v)));
-  }
-  svg.appendChild(mk("text", {x: (L + W - R) / 2, y: H - 6, "text-anchor": "middle", class: "lb"},
-                     xName));
-  svg.appendChild(mk("text", {x: 12, y: (TOP + H - B) / 2, "text-anchor": "middle", class: "lb",
-                              transform: "rotate(-90 12 " + (TOP + H - B) / 2 + ")"}, yName));
-  svg.appendChild(mk("line", {x1: sx(x0), y1: sy(line(x0)), x2: sx(x1), y2: sy(line(x1)),
-                              class: "fit", "data-cal": "line"}));
-  for (const p of pts) {
-    svg.appendChild(mk("circle", {cx: sx(p.want), cy: sy(p.got), r: 4, class: "pt", "data-cal": "point"}));
-  }
-  return svg;
+  const my = (TOP + H - B) / 2;
+  return html`<svg viewBox=${"0 0 " + W + " " + H} class="calplot" data-cal="plot" role="img" aria-label=${T("ui.fitBox.plot")}>
+    <line x1=${L} y1=${H - B} x2=${W - R} y2=${H - B} class="ax"/>
+    <line x1=${L} y1=${TOP} x2=${L} y2=${H - B} class="ax"/>
+    <text x=${sx(x0)} y=${H - B + 13} text-anchor="start" class="tk">${fmt(x0)}</text>
+    <text x=${sx(x1)} y=${H - B + 13} text-anchor="end" class="tk">${fmt(x1)}</text>
+    ${[Math.min(...ys), Math.max(...ys)].map(v => html`<text x=${L - 4} y=${sy(v) + 4} text-anchor="end" class="tk">${fmt(v)}</text>`)}
+    <text x=${(L + W - R) / 2} y=${H - 6} text-anchor="middle" class="lb">${xName}</text>
+    <text x="12" y=${my} text-anchor="middle" class="lb" transform=${"rotate(-90 12 " + my + ")"}>${yName}</text>
+    <line x1=${sx(x0)} y1=${sy(line(x0))} x2=${sx(x1)} y2=${sy(line(x1))} class="fit" data-cal="line"/>
+    ${pts.map(p => html`<circle cx=${sx(p.want)} cy=${sy(p.got)} r="4" class="pt" data-cal="point"/>`)}
+  </svg>`;
 }
 
 // Average of the raw reading over n frames newer than the call.

@@ -85,6 +85,7 @@ func TestFirmwareTranscript(t *testing.T) {
 	x.cal()
 	x.calw()
 	x.doutFreq()
+	x.doutMixed()
 	x.doutRes()
 	x.rtcClock()
 	x.sdHotPlug()
@@ -564,6 +565,35 @@ func (x *tc) doutFreq() {
 	// A bad per-channel frequency takes the whole line down rather than half-applying.
 	x.refusedWith("pt.start dout freq=1:99999", "1..1000 Hz at res=8")
 	x.refusedWith("pt.start dout freq=9:500", "outputs 1..8")
+}
+
+// doutMixed: a mode per channel (decision 206) - DO1 holds full on while DO3
+// blinks beside it; the frame names each channel's mode.
+func (x *tc) doutMixed() {
+	f := x.f
+	x.section("Digital Out: a mode per channel")
+	var on, dark, light int
+	for _, l := range f.lines("!dout ") {
+		d := kvMap(l)
+		if d["mode"] != "1:hold,3:blink" {
+			continue
+		}
+		if d["ch1"] == "255" {
+			on++
+		}
+		switch d["ch3"] {
+		case "0":
+			dark++
+		case "255":
+			light++
+		}
+	}
+	x.check(on > 0 && on == dark+light, "DO1 under hold stays at 255 in every frame of the mixed session", fmt.Sprint(on, dark, light))
+	x.check(dark > 0 && light > 0, "DO3 blinks: some frames 0, some 255", fmt.Sprint(dark, light))
+	x.check(anyContains(f.lines("OK vals=dout "), "mode=1:hold,3:blink"), "caps reports the per-channel modes")
+	x.refusedWith("pt.set dout mode=1:quad", "1:hold,3:blink")
+	x.refusedWith("pt.set dout mode=1:hold,1:blink", "1:hold,3:blink")
+	x.refusedWith("pt.set dout mode=1:hold,3:fast", "1:hold,3:blink")
 }
 
 func (x *tc) doutRes() {

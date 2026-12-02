@@ -278,7 +278,7 @@ func (e *Engine) runLive(ctx context.Context, j *job) (ptreport.Outcome, string,
 	aoSet := map[int]float64{}
 	refs := map[string]map[int]string{}
 	dropMax := DropDefault(e.Plan) // until the card sends its drop_max
-	blinking := false
+	var blinkCh []int              // the DO channels the card set blinking (decision 206)
 	show := func() { c := st; e.change(j.item.ID, func(s *State) { s.Live = &c }) }
 	show()
 	end := func(o ptreport.Outcome) (ptreport.Outcome, string, string) {
@@ -302,11 +302,16 @@ func (e *Engine) runLive(ctx context.Context, j *job) (ptreport.Outcome, string,
 			}
 			liveFrame(&st, ev.Frame, cals, aoSet)
 			// A blink the card asked for stops itself after the plan's toggles (decision 137).
-			if blinking && st.Mode == "blink" {
+			// Only the blinking ones go off; those under load stay on.
+			if len(blinkCh) > 0 && strings.Contains(st.Mode, "blink") {
 				st.Blink++
 				if st.Blink >= st.BlinkOf {
-					blinking = false
-					_ = send("pt.set dout mode=hold duty=" + dutyList(make([]int, 8)))
+					var off []string
+					for _, c := range blinkCh {
+						off = append(off, fmt.Sprintf("%d:0", c))
+					}
+					blinkCh = nil
+					_ = send("pt.set dout mode=hold duty=" + strings.Join(off, ","))
 				}
 			}
 			e.liveAllRefs(j, &st, refs, cals, dropMax)
@@ -411,8 +416,11 @@ func (e *Engine) runLive(ctx context.Context, j *job) (ptreport.Outcome, string,
 					err = send(cmd)
 				}
 				if mode, ok := m.req.Args["mode"]; ok && err == nil && port == "dout" {
-					blinking = mode == "blink"
-					st.Blink, st.BlinkOf = 0, blinkToggles(e.Plan)
+					blinkCh = blinkChans(mode, m.req.Args["duty"])
+					st.Blink, st.BlinkOf = 0, 0
+					if len(blinkCh) > 0 {
+						st.BlinkOf = blinkToggles(e.Plan)
+					}
 				}
 				show()
 				m.reply <- err
@@ -695,12 +703,33 @@ func blinkToggles(plan ptplan.Plan) int {
 	return 6
 }
 
-func dutyList(duty []int) string {
-	var d []string
-	for i, v := range duty {
-		d = append(d, fmt.Sprintf("%d:%d", i+1, v))
+// blinkChans are the DO channels a mode= sets blinking with a duty above 0:
+// "blink" is all eight, "1:hold,3:blink" those named blink.
+func blinkChans(mode, duty string) []int {
+	on := map[int]bool{}
+	for _, pair := range strings.Split(duty, ",") {
+		c, v, _ := strings.Cut(pair, ":")
+		n, _ := strconv.Atoi(c)
+		if d, err := strconv.Atoi(v); err == nil && d > 0 {
+			on[n] = true
+		}
 	}
-	return strings.Join(d, ",")
+	var out []int
+	for ch := 1; ch <= 8; ch++ {
+		w := mode
+		if strings.Contains(mode, ":") {
+			w = ""
+			for _, pair := range strings.Split(mode, ",") {
+				if c, x, _ := strings.Cut(pair, ":"); c == strconv.Itoa(ch) {
+					w = x
+				}
+			}
+		}
+		if w == "blink" && on[ch] {
+			out = append(out, ch)
+		}
+	}
+	return out
 }
 
 // liveSetCmd is the pt.set for a card's parameter change, refused when a key

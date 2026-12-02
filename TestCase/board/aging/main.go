@@ -23,7 +23,7 @@ import (
 var (
 	port = flag.String("port", "", "the board's control port (RS232), e.g. COM12")
 	sn   = flag.String("stlink", "", "ST-Link serial number; empty takes the only one plugged in")
-	only = flag.String("only", "", `"cancel": only steps 1-2 and cancel aging; "fail": only an aging failure`)
+	only = flag.String("only", "", `"cancel": only steps 1-2 and cancel aging; "fail": only an aging failure; "short": a 3-minute aging that passes`)
 )
 
 // LED3 is PE2 (port_led.h): GPIOE ODR bit 2.
@@ -96,6 +96,9 @@ func run() int {
 		return 2
 	}
 	fmt.Println("===== T4-09  aging on a real board")
+	if *only == "short" {
+		lineenv.AgingDur, lineenv.AgingSecs = "3m", 180
+	}
 	e, err := lineenv.Prepare("t4-09", *port, *sn)
 	if err != nil {
 		fmt.Println("cannot set up the test PortTool:", err)
@@ -159,6 +162,8 @@ func (t *test) all() bool {
 		return t.toOven() && t.cancel()
 	case "fail":
 		return t.toOven() && t.failCode()
+	case "short":
+		return t.toOven() && t.shortPass()
 	}
 	return t.toOven() && t.reageAndKeep() && t.startsAtPowerUp() && t.keepsTime() &&
 		t.pluggedWhileRunning() && t.runsToEnd() && t.stepThree() && t.cancel()
@@ -283,7 +288,7 @@ func (t *test) startsAtPowerUp() bool {
 	if !ok {
 		return false
 	}
-	if int(a.Items) != t.items || a.Secs != lineenv.AgingSecs {
+	if int(a.Items) != t.items || int(a.Secs) != lineenv.AgingSecs {
 		return fail("aging runs %d items, %d s; step 2 wrote %d items, %d s", a.Items, a.Secs, t.items, lineenv.AgingSecs)
 	}
 	pass("the board ages after power-up: %s", a)
@@ -372,12 +377,12 @@ func (t *test) runsToEnd() bool {
 		return fail("aging restarted at %d s; it had passed 600 s before", a.Elapsed)
 	}
 	pass("aging carries on from %d s", a.Elapsed)
-	a, ok = t.waitElapsed(lineenv.AgingSecs+1, time.Duration(lineenv.AgingSecs-a.Elapsed+600)*time.Second)
+	a, ok = t.waitElapsed(uint32(lineenv.AgingSecs)+1, time.Duration(lineenv.AgingSecs-int(a.Elapsed)+600)*time.Second)
 	if !ok {
 		return false
 	}
 	time.Sleep(3 * time.Second)
-	if a, ok = t.b.read(); !ok || a.Done != 1 || a.Passed != 1 || a.Fails != 0 || a.Elapsed < lineenv.AgingSecs || a.Rounds == 0 {
+	if a, ok = t.b.read(); !ok || a.Done != 1 || a.Passed != 1 || a.Fails != 0 || int(a.Elapsed) < lineenv.AgingSecs || a.Rounds == 0 {
 		return fail("at the end of aging: %s", a)
 	}
 	pass("aging ran out and passed: %s", a)
@@ -389,7 +394,9 @@ func (t *test) runsToEnd() bool {
 }
 
 func (t *test) stepThree() bool {
-	lineenv.Action("Aging is done. Plug the RS232 cable back into the board.")
+	if *only != "short" { // the short run keeps RS232 plugged in
+		lineenv.Action("Aging is done. Plug the RS232 cable back into the board.")
+	}
 	tl, ok := t.e.UntilPressingStart(personWait, func(tl lineenv.Tile) bool {
 		return tl.State == "blocked" || tl.State == "fail" || tl.State == "short"
 	})
@@ -502,4 +509,32 @@ func (t *test) failCode() bool {
 	}
 	fmt.Println("cleaned up: the task cleared, LED3 off")
 	return true
+}
+
+// shortPass ages step 2's own task for 3 minutes with PortTool closed (as
+// failCode): it passes, LED3 stays lit, and step 3 passes on the way back.
+func (t *test) shortPass() bool {
+	e := t.e
+	e.Stop()
+	lineenv.Action("Switch the board off and on. Leave the RS232 cable plugged in.")
+	if _, ok := t.waitRestart(personWait, false); !ok {
+		return false
+	}
+	if _, ok := t.waitElapsed(uint32(lineenv.AgingSecs)+1, 5*time.Minute); !ok {
+		return false
+	}
+	time.Sleep(3 * time.Second)
+	if a, ok := t.b.read(); !ok || a.Done != 1 || a.Passed != 1 || a.Fails != 0 || a.Rounds == 0 {
+		return fail("at the end of aging: %s", a)
+	} else {
+		pass("aging ran out and passed: %s", a)
+	}
+	if n, on := t.b.led(8 * time.Second); n < 10 || on != n {
+		return fail("LED3 after a pass: %d of %d reads lit; want always lit", on, n)
+	}
+	pass("LED3 stays lit after a pass")
+	if err := e.Start(); err != nil {
+		return fail("PortTool did not start again: %v", err)
+	}
+	return t.stepThree()
 }

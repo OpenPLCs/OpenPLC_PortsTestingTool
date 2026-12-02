@@ -2,66 +2,51 @@
 
 // The KNX analyser window's shell (knxwin.js): head with stop-all / end /
 // close, the error line, status, the two send forms, the pause / clear /
-// filter bar and the table host. Built once, outside the cards, so typing
-// survives a poll. The CAN window builds its own (canwin.js, decision 172);
-// the error line, opening, the repeat check and the card are shared.
+// filter bar and the table. A Preact window outside the cards (decision 207).
+// The CAN window draws its own (canwin.js, decision 172); the error line,
+// opening, the repeat check and the card are shared.
 //
 // cfg: win (the window's state object), id (element id), p (id prefix),
-// title, hint, filter, endTip (string keys), stop / clear (ops), form
-// (side -> element), draw.
-function anaWinBuild(cfg) {
+// title, hint, filter, endTip (string keys), stop / clear (ops), draw.
+// children: status, forms, table.
+function AnaWinShell({ cfg, run, status, forms, table }) {
   const win = cfg.win, act = body => anaWinAct(win, cfg.draw, body);
-  const w = el("div"); w.id = cfg.id; w.hidden = true;
-  const head = el("div", "cwhead");
-  head.appendChild(el("b", null, T(cfg.title)));
   // Stops both sides' repeats; the session stays up (decision 151 #7).
-  const stopAll = el("button", null, T("canwin.stop_all"));
-  stopAll.id = cfg.p + "stopall";
-  stopAll.title = T("anawin.tip.stop_all");
-  stopAll.onclick = async () => { if (await act({ op: cfg.stop, side: "board" })) { await act({ op: cfg.stop, side: "pc" }); } };
-  head.appendChild(stopAll);
-  const end = el("button", "stop", T("lib.live.end"));
-  end.id = cfg.p + "end";
-  end.title = T(cfg.endTip);
-  end.onclick = () => act({ op: "end" });
-  const close = el("button", null, T("canwin.close"));
-  close.id = cfg.p + "close";
-  close.title = T("anawin.tip.close");
-  close.onclick = () => { win.shown = false; w.hidden = true; };
-  head.appendChild(end); head.appendChild(close);
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !w.hidden) { close.click(); } });
-  w.appendChild(head);
+  const stopAll = async () => { if (await act({ op: cfg.stop, side: "board" })) { await act({ op: cfg.stop, side: "pc" }); } };
+  const close = () => { win.shown = false; $("#" + cfg.id).hidden = true; };
+  const why = anaWinWhy(win, run);
+  return [
+    html`<div class="cwhead">
+      <b>${T(cfg.title)}</b>
+      <button id=${cfg.p + "stopall"} title=${T("anawin.tip.stop_all")} disabled=${!run} onClick=${stopAll}>${T("canwin.stop_all")}</button>
+      <button class="stop" id=${cfg.p + "end"} title=${T(cfg.endTip)} disabled=${!run} onClick=${() => act({ op: "end" })}>${T("lib.live.end")}</button>
+      <button id=${cfg.p + "close"} title=${T("anawin.tip.close")} onClick=${close}>${T("canwin.close")}</button>
+    </div>`,
+    // Why the last action failed or why nothing can be sent (decision 171):
+    // the main page's message box is behind this window.
+    html`<div class="cwerr" id=${cfg.p + "err"} hidden=${!why}>${why}</div>`,
+    html`<div class="hint">${T(cfg.hint)}</div>`,
+    html`<div class="cwstatus" id=${cfg.p + "status"}>${status}</div>`,
+    html`<div class="cwforms">${forms}</div>`,
+    html`<div class="cwbar">
+      <span class="cwsum" id=${cfg.p + "sum"}>${cfg.sum}</span>
+      <button id=${cfg.p + "pause"} onClick=${() => { win.paused = !win.paused; cfg.draw(); }}>${T(win.paused ? "canwin.resume" : "canwin.pause")}</button>
+      <button id=${cfg.p + "clear"} disabled=${!run} onClick=${() => act({ op: cfg.clear })}>${T("canwin.clear")}</button>
+      <input id=${cfg.p + "filter"} placeholder=${T(cfg.filter)} value=${win.filterText || ""}
+        onInput=${e => { win.filterText = e.currentTarget.value; win.filter = win.filterText.trim(); cfg.draw(true); }}/>
+    </div>`,
+    html`<div class="cwtable" id=${cfg.p + "table"}>${table}</div>`,
+  ];
+}
 
-  // Why the last action failed or why nothing can be sent (decision 171):
-  // the main page's message box is behind this window.
-  const err = el("div", "cwerr"); err.id = cfg.p + "err";
-  w.appendChild(err);
-
-  w.appendChild(el("div", "hint", T(cfg.hint)));
-  const st = el("div", "cwstatus"); st.id = cfg.p + "status";
-  w.appendChild(st);
-
-  const forms = el("div", "cwforms");
-  for (const side of ["board", "pc"]) { forms.appendChild(cfg.form(side, act)); }
-  w.appendChild(forms);
-
-  const bar = el("div", "cwbar");
-  const sum = el("span", "cwsum"); sum.id = cfg.p + "sum";
-  bar.appendChild(sum);
-  const pause = el("button", null, T("canwin.pause"));
-  pause.id = cfg.p + "pause";
-  pause.onclick = () => { win.paused = !win.paused; pause.textContent = T(win.paused ? "canwin.resume" : "canwin.pause"); cfg.draw(); };
-  const clear = el("button", null, T("canwin.clear"));
-  clear.id = cfg.p + "clear";
-  clear.onclick = () => act({ op: cfg.clear });
-  const filt = el("input"); filt.id = cfg.p + "filter"; filt.placeholder = T(cfg.filter);
-  filt.oninput = () => { win.filter = filt.value.trim(); cfg.draw(true); };
-  bar.appendChild(pause); bar.appendChild(clear); bar.appendChild(filt);
-  w.appendChild(bar);
-
-  const tbl = el("div", "cwtable"); tbl.id = cfg.p + "table";
-  w.appendChild(tbl);
-  document.body.appendChild(w);
+// The window's host: made once, closed with Escape; the Preact tree draws into it.
+function anaWinHost(id, win) {
+  let w = document.getElementById(id);
+  if (!w) {
+    w = document.createElement("div"); w.id = id; w.hidden = true;
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !w.hidden) { win.shown = false; w.hidden = true; } });
+    document.body.appendChild(w);
+  }
   return w;
 }
 
@@ -75,13 +60,10 @@ async function anaWinAct(win, draw, body) {
 }
 
 // The window's error line: the last refusal, else why nothing can be sent now.
-function anaWinErr(w, win, p, run) {
-  const line = w.querySelector("#" + p + "err");
+function anaWinWhy(win, run) {
   if (run) { win.starting = false; }
-  const why = win.err || (win.starting ? T("anawin.starting")
+  return win.err || (win.starting ? T("anawin.starting")
     : run ? "" : T(libRunning() || libPageBusy ? "anawin.busy" : "anawin.not_running"));
-  line.textContent = why;
-  line.hidden = !why;
 }
 
 // 打开高级窗口 (decision 171): opens the window and, when nothing else runs,
@@ -121,43 +103,27 @@ function anaWinSend(win, draw, act, bad, body) {
   act(body);
 }
 
-// The card libLive draws for an analyser item on every redraw, and libResult
-// before the item has ever run (st null): the summary and the button that
-// opens the window. kind is "can" or "knx"; the open button's data attribute
-// is data-<kind>win-open.
-function anaWinCard(win, kind, summary, draw, it, st) {
-  const box = el("div", "live");
-  box.dataset.live = it.id;
+// The card LibLive draws for an analyser item, and LibResult before the item
+// has ever run (st null): the summary and the button that opens the window.
+// summary(counts) is the card's line; kind is "can" or "knx"; the open button's data attribute is data-<kind>win-open.
+// The window follows the card's state after each draw of it.
+function AnaWinCard({ win, kind, summary, draw, it, st }) {
   const v = (st && st.live && st.live[kind]) || {}, run = !!(st && st.running);
-  box.appendChild(el("div", "hint", T("canwin.card_hint")));
-  if (st) { box.appendChild(el("div", null, T(summary, { ok: v.matched || 0, miss: v.missing || 0, bad: v.bad || 0 }))); }
-  const open = el("button", "primary", T("canwin.open"));
-  open.dataset[kind + "winOpen"] = it.id;
-  open.onclick = () => anaWinOpen(win, it.id, draw);
-  box.appendChild(open);
-  if (run) {
-    const end = el("button", null, T("lib.live.end"));
-    end.dataset.liveend = it.id;
-    end.onclick = () => liveAct(it.id, { op: "end" });
-    box.appendChild(end);
-  }
-  win.id = it.id;
-  win.st = st;
-  // Opens by itself when the session comes up.
-  if (run && !win.wasRunning) { win.shown = true; }
-  win.wasRunning = run;
-  draw();
-  return box;
+  useLayoutEffect(() => {
+    win.id = it.id;
+    win.st = st;
+    // Opens by itself when the session comes up.
+    if (run && !win.wasRunning) { win.shown = true; }
+    win.wasRunning = run;
+    draw();
+  });
+  return html`<div class="live" data-live=${it.id}>
+    <div class="hint">${T("canwin.card_hint")}</div>
+    ${st ? html`<div>${summary({ ok: v.matched || 0, miss: v.missing || 0, bad: v.bad || 0 })}</div>` : null}
+    <button class="primary" ...${{ ["data-" + kind + "win-open"]: it.id }} onClick=${() => anaWinOpen(win, it.id, draw)}>${T("canwin.open")}</button>
+    ${run ? html`<button data-liveend=${it.id} onClick=${() => liveAct(it.id, { op: "end" })}>${T("lib.live.end")}</button>` : null}
+  </div>`;
 }
 
 // The analyser items whose card has the open button even before a first run.
-const ANAWIN_CARDS = { "can.bus": (it, st) => canWinCard(it, st), "knx.live": (it, st) => knxWinCard(it, st) };
-
-// The send form's labelled inputs; attr is the data attribute each input carries.
-function anaWinField(f, attr, name, label, size, value) {
-  const lab = el("label", null, T(label) + " ");
-  const i = el("input"); i.dataset[attr] = name; i.size = size;
-  if (value) { i.value = value; }
-  lab.appendChild(i); f.appendChild(lab);
-  return i;
-}
+const ANAWIN_CARDS = { "can.bus": props => CanWinCard(props), "knx.live": props => KnxWinCard(props) };

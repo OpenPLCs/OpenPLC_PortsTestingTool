@@ -31,7 +31,5 @@ async function api(path, body) {
   try { const r = await fetch(path, opt); return localize(await r.json()); } catch (e) { return {}; }
 }
 const $ = s => document.querySelector(s);
-const el = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) { n.className = cls; } if (txt != null) { n.textContent = txt; } return n; };
-const add = (p, ...c) => { for (const x of c) { if (x) { p.appendChild(x); } } return p; };
 // words.js names channels from the board's ports; the big screen has none.
 const state = { ports: [] };
