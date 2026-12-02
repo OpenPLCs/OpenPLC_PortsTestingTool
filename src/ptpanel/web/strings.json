@@ -3390,6 +3390,13 @@
    "de": "Komplettprüfung gestartet, Fortsetzung ab „{step}“",
    "de_of": "14772ae8"
   },
+  "go.full.relay_values": {
+   "zh": "「{item}」有选中的继电器没填好：每个都要填总次数，只测一次时还要填吸合、断开时长（不少于 1 秒）",
+   "en": "\"{item}\" has a chosen relay not filled in: each needs its total count, and when run once also its close and open holds (at least 1 s)",
+   "en_of": "35157300",
+   "de": "Bei „{item}“ ist ein gewähltes Relais nicht ausgefüllt: Jedes braucht die Gesamtzahl, bei einmaligem Lauf auch Schließ- und Öffnungszeit (mindestens 1 s)",
+   "de_of": "35157300"
+  },
   "go.full.started": {
    "zh": "完整测试开始：{steps}",
    "en": "Full test started: {steps}",
@@ -6182,6 +6189,13 @@
    "en_of": "1c4948b7",
    "de": "Dieser Schritt ist in dieser Version nicht enthalten und kann nicht gewählt werden",
    "de_of": "1c4948b7"
+  },
+  "go.full.no_relay": {
+   "zh": "「{item}」一个继电器都没选：去这一步的配置页选好要测的继电器再勾",
+   "en": "\"{item}\" has no relay chosen: choose the relays to test on this step's configuration page, then pick the step",
+   "en_of": "8b387834",
+   "de": "Bei „{item}“ ist kein Relais gewählt: Auf der Konfigurationsseite dieses Schritts die zu prüfenden Relais wählen, dann den Schritt wählen",
+   "de_of": "8b387834"
   },
   "go.full.no_target": {
    "zh": "「{item}」的目标值没填：去这一步的配置页填好再勾",

@@ -82,6 +82,7 @@ func (s *Server) configWhy(st ptstages.Step) *msg {
 	s.mu.Unlock()
 	refOn := s.refBoard() != nil
 	f := s.cfgs()
+	d := cfgDurations[f.of(stg).Duration]
 	for _, p := range f.of(stg).picks(stg, caps, f.RefUnused, refOn) {
 		switch {
 		case fixedRef(p.Item) && p.Peer == ptitems.PeerHuman:
@@ -92,9 +93,22 @@ func (s *Server) configWhy(st ptstages.Step) *msg {
 			return s.refCannot(p)
 		case ptlib.TargetMissing(p.Item, p.Params):
 			return ref(m("go.full.no_target", "item", m(p.Item.Name)))
+		case ptlib.RelayNotReady(p.Item, relayParamsAt(p, d), caps) == "none":
+			return ref(m("go.full.no_relay", "item", m(p.Item.Name)))
+		case ptlib.RelayNotReady(p.Item, relayParamsAt(p, d), caps) == "values":
+			return ref(m("go.full.relay_values", "item", m(p.Item.Name)))
 		}
 	}
 	return nil
+}
+
+// relayParamsAt is a pick's parameters as configStep hands them to the run:
+// with a duration the relays' holds come from it (decision 123).
+func relayParamsAt(p ItemPick, d time.Duration) map[string]string {
+	if d > 0 && ptlib.RunsToCount(p.Item) {
+		return ptlib.RelayForDuration(p.Params, d)
+	}
+	return p.Params
 }
 
 // userLevelStep is step 6 from the delivery's files, its test part being the

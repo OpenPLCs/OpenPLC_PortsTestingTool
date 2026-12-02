@@ -24,9 +24,10 @@ func lineOnSim(t *testing.T, fail *atomic.Bool) (*Stations, *lineStation) {
 	}
 	StationsFile = filepath.Join(t.TempDir(), "stations.json")
 	t.Cleanup(func() { StationsFile = "" })
-	// No item needs the reference board, which the simulated bench lacks.
+	// No item needs the reference board, which the simulated bench lacks;
+	// the relays are off, their count having no default (C.3.6 「继电器开合」).
 	StageCfgFile = filepath.Join(t.TempDir(), "stagecfg.json")
-	if err := os.WriteFile(StageCfgFile, []byte(`{"ref_unused": true}`), 0o644); err != nil {
+	if err := os.WriteFile(StageCfgFile, []byte(`{"ref_unused": true, "func": {"items": {"relay.cycle": {"on": false}}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { StageCfgFile = "" })

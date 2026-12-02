@@ -30,6 +30,25 @@ const relayItem = "relay.cycle"
 // instead of running first on its own (decision 123): the relay item.
 func RunsToCount(it ptitems.Item) bool { return it.ID == relayItem }
 
+// RelayNotReady says why the relay item cannot start as configured, before a
+// full test begins instead of when it reaches the item (PORTTOOL-FLOW.md C.3.6
+// 「继电器开合」「不让开始」): "none" when no relay is chosen, "values" when a
+// chosen relay lacks its count or holds or a hold is under the board's floor,
+// "" when it can run. params are as the run takes them (RelayForDuration with
+// a duration).
+func RelayNotReady(it ptitems.Item, params map[string]string, caps ptproto.Caps) string {
+	if it.ID != relayItem {
+		return ""
+	}
+	if _, err := relayPlan(params, caps); err != nil {
+		if strings.TrimSpace(strings.ReplaceAll(params["ch"], ",", "")) == "" {
+			return "none"
+		}
+		return "values"
+	}
+	return ""
+}
+
 // relayCount is the number of relays on the board (PORTTOOL-FLOW.md B.2).
 const relayCount = 6
 

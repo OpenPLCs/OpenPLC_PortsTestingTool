@@ -263,8 +263,17 @@ func checkStageConfigs(p *Page) {
 	check(p.L(`#itemcards select[data-cfgmethod="din"]`).Value() == "ext" && p.L(`#itemcards input[data-pick="din.expect"]`).Count() == 1 &&
 		p.L(`#itemcards input[data-pick="din.level"]`).Count() == 0,
 		"with the board unused, DI defaults to the outside instrument: only DI against set levels is offered")
+	// The relays are off here: their count has no default, so ticked and empty
+	// they stop step ① for a reason of their own (C.3.6 「继电器开合」).
+	p.Eval("() => cfgChange('func', c => { c.items = c.items || {}; c.items['relay.cycle'] = Object.assign({}, c.items['relay.cycle'], {on: false}); return ''; })")
+	p.Wait(500)
 	step1 := p.Eval("() => fetch('/api/full').then(r => r.json()).then(j => JSON.stringify((j.steps || []).find(x => x.step === 2) || {}))").S()
 	check(strings.Contains(step1, `"available":true`), "and step ① can still run", step1)
+	p.Eval("() => cfgChange('func', c => { delete (c.items['relay.cycle'] || {}).on; return ''; })")
+	p.Wait(500)
+	step1 = p.Eval("() => fetch('/api/full').then(r => r.json()).then(j => JSON.stringify((j.steps || []).find(x => x.step === 2) || {}))").S()
+	check(strings.Contains(step1, `go.full.no_relay`) || strings.Contains(step1, `go.full.relay_values`),
+		"with the relays ticked but not filled in, step ① says so and cannot run", step1)
 	p.L(lport("relay")).Click()
 	p.Wait(300)
 	check(p.L(`#itemcards select[data-cfgmethod="relay"]`).Value() == "ext", "relays default to the outside instrument")

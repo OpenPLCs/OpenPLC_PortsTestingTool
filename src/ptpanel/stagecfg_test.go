@@ -271,7 +271,8 @@ func TestGateIgnoresTheOtherMethod(t *testing.T) {
 	on := true
 	f := loadStageCfgs()
 	f.RefUnused = true
-	f.Func = stageCfg{Duration: "once", Items: map[string]itemCfg{"din.level": {On: &on}}}
+	off := false
+	f.Func = stageCfg{Duration: "once", Items: map[string]itemCfg{"din.level": {On: &on}, "relay.cycle": {On: &off}}}
 	if err := saveStageCfgs(f); err != nil {
 		t.Fatal(err)
 	}
@@ -286,6 +287,41 @@ func TestGateIgnoresTheOtherMethod(t *testing.T) {
 	}
 	if why := s.configWhy(ptstages.Functional); why == nil || why.Key != "go.full.no_auto" {
 		t.Errorf("DI on the reference board while it is unused: want no_auto for read-each-input, got %v", why)
+	}
+}
+
+// The relay item not filled in stops the start, not the run when it reaches
+// the item (PORTTOOL-FLOW.md C.3.6 「继电器开合」「不让开始」).
+func TestGateRefusesTheRelayItemNotFilledIn(t *testing.T) {
+	useTempStageCfg(t)
+	on := true
+	f := loadStageCfgs()
+	f.RefUnused = true
+	f.Func = stageCfg{Duration: "once", Items: map[string]itemCfg{"relay.cycle": {On: &on}}}
+	s := New()
+	s.caps = cfgGoldenCaps(t)
+	for _, c := range []struct {
+		params map[string]string
+		want   string
+	}{
+		{nil, "go.full.no_relay"},
+		{map[string]string{"count": "3"}, "go.full.no_relay"},
+		{map[string]string{"ch": "1,2", "count": "3"}, "go.full.relay_values"},
+		{map[string]string{"ch": "1,2", "count": "3", "close": "2000", "open": "500"}, "go.full.relay_values"},
+		{map[string]string{"ch": "1,2", "count": "3", "close": "2000", "open": "2000"}, ""},
+	} {
+		f.Func.Items["relay.cycle"] = itemCfg{On: &on, Params: c.params}
+		if err := saveStageCfgs(f); err != nil {
+			t.Fatal(err)
+		}
+		why := s.configWhy(ptstages.Functional)
+		got := ""
+		if why != nil {
+			got = why.Key
+		}
+		if got != c.want {
+			t.Errorf("relay params %v: want %q, got %q", c.params, c.want, got)
+		}
 	}
 }
 
