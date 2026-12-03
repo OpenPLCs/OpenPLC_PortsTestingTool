@@ -52,6 +52,8 @@ void test_can_inject(uint32_t id, const uint8_t *data, uint8_t len);
 
 extern uint32_t test_reset_rsr;
 extern const char *test_reset_cause;
+extern uint8_t test_fault_kind;
+extern uint32_t test_fault_pc;
 extern int      test_rtc_init_count;
 extern int      test_rtc_calendar_initialised;
 extern int      test_lse_fail_drv;
@@ -296,6 +298,16 @@ int main(void)
     test_reset_cause = "IWDG";
     test_reset_rsr = 0x20000000u;
     run("pt.run reset.cause");
+    test_reset_cause = "PIN";
+    test_reset_rsr = 0x04000000u;
+    /* A fault stop on record since power-on, then the RESET button: kind and
+     * PC go out with the cause (decision 208). */
+    test_reset_cause = "PIN";
+    test_reset_rsr = 0x04000000u;
+    test_fault_kind = 1;   /* HardFault */
+    test_fault_pc = 0x24000000u;
+    run("pt.run reset.cause");
+    test_fault_kind = 0;
     test_reset_cause = "PIN";
     test_reset_rsr = 0x04000000u;
 

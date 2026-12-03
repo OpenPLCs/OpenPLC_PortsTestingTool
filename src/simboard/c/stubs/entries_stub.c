@@ -11,6 +11,7 @@
 #include "ETH/eth_test.h"
 #include "SD/sd_test.h"
 #include "SDRAM/sdram_test.h"
+#include "boot_fault.h"      /* pt.run reset.cause: the last fault stop */
 
 /* test_sd_*: a missing card, or a card that reads back wrong. */
 int test_sd_detected = 1;
@@ -264,6 +265,31 @@ uint32_t boot_handoff_reset_rsr(void)
 const char *boot_handoff_reset_cause_str(void)
 {
     return test_reset_cause;
+}
+
+/* The last fault stop since power-on (decision 208); kind 0 = none. A test
+ * sets it here. boot_fault_kind_str is the real one's table, so the wire names
+ * match. */
+uint8_t  test_fault_kind = 0;
+uint32_t test_fault_pc = 0;
+
+bool boot_fault_last(boot_fault_info_t *out)
+{
+    out->kind = test_fault_kind;
+    out->pc = (test_fault_kind != 0) ? test_fault_pc : 0;
+    return test_fault_kind != 0;
+}
+
+const char *boot_fault_kind_str(uint8_t kind)
+{
+    switch (kind) {
+    case BOOT_FAULT_HARD:      return "HardFault";
+    case BOOT_FAULT_MEMMANAGE: return "MemManage";
+    case BOOT_FAULT_BUS:       return "BusFault";
+    case BOOT_FAULT_USAGE:     return "UsageFault";
+    case BOOT_FAULT_WATCHDOG:  return "Watchdog";
+    default:                   return "none";
+    }
 }
 
 /* ---- SD file access: an in-memory folder ------------------------------

@@ -1148,14 +1148,22 @@ func (x *tc) oneShots() {
 			causes = append(causes, okLine(b))
 		}
 	}
-	x.check(len(causes) == 2, "pt.run reset.cause answered both times", fmt.Sprintf("got %d", len(causes)))
-	if len(causes) == 2 {
+	x.check(len(causes) == 3, "pt.run reset.cause answered all three times", fmt.Sprintf("got %d", len(causes)))
+	if len(causes) == 3 {
 		pin, iwdg := kvMap(causes[0]), kvMap(causes[1])
 		x.check(pin["cause"] == "PIN", "reports the decoded cause", causes[0])
 		x.check(iwdg["cause"] == "IWDG", "and follows the register rather than answering from memory", causes[1])
 		// The raw word too: the name stops at the first flag, and two can be set.
 		x.check(pin["rsr"] == "0x04000000" && iwdg["rsr"] == "0x20000000", "the raw RSR goes out beside the name",
 			pyGet(pin, "rsr")+" / "+pyGet(iwdg, "rsr"))
+		// Decision 208: the last fault stop since power-on goes out with the cause.
+		stopped := kvMap(causes[2])
+		x.check(pin["fault"] == "none" && iwdg["fault"] == "none", "no fault stop on record: fault=none, no fpc",
+			pyGet(pin, "fault")+" / "+pyGet(iwdg, "fault"))
+		_, hasPC := pin["fpc"]
+		x.check(!hasPC, "fault=none carries no fpc", causes[0])
+		x.check(stopped["fault"] == "HardFault" && stopped["fpc"] == "0x24000000",
+			"a fault stop on record: its kind and PC", causes[2])
 	}
 
 	// The XTR111 fault flags, raw pin level: which level means fault is not settled in Hardware/.
