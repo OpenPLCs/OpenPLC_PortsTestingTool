@@ -543,3 +543,37 @@ func TestChosenAdapterIsHeldOnlyWhileASessionRuns(t *testing.T) {
 		t.Errorf("a far end opened for a stopped session is still held on %s", l.COM)
 	}
 }
+
+// A board behind a tcp: port (the fixture image in Renode) is not wired to this
+// PC's adapters: none is opened, the board is not asked to listen, and both
+// rows say why.
+func TestMatchLeavesThePCAdaptersAloneForATCPBoard(t *testing.T) {
+	mb := newMatchBench(t)
+	open := mb.s.Open
+	mb.s.Open = func(name string, baud int) (io.ReadWriteCloser, error) {
+		if name == "tcp:127.0.0.1:34567" {
+			return mb.board, nil
+		}
+		return open(name, baud)
+	}
+	before := time.Now()
+	mb.post(t, "/api/connect", map[string]any{"port": "tcp:127.0.0.1:34567"})
+	res := mb.waitMatch(t, before)
+	for _, term := range []string{"rs485", "can"} {
+		if r := res.terms[term]; r.OK || r.Why.Key != "go.match.remote_board" {
+			t.Errorf("%s: %+v, want not matched with go.match.remote_board", term, r)
+		}
+	}
+	mb.mu.Lock()
+	opened := append([]string(nil), mb.opened...)
+	mb.mu.Unlock()
+	if len(opened) != 0 {
+		t.Errorf("opened %v on this PC for a board that is not wired to it", opened)
+	}
+	mb.board.mu.Lock()
+	runs := mb.board.runs
+	mb.board.mu.Unlock()
+	if runs != 0 {
+		t.Error("pt.run match was sent to a board no adapter here reaches")
+	}
+}

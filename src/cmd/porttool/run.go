@@ -109,7 +109,9 @@ func cmdRun(args []string) int {
 		fmt.Fprint(os.Stderr, `porttool run <plan.json> --port PORT [options]
 
   --port PORT      the board's RS232 control port (required), e.g. COM7
-                   on Windows, /dev/ttyUSB0 on Linux
+                   on Windows, /dev/ttyUSB0 on Linux; sim is the simulated
+                   board, tcp:HOST:PORT a board whose control port is a
+                   socket (the fixture image running in Renode)
   --ref PORT       the reference board's control port, for steps with
                    on "ref"; --port sim --ref sim wires two simulated
                    boards DO to DI

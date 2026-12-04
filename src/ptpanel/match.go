@@ -196,6 +196,13 @@ func (s *Server) doMatch(b *ptboard.Board) (res matchResult, ran bool) {
 		}
 	}
 
+	// A board behind a tcp: port (the fixture image in Renode) is not wired to
+	// this PC's adapters: none is opened and none sends a token.
+	if _, ok := simboard.TCPAddr(port); ok {
+		res.terms = manual(m("go.match.remote_board"))
+		return res, true
+	}
+
 	var adapters []ptmatch.Adapter
 	src := map[int]ptmatch.Source{}
 	add := func(a ptmatch.Adapter, can bool) {

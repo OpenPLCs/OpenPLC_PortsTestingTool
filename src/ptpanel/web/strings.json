@@ -1318,6 +1318,13 @@
    "de": "sim - simulierte Platine (keine echte Platine, alle Messwerte sind erfunden)",
    "de_of": "928aeb61"
   },
+  "go.tcp.label": {
+   "zh": "Renode 里的工装固件（{addr}）",
+   "en": "Fixture firmware in Renode ({addr})",
+   "en_of": "e52b2148",
+   "de": "Prüffirmware in Renode ({addr})",
+   "de_of": "e52b2148"
+  },
   "go.sim.not_built": {
    "zh": "没找到模拟板程序。先编一个：\n    start.sh sim\n或者把 PORTTOOL_SIM 指向已经编好的那个。",
    "en": "The simulated board program was not found. Build one first:\n    start.sh sim\nor point PORTTOOL_SIM at one that is built.",
@@ -11579,6 +11586,13 @@
    "en_of": "87b08ad7",
    "de": "Zuerst den Steuerport verbinden, dann die Wandler erkennen",
    "de_of": "87b08ad7"
+  },
+  "go.match.remote_board": {
+   "zh": "板子经网络端口连着（Renode 里的固件），这台电脑上的转换器接不到它，不识别",
+   "en": "The board is reached over a network port (firmware running in Renode); the converters on this PC are not wired to it, so none is detected",
+   "en_of": "d0c471b2",
+   "de": "Die Platine ist über einen Netzwerk-Port verbunden (Firmware in Renode); die Wandler an diesem PC sind nicht mit ihr verdrahtet und werden nicht erkannt",
+   "de_of": "d0c471b2"
   },
   "go.match.start": {
    "zh": "开始自动识别转换器：{n} 个转换器各发一个暗号，板子听 3 秒",

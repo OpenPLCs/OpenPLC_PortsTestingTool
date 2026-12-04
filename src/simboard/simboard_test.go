@@ -1,6 +1,8 @@
 package simboard
 
 import (
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -136,5 +138,54 @@ func TestFindTakesTheOneBesideTheExe(t *testing.T) {
 	got, err := Find()
 	if err != nil || got != want {
 		t.Errorf("Find() = %q, %v; want %q", got, err, want)
+	}
+}
+
+// A "tcp:" port name reaches a board whose command port is a socket (the real
+// fixture image in Renode); it is neither the simulated board nor a serial port.
+func TestTCPPortName(t *testing.T) {
+	for name, want := range map[string]string{
+		"tcp:127.0.0.1:34567": "127.0.0.1:34567", " TCP:host:1 ": "host:1",
+		"tcp:": "", "sim": "", "COM3": "", "/dev/ttyUSB0": "",
+	} {
+		got, ok := TCPAddr(name)
+		if got != want || ok != (want != "") {
+			t.Errorf("TCPAddr(%q) = %q, %v; want %q", name, got, ok, want)
+		}
+	}
+	if IsSim("tcp:127.0.0.1:34567") {
+		t.Error("a tcp: port must not count as the simulated board")
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		buf := make([]byte, 16)
+		n, _ := c.Read(buf)
+		_, _ = c.Write(append([]byte("OK "), buf[:n]...))
+	}()
+	rw, err := OpenPort("tcp:"+ln.Addr().String(), 115200)
+	if err != nil {
+		t.Fatalf("OpenPort over tcp: %v", err)
+	}
+	defer rw.Close()
+	if _, err := rw.Write([]byte("pt.id\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	got := make([]byte, 16)
+	n, err := io.ReadAtLeast(rw, got, 10)
+	if err != nil || string(got[:n]) != "OK pt.id\r\n" {
+		t.Fatalf("read %q, %v", got[:n], err)
+	}
+	if _, err := OpenPort("tcp:127.0.0.1:1", 115200); err == nil {
+		t.Error("nothing listens on port 1, yet the port opened")
 	}
 }

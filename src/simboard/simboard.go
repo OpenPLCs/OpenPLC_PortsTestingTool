@@ -14,11 +14,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"PortTool/src/serialx"
 )
@@ -53,9 +55,40 @@ func IsSim(name string) bool {
 	return strings.EqualFold(strings.TrimSpace(name), PortName)
 }
 
+// TCPPrefix starts a port name that is a TCP address instead of a serial port:
+// "tcp:127.0.0.1:34567". It reaches a board whose command port is a socket --
+// the real fixture image run in Renode, its UART4 served as a socket terminal
+// ($PROD/docs/engineering/HOW-TO-RUN-PORTTOOL-TESTS.md). Unlike "sim" the
+// firmware behind it is the real one and knows no sim.* command.
+const TCPPrefix = "tcp:"
+
+// TCPAddr is the host:port of a TCPPrefix port name.
+func TCPAddr(name string) (string, bool) {
+	n := strings.TrimSpace(name)
+	if len(n) > len(TCPPrefix) && strings.EqualFold(n[:len(TCPPrefix)], TCPPrefix) {
+		return n[len(TCPPrefix):], true
+	}
+	return "", false
+}
+
+// TCPBoardEnv names the environment variable that puts one TCPPrefix port in
+// the panel's port list: its value is the host:port ("127.0.0.1:34567").
+const TCPBoardEnv = "PORTTOOL_TCP_BOARD"
+
+// TCPBoard is the port name TCPBoardEnv asks the panel to list, and its
+// address; "" when it is not set.
+func TCPBoard() (name, addr string) {
+	addr = strings.TrimSpace(os.Getenv(TCPBoardEnv))
+	if addr == "" {
+		return "", ""
+	}
+	return TCPPrefix + addr, addr
+}
+
 // OpenPort opens a board connection by name: the reserved name reaches the
-// simulated board, anything else is a serial port. The one place that decides
-// it, so the panel and a plan run cannot disagree about what "sim" means.
+// simulated board, a TCPPrefix name a board behind a socket, anything else is
+// a serial port. The one place that decides it, so the panel and a plan run
+// cannot disagree about what "sim" means.
 func OpenPort(name string, baud int) (io.ReadWriteCloser, error) {
 	if IsSim(name) {
 		c, err := Open()
@@ -63,6 +96,9 @@ func OpenPort(name string, baud int) (io.ReadWriteCloser, error) {
 			return nil, err
 		}
 		return &wired{inner: c}, nil // Link can wire it to a second one later
+	}
+	if addr, ok := TCPAddr(name); ok {
+		return net.DialTimeout("tcp", addr, 5*time.Second)
 	}
 	return serialx.Open(name, baud)
 }

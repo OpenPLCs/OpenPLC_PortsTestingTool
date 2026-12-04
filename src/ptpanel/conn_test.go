@@ -133,3 +133,47 @@ func TestReferenceBoardConnectAndDisconnect(t *testing.T) {
 		t.Fatalf("disconnect: %v", r)
 	}
 }
+
+// A board whose command port is a socket (the fixture image in Renode) is in
+// the port list only when the environment names it.
+func TestPortListNamesTheTCPBoardFromTheEnvironment(t *testing.T) {
+	list := func() []string {
+		s := New()
+		srv := httptest.NewServer(s.Handler())
+		defer func() { srv.Close(); s.Close() }()
+		r, err := http.Get(srv.URL + "/api/ports")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		var out struct {
+			Ports []struct {
+				Name string `json:"name"`
+			} `json:"ports"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, p := range out.Ports {
+			names = append(names, p.Name)
+		}
+		return names
+	}
+	has := func(names []string, want string) bool {
+		for _, n := range names {
+			if n == want {
+				return true
+			}
+		}
+		return false
+	}
+	t.Setenv("PORTTOOL_TCP_BOARD", "")
+	if names := list(); has(names, "tcp:") || has(names, "tcp:127.0.0.1:34567") {
+		t.Errorf("a tcp board listed with nothing naming it: %v", names)
+	}
+	t.Setenv("PORTTOOL_TCP_BOARD", "127.0.0.1:34567")
+	if names := list(); !has(names, "tcp:127.0.0.1:34567") {
+		t.Errorf("PORTTOOL_TCP_BOARD set, yet the list is %v", names)
+	}
+}

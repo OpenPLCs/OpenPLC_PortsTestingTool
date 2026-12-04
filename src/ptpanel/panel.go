@@ -240,6 +240,16 @@ func (s *Server) handlePorts(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	// A board whose command port is a socket (the fixture image in Renode) is
+	// listed only when the environment names it: nothing can discover it.
+	if name, addr := simboard.TCPBoard(); name != "" {
+		out = append(out, map[string]any{
+			"name":  name,
+			"label": m("go.tcp.label", "addr", addr),
+			"usb":   false,
+		})
+	}
+
 	writeJSON(w, 200, map[string]any{"ports": out})
 }
 
