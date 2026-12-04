@@ -9,17 +9,19 @@ let dioPwm = { res: "8", rows: {} };   // ch -> {on, freq, duty}
 
 const dioItem = id => itemsOf("rd", id.split(".")[0]).find(it => it.id === id);
 
-// The DO 输出 table's modes (decision 206): the block a row's value is judged
-// in, and the word the firmware takes; only those whose item is on the page.
+// The one DO 输出 table's modes (decisions 206, 212): the block a row's value
+// is judged in, and the word the firmware takes; only those whose item is on
+// the page. PWM is mode=hold with the row's own duty and frequency.
 const DIO_MODES = [{ block: "drop", id: "dout.load", word: "hold", name: "dio.mode.load" },
-  { block: "blink", id: "dout.blink", word: "blink", name: "dio.mode.blink" }];
+  { block: "blink", id: "dout.blink", word: "blink", name: "dio.mode.blink" },
+  { block: "pwm", id: "dout.square", word: "hold", name: "dio.mode.pwm" }];
 const dioModes = () => DIO_MODES.filter(m => dioItem(m.id));
 function dioModeOf(ch) {
   const ms = dioModes(), m = ms.find(x => x.block === dioStd["mode|" + ch]);
   return m || ms[0];
 }
-// Where a row's typed value is kept, per mode (memo drop|ch, blk|ch).
-const dioValKey = (m, ch) => (m.block === "drop" ? "load|" : "blink|") + ch;
+// Where a row's typed value is kept, per mode (memo drop|ch, blk|ch, pwmok|ch).
+const dioValKey = (m, ch) => ({ drop: "load|", blink: "blink|", pwm: "pwmok|" }[m.block] || "load|") + ch;
 
 function DioCard({ port }) {
   const p = port.port, lv = rdLive(p), id = "port:" + p;
@@ -38,8 +40,7 @@ function DioCard({ port }) {
       dioItem("din.level") ? html`<${DioDiLevel} lv=${lv}/>` : null,
       dioItem("din.quad") ? html`<${DioDiQuad} lv=${lv} info=${id}/>` : null,
     ] : [
-      dioModes().length ? html`<${DioDoOut} lv=${lv}/>` : null,
-      dioItem("dout.square") ? html`<${DioDoPwm} lv=${lv} info=${id}/>` : null,
+      dioModes().length ? html`<${DioDoOut} lv=${lv} info=${id}/>` : null,
     ]}
   </div>`;
 }
@@ -92,11 +93,8 @@ function dioRefs(port) {
     for (let g = 1; g <= 4; g++) { put("", g, liveRefTyped["din.quad|" + g]); }
     return out;
   }
-  if (rdDoBlock === "out") {
-    for (let ch = 1; ch <= 8; ch++) { const m = dioModeOf(ch); put(m.block, ch, dioStd[dioValKey(m, ch)]); }
-    return out;
-  }
-  for (let ch = 1; rdDoBlock === "pwm" && ch <= 8; ch++) { put("pwm", ch, dioStd["pwmok|" + ch]); }
+  // One table (decision 212): each channel's typed value under its mode's block.
+  for (let ch = 1; ch <= 8; ch++) { const m = dioModeOf(ch); put(m.block, ch, dioStd[dioValKey(m, ch)]); }
   return out;
 }
 
@@ -164,63 +162,62 @@ function DioDiQuad({ lv, info }) {
 
 /* ---------------- DO: one 输出 at a time ---------------- */
 
-function DioOutBtn({ block }) {
-  const on = !!rdLive("dout") && rdDoBlock === block;
-  // One DO session: while one table outputs, the others wait.
-  return html`<button class=${on ? "stop" : "primary"} data-rdout=${"dout:" + block}
+function DioOutBtn() {
+  const on = !!rdLive("dout");
+  // One DO session drives every mode at once (decision 212).
+  return html`<button class=${on ? "stop" : "primary"} data-rdout="dout:out"
     disabled=${rdBusy || libPageBusy || ((libRunning() || !!rdLive("dout")) && !on)}
-    onClick=${() => rdOnce("dout", () => dioOut(block))}>${T(on ? "rd.out_stop" : "rd.out")}</button>`;
+    onClick=${() => rdOnce("dout", dioOut)}>${T(on ? "rd.out_stop" : "rd.out")}</button>`;
 }
 
-// The duty list for all eight: the ticked at their own, the rest off.
-function dioDuties(chs, duty) {
-  const out = [];
-  for (let ch = 1; ch <= 8; ch++) { out.push(ch + ":" + (chs.includes(ch) ? duty(ch) : 0)); }
-  return out.join(",");
-}
-
-// The pt.set arguments of a table's 输出: only the ticked channels output
-// (decision 151 item 9). Returns {args} or {why}.
-function dioOutArgs(block, chs) {
-  if (block === "out") {
-    const mode = [];
-    for (let ch = 1; ch <= 8; ch++) { mode.push(ch + ":" + (chs.includes(ch) ? dioModeOf(ch).word : "hold")); }
-    const args = { mode: mode.join(","), res: "8", duty: dioDuties(chs, () => 255) };
-    const per = chs.some(ch => dioModeOf(ch).block === "blink") ? dioParamOf("dout.blink", "period") : null;
-    if (per) { args.period = String(per); }
-    return { args };
-  }
-  if (!chs.length) { return { args: { mode: "hold", res: dioPwm.res, duty: dioDuties(chs, () => 0) } }; }
-  const why = dioPwmProblem();
+// The pt.set arguments of the one 输出 table (decision 212): per-channel mode,
+// duty and frequency; only the ticked channels output (decision 151 item 9).
+// 带负载 / 翻转 are full duty (2^res-1), PWM its own duty and frequency; res
+// and the blink period are shared. Returns {args} or {why}.
+function dioOutArgs(chs) {
+  const res = Number(dioPwm.res), full = Math.pow(2, res) - 1;
+  const why = dioPwmProblem(chs);
   if (why) { return { why }; }
-  return { args: { mode: "hold", res: dioPwm.res, duty: dioDuties(chs, ch => dioPwm.rows[ch].duty),
-    freq: chs.map(ch => ch + ":" + dioPwm.rows[ch].freq).join(",") } };
+  const mode = [], duty = [], freq = [];
+  let anyBlink = false;
+  for (let ch = 1; ch <= 8; ch++) {
+    const on = chs.includes(ch), m = dioModeOf(ch);
+    mode.push(ch + ":" + (on ? m.word : "hold"));
+    if (!on) { duty.push(ch + ":0"); continue; }
+    if (m.block === "pwm") { const r = dioPwmRow(ch); duty.push(ch + ":" + r.duty); freq.push(ch + ":" + r.freq); }
+    else { duty.push(ch + ":" + full); if (m.block === "blink") { anyBlink = true; } }
+  }
+  const args = { mode: mode.join(","), res: String(dioPwm.res), duty: duty.join(",") };
+  if (freq.length) { args.freq = freq.join(","); }
+  const per = anyBlink ? dioParamOf("dout.blink", "period") : null;
+  if (per) { args.period = String(per); }
+  return { args };
 }
 
-// A tick changed while its table outputs: the board follows the ticks at once.
+// A tick, mode, duty, frequency or the resolution changed while the table
+// outputs: the board follows at once (decisions 210, 212).
 async function dioRetick(table) {
-  if (!rdLive("dout") || rdDoBlock !== table) { return; }
-  const o = dioOutArgs(table, rdTickList(table, 8));
+  if (table !== "out" || !rdLive("dout") || rdDoBlock !== "out") { return; }
+  const o = dioOutArgs(rdTickList("out", 8));
   if (o.why) { showMessage(o.why, true); return; }
   await rdSet("dout", o.args);
 }
 
-async function dioOut(block) {
+async function dioOut() {
   if (rdLive("dout")) { await rdEnd("dout"); renderRight(); return; }
   if (memoBlocked()) { return; }
-  const chs = rdTickList(block, 8);
+  const chs = rdTickList("out", 8);
   if (!chs.length) { showMessage(T("rd.tick_first"), true); return; }
-  const o = dioOutArgs(block, chs);
+  const o = dioOutArgs(chs);
   if (o.why) { showMessage(o.why, true); return; }
-  const args = o.args;
   rdBusy = true; renderRight();
   try {
-    rdDoBlock = block;
-    const why = await rdStart("dout", RD_DO_ITEM[block]);
+    rdDoBlock = "out";
+    const why = await rdStart("dout", dioModes().map(m => m.id));
     if (why) { rdDoBlock = ""; showMessage(why, true); return; }
-    if (block === "out") { await dioSendDropMax(true); }
+    await dioSendDropMax(true);
     // Refused by the board: nothing was output, so no row is judged.
-    if (!await rdSet("dout", args)) { rdDoBlock = ""; await rdEnd("dout"); }
+    if (!await rdSet("dout", o.args)) { rdDoBlock = ""; await rdEnd("dout"); }
   } finally {
     rdBusy = false;
     libRefresh();
@@ -228,19 +225,13 @@ async function dioOut(block) {
 }
 
 // The board's side of a DO row: the duty it reports and whether it is on.
-function dioDoState(lv, block, ch) {
-  if (!lv || rdDoBlock !== block || !lv.duty) { return "-"; }
+function dioDoState(lv, ch) {
+  if (!lv || rdDoBlock !== "out" || !lv.duty) { return "-"; }
   const d = lv.duty[ch - 1];
   return T(d > 0 ? "lib.live.on" : "lib.live.off");
 }
 
 /* ---------------- DO 带负载输出 ---------------- */
-
-// The card's drop limit (decision 164); undefined when cleared: record only.
-function dioDropMax() {
-  const v = dioParamOf("dout.load", "drop_max");
-  return v === undefined || v === "" ? undefined : v;
-}
 
 // A changed limit goes to the running output at once, so typed rows are judged again.
 async function dioSendDropMax(quiet) {
@@ -252,7 +243,7 @@ async function dioSendDropMax(quiet) {
 }
 
 // One row's mode changed: a running output follows at once, and the row's
-// typed value moves to the other mode's table.
+// typed value moves to the new mode's block (decisions 206, 212).
 async function dioSetMode(ch, block) {
   const was = dioModeOf(ch);
   dioStd["mode|" + ch] = block;
@@ -265,85 +256,75 @@ async function dioSetMode(ch, block) {
   renderRight();
 }
 
-function DioDoOut({ lv }) {
-  const max = dioDropMax(), modes = dioModes();
-  const mine = rdDoBlock === "out" && lv;
-  const blocks = mine ? (lv.blocks || {}) : {};
-  const heads = ["", T("lib.live.col.ch"), T("dio.col.mode"), T("dio.col.board_out"), T("dio.col.std_out"),
-    max === undefined ? T("dio.col.result") : T("dio.col.result_max", { max })];
-  const row = ch => {
-    const m = dioModeOf(ch), key = dioValKey(m, ch), drop = m.block === "drop";
-    const pick = e => { const s = e.currentTarget; s.blur(); dioSetMode(ch, s.value); };
-    const typing = drop ? { type: "text", inputMode: "decimal" } : { type: "number", step: "1" };
-    return html`<tr data-ch=${String(ch)}>
-      <td><${RdTick} table="out" ch=${ch}/></td>
-      <td class="mono">${"DO" + ch}</td>
-      <td><select data-diomode=${String(ch)} value=${m.block} onChange=${pick}>${
-        modes.map(x => html`<option value=${x.block}>${T(x.name)}</option>`)}</select></td>
-      <td class="mono">${dioDoState(lv, "out", ch)}</td>
-      <td><${MemoInput} key=${m.block} mkey=${(drop ? "drop|" : "blk|") + ch} get=${() => dioStd[key]} set=${x => { dioStd[key] = x; }}
-        onGood=${x => { if (rdDoBlock === "out") { rdRef("dout", m.block, ch, x); } }}
-        ...${typing} cls="pt" data-diostd=${key} title=${T(drop ? "dio.col.std_drop" : "dio.col.std_count")}/></td>
-      ${dioCmp(blocks[m.block], ch, DIO_JUDGE)}
-    </tr>`;
-  };
-  return html`<${DioBlk} n="1" name=${T("dio.blk.out")} blk="out" out="out">
-    ${T("dio.out_hint_live").split(String.fromCharCode(10)).map(l => html`<div class="hint">${l}</div>`)}
-    ${dioItem("dout.load") ? html`<${LibParams} it=${dioItem("dout.load")} keys=${["drop_max"]} onSet=${() => dioSendDropMax(false)}/>` : null}
-    ${dioItem("dout.blink") ? html`<${LibParams} it=${dioItem("dout.blink")} keys=${["period"]}/>` : null}
-    ${mine && lv.blink_of ? html`<div class="hint" data-blinknow=${String(lv.blink || 0)}>${
-      T("dio.blink_now", { n: lv.blink || 0, of: lv.blink_of || 0 })}</div>` : null}
-    ${dioTable(heads, DIO_CHS.map(row))}
-    ${modes.map(x => html`<${DioResult} id=${x.id}/>`)}
-  </${DioBlk}>`;
-}
-
-/* ---------------- DO PWM 方波 ---------------- */
-
 function dioPwmRow(ch) { return dioPwm.rows[ch] = dioPwm.rows[ch] || { on: ch === 1, freq: "1000", duty: "128" }; }
 
-// Checked on the page before anything is sent: duty fits the resolution and
-// the frequency fits the timer (porttool_dout.c: up to 256000 >> res Hz).
-function dioPwmProblem() {
+// Checked on the page before anything is sent (decision 212): every ticked PWM
+// row's duty fits the resolution and its frequency fits the timer
+// (porttool_dout.c: up to 256000 >> res Hz). Only PWM rows are checked.
+function dioPwmProblem(chs) {
   const res = Number(dioPwm.res), maxDuty = Math.pow(2, res) - 1, maxF = Math.floor(256000 / Math.pow(2, res));
-  const on = Object.keys(dioPwm.rows).map(Number).filter(ch => dioPwm.rows[ch].on).sort();
-  if (!on.length) { return T("dio.pwm_none"); }
-  for (const ch of on) {
-    const r = dioPwm.rows[ch], d = Number(r.duty), f = Number(r.freq);
+  for (const ch of chs) {
+    if (dioModeOf(ch).block !== "pwm") { continue; }
+    const r = dioPwmRow(ch), d = Number(r.duty), f = Number(r.freq);
     if (!Number.isInteger(d) || d < 0 || d > maxDuty) { return T("dio.pwm_duty_bad", { ch: "DO" + ch, max: maxDuty, res }); }
     if (!Number.isInteger(f) || f < 1 || f > maxF) { return T("dio.pwm_freq_bad", { ch: "DO" + ch, max: maxF, res }); }
   }
   return "";
 }
 
-function DioDoPwm({ lv, info }) {
-  for (const ch of DIO_CHS) { dioPwmRow(ch); }
-  const rows = rdDoBlock === "pwm" && lv ? (lv.blocks || {}).pwm : null;
+// Changing the shared resolution re-sends the running output (decisions 210, 212).
+function dioResChange(v) { dioPwm.res = v; renderRight(); dioRetick("out"); }
+
+// The one 输出 table (decision 212): every channel picks 带负载 / 翻转 / PWM;
+// PWM rows carry their own frequency and duty; one 输出 drives them all.
+function DioDoOut({ lv, info }) {
+  const modes = dioModes(), hasPwm = modes.some(m => m.block === "pwm");
+  const mine = rdDoBlock === "out" && lv;
+  const blocks = mine ? (lv.blocks || {}) : {};
   const full = Math.pow(2, Number(dioPwm.res)) - 1;
-  const why = dioPwmProblem();
   const scope = [["1", "dio.scope.ok"], ["0", "dio.scope.bad"]];
+  const heads = ["", T("lib.live.col.ch"), T("dio.col.mode"), T("dio.col.freq"), T("dio.col.duty_short"),
+    T("dio.col.board_out"), T("dio.col.std_judge"), T("dio.col.result")];
   const row = ch => {
+    const m = dioModeOf(ch), key = dioValKey(m, ch), pwm = m.block === "pwm", drop = m.block === "drop";
+    const pick = e => { const s = e.currentTarget; s.blur(); dioSetMode(ch, s.value); };
     const r = dioPwmRow(ch), d = Number(r.duty);
-    const cell = k => html`<td><${MemoInput} mkey=${"pwm|" + ch + "|" + k} get=${() => r[k]} set=${x => { r[k] = x; }}
-      onGood=${() => renderRight()} type="number" step="1" cls="pt" ...${{ ["data-diopwm" + k]: String(ch) }}/></td>`;
+    // The duty and frequency cells (decision 210): a good value re-sends at once.
+    const pcell = k => html`<${MemoInput} mkey=${"pwm|" + ch + "|" + k} get=${() => r[k]} set=${x => { r[k] = x; }}
+      onGood=${() => dioRetick("out")} type="number" step="1" cls="pt" ...${{ ["data-diopwm" + k]: String(ch) }}/>`;
+    // The 标准值 / 判据 cell follows the mode: 带负载 a drop, 翻转 a count, PWM the scope.
+    let judgeCell;
+    if (pwm) { judgeCell = html`<${DioPick} k=${"pwmok|" + ch} opts=${scope} onPick=${x => { if (rdDoBlock === "out") { rdRef("dout", "pwm", ch, x); } }}/>`; }
+    else {
+      const typing = drop ? { type: "text", inputMode: "decimal" } : { type: "number", step: "1" };
+      judgeCell = html`<${MemoInput} key=${m.block} mkey=${(drop ? "drop|" : "blk|") + ch} get=${() => dioStd[key]} set=${x => { dioStd[key] = x; }}
+        onGood=${x => { if (rdDoBlock === "out") { rdRef("dout", m.block, ch, x); } }}
+        ...${typing} cls="pt" data-diostd=${key} title=${T(drop ? "dio.col.std_drop" : "dio.col.std_count")}/>`;
+    }
     return html`<tr data-ch=${String(ch)}>
-      <td><${RdTick} table="pwm" ch=${ch} extra=${{ "data-diopwm": String(ch) }}/></td>
+      <td><${RdTick} table="out" ch=${ch}/></td>
       <td class="mono">${"DO" + ch}</td>
-      ${cell("freq")}${cell("duty")}
-      <td class="mono">${isFinite(d) && full > 0 ? (d / full * 100).toFixed(1) + " %" : "-"}</td>
-      <td><${DioPick} k=${"pwmok|" + ch} opts=${scope} onPick=${x => { if (rdDoBlock === "pwm") { rdRef("dout", "pwm", ch, x); } }}/></td>
-      ${dioCmp(rows, ch, DIO_MATCH)}
+      <td><select data-diomode=${String(ch)} value=${m.block} onChange=${pick}>${
+        modes.map(x => html`<option value=${x.block}>${T(x.name)}</option>`)}</select></td>
+      <td>${pwm ? pcell("freq") : html`<span class="mono">—</span>`}</td>
+      <td>${pwm ? html`${pcell("duty")}<span class="hint" data-diopct=${String(ch)}>${
+        isFinite(d) && full > 0 ? " " + (d / full * 100).toFixed(1) + " %" : ""}</span>` : html`<span class="mono">—</span>`}</td>
+      <td class="mono">${dioDoState(lv, ch)}</td>
+      <td>${judgeCell}</td>
+      ${dioCmp(blocks[m.block], ch, pwm ? DIO_MATCH : DIO_JUDGE)}
     </tr>`;
   };
-  return html`<${DioBlk} n="3" name=${T("dio.blk.pwm")} blk="pwm" out="pwm">
-    <div class="hint">${T("dio.pwm_hint_live")}</div>
-    <label class="row">${T("dio.pwm_res") + " "}<select data-diores="1" value=${dioPwm.res}
-      onChange=${e => { dioPwm.res = e.currentTarget.value; renderRight(); }}>${
+  return html`<${DioBlk} n="1" name=${T("dio.blk.out")} blk="out" out="out">
+    ${T("dio.out_hint_live").split(String.fromCharCode(10)).map(l => html`<div class="hint">${l}</div>`)}
+    ${hasPwm ? html`<label class="row">${T("dio.pwm_res") + " "}<select data-diores="1" value=${dioPwm.res}
+      onChange=${e => dioResChange(e.currentTarget.value)}>${
       ["8", "10", "12", "16"].map(r => html`<option value=${r}>${T("dio.bits", { n: r })}</option>`)}</select><span
-      class=${explCls(info, "hint")}>${" " + T("dio.pwm_res_hint")}</span></label>
-    ${dioTable(["", T("lib.live.col.ch"), T("dio.col.freq"), T("dio.col.duty", { max: full }), T("dio.col.pct"), T("dio.col.scope"), T("dio.col.result")],
-      DIO_CHS.map(row))}
-    ${why ? html`<div class="chk bad" data-diopwmbad="1">${why}</div>` : null}
-    <${DioResult} id="dout.square"/>
+      class=${explCls(info, "hint")}>${" " + T("dio.pwm_res_hint")}</span></label>` : null}
+    ${dioItem("dout.load") ? html`<${LibParams} it=${dioItem("dout.load")} keys=${["drop_max"]} onSet=${() => dioSendDropMax(false)}/>` : null}
+    ${dioItem("dout.blink") ? html`<${LibParams} it=${dioItem("dout.blink")} keys=${["period"]}/>` : null}
+    ${mine && lv.blink_of ? html`<div class="hint" data-blinknow=${String(lv.blink || 0)}>${
+      T("dio.blink_now", { n: lv.blink || 0, of: lv.blink_of || 0 })}</div>` : null}
+    ${dioTable(heads, DIO_CHS.map(row))}
+    ${modes.map(x => html`<${DioResult} id=${x.id}/>`)}
   </${DioBlk}>`;
 }

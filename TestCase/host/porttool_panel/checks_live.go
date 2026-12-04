@@ -37,34 +37,38 @@ func trimmed(ss []string) []string {
 	return out
 }
 
-// checkDoutBlink: the R&D DO card (decision 137): no 开始, each table one 输出 /
-// 停止输出 for its ticked rows. PWM duty is checked on the page; the toggle count
-// stops by itself after the plan's toggles and is judged by the count typed.
-// The simulated board has no LEDs: the count typed is the board's own.
+// checkDoutBlink: the R&D DO card (decisions 137, 206, 212): no 开始, one 输出 /
+// 停止输出 for the single table, each channel picking 带负载 / 翻转 / PWM. PWM duty
+// is checked on the page; a PWM row's duty follows edits while it outputs
+// (decision 210); the toggle count stops by itself after the plan's toggles
+// and is judged by the count typed. The simulated board has no LEDs or scope:
+// the count typed is the board's own, and the scope verdict is the person's.
 func checkDoutBlink(p *Page) {
-	Section("DO card: ticked rows, one 输出 per table, no 开始 (decision 137)")
+	Section("DO card: one 输出 table, each row 带负载/翻转/PWM, no 开始 (decisions 206, 212)")
 	p.View("rd")
 	p.L(lport("dout")).Click()
 	p.Wait(300)
 	card := p.L(`#itemcards [data-diocard="dout"]`)
 	check(card.L("select[data-diosrc]").Count() == 0, "the DO card has no data source")
 	check(!slices.Contains(trimmed(card.L("button").AllTexts()), "开始"), "the DO card has no 开始 (decision 137)")
-	allOut := true
-	for _, b := range []string{"out", "pwm"} {
-		allOut = allOut && card.L(`button[data-rdout="dout:`+b+`"]`).Count() == 1
-	}
-	check(allOut && card.L(`[data-dioblk="out"] input[data-rdtick="out|1"]`).Count() == 1 &&
-		card.L(`[data-dioblk="out"] select[data-diomode]`).Count() == 8,
-		"each DO table has a tick per row and one 输出 on top; 输出 has a mode per row (decision 206)")
+	check(card.L(`button[data-rdout="dout:out"]`).Count() == 1 && card.L(`button[data-rdout="dout:pwm"]`).Count() == 0,
+		"the DO card has one 输出 table, no separate PWM table (decision 212)")
+	check(card.L(`[data-dioblk="out"] input[data-rdtick="out|1"]`).Count() == 1 &&
+		card.L(`[data-dioblk="out"] select[data-diomode]`).Count() == 8 &&
+		card.L(`[data-dioblk="out"] select[data-diomode="1"] option`).Count() == 3,
+		"the 输出 table has a tick and a three-way mode (带负载/翻转/PWM) per row (decision 212)")
 	check(p.Eval("!(libRunning() || (libData.open || []).length)").Truthy(), "opening the DO page outputs nothing")
-	// PWM: several outputs, each with its own frequency and duty, checked on the page.
-	p.L(`#itemcards input[data-diopwm="2"]`).SetChecked(true)
+	// A PWM row carries its own frequency and duty, checked on the page.
+	p.L(`#itemcards select[data-diomode="2"]`).Select("pwm")
+	p.Wait(200)
+	check(p.L(`#itemcards input[data-diopwmduty="2"]`).Count() == 1 && p.L(`#itemcards input[data-diopwmfreq="2"]`).Count() == 1,
+		"a PWM row shows its own frequency and duty; non-PWM rows do not")
 	p.L(`#itemcards input[data-diopwmduty="2"]`).Fill("300")
 	p.L(`#itemcards input[data-diopwmduty="2"]`).Dispatch("change")
 	p.Wait(200)
 	// The cell itself goes red with the range under it and is not kept (C.3.6 「填数超量程」).
 	duty := p.L(`#itemcards input[data-diopwmduty="2"]`)
-	hint := p.L(`#itemcards [data-dioblk="pwm"] tr[data-ch="2"] .cellhint:not([hidden])`)
+	hint := p.L(`#itemcards [data-dioblk="out"] tr[data-ch="2"] .cellhint:not([hidden])`)
 	ht := "no red cell"
 	if hint.Count() > 0 {
 		ht = hint.Text()
@@ -74,8 +78,9 @@ func checkDoutBlink(p *Page) {
 	p.L(`#itemcards input[data-diopwmduty="2"]`).Fill("64")
 	p.L(`#itemcards input[data-diopwmduty="2"]`).Dispatch("change")
 	p.Wait(200)
-	check(!strings.Contains(p.L(`#itemcards input[data-diopwmduty="2"]`).Attr("class"), "badcell") &&
-		p.L("#itemcards [data-diopwmbad]").Count() == 0, "and accepted once it fits")
+	check(!strings.Contains(p.L(`#itemcards input[data-diopwmduty="2"]`).Attr("class"), "badcell"), "and accepted once it fits")
+	p.L(`#itemcards select[data-diomode="2"]`).Select("drop")
+	p.Wait(200)
 	// One 输出 table, a mode per row (decision 206): DO1 toggles and stops by
 	// itself, DO2 under load stays on.
 	p.L(`#itemcards select[data-diomode="1"]`).Select("blink")
@@ -109,6 +114,34 @@ func checkDoutBlink(p *Page) {
 	p.L(`#itemcards input[data-rdtick="out|1"]`).SetChecked(false)
 	p.L(`#itemcards input[data-rdtick="out|2"]`).SetChecked(false)
 	p.L(`#itemcards select[data-diomode="1"]`).Select("drop")
+
+	// PWM joins the same 输出 table (decision 212): a PWM row outputs with the
+	// others, its duty follows edits while running (decision 210), and the
+	// person's scope verdict records on dout.square.
+	p.L(`#itemcards select[data-diomode="3"]`).Select("pwm")
+	p.Wait(200)
+	p.L(`#itemcards input[data-diopwmduty="3"]`).Fill("64")
+	p.L(`#itemcards input[data-diopwmduty="3"]`).Dispatch("change")
+	p.L(`#itemcards input[data-rdtick="out|3"]`).SetChecked(true)
+	p.L(`#itemcards button[data-rdout="dout:out"]`).Click()
+	if !waitJS(p, "() => { const lv = rdLive('dout'); return !!lv && !!lv.duty && lv.duty[2] === 64; }", nil,
+		"输出 drives the PWM row DO3 at its own duty, in the one session", "() => (rdLive('dout') || {}).duty") {
+		p.Eval("libStop()")
+		return
+	}
+	p.L(`#itemcards input[data-diopwmduty="3"]`).Fill("100")
+	p.L(`#itemcards input[data-diopwmduty="3"]`).Dispatch("change")
+	waitJS(p, "() => { const lv = rdLive('dout'); return !!lv && !!lv.duty && lv.duty[2] === 100; }", nil,
+		"editing the PWM duty while it outputs re-sends it at once (decision 210)", "() => (rdLive('dout') || {}).duty")
+	p.L(`#itemcards select[data-diostd="pwmok|3"]`).Select("1")
+	waitJS(p, "() => (document.querySelector('[data-dioblk=\"out\"] tr[data-ch=\"3\"] [data-cmp=\"3\"]') || {dataset:{}}).dataset.pass === '1'", nil,
+		"a PWM row's scope verdict is judged as it is picked", "() => (rdLive('dout') || {}).blocks")
+	p.L(`#itemcards button[data-rdout="dout:out"]`).Click()
+	waitJS(p, "() => { const s = libState('dout.square') || {}; return !(libRunning() || (libData.open || []).length) && (s.chans || []).length === 1"+
+		" && s.chans[0].ch === 3 && s.chans[0].outcome === 'PASS'; }", nil,
+		"停止输出 records the PWM row DO3 on dout.square, passed (decision 212)", "() => libState('dout.square')")
+	p.L(`#itemcards input[data-rdtick="out|3"]`).SetChecked(false)
+	p.L(`#itemcards select[data-diomode="3"]`).Select("drop")
 }
 
 // checkLiveCards: the R&D DI and DO cards (decisions 108, 137; PORTTOOL-FLOW.md
@@ -240,11 +273,11 @@ func checkLiveCards(p *Page, com string) {
 	}
 	check(only3, "the board is told the eight duties in one line", show(duty))
 	check(strings.TrimSpace(p.L(`#itemcards button[data-rdout="dout:out"]`).Text()) == "停止输出" &&
-		p.L(`#itemcards button[data-rdout="dout:pwm"]`).Disabled(),
-		"the button turns to 停止输出 and the other tables wait")
+		p.L(`#itemcards button[data-rdout="dout:pwm"]`).Count() == 0,
+		"the button turns to 停止输出; there is no separate PWM table (decision 212)")
 	heads := func(b string) string { return strings.Join(p.L(`#itemcards [data-dioblk="`+b+`"] th`).AllTexts(), " ") }
-	check(strings.Contains(heads("out"), "模式") && strings.Contains(heads("out"), "填的值") && !strings.Contains(heads("out"), "标准值"),
-		"输出 has a mode column and asks for 填的值 (decisions 151 item 9, 206)", heads("out"))
+	check(strings.Contains(heads("out"), "模式") && strings.Contains(heads("out"), "标准值") && strings.Contains(heads("out"), "频率"),
+		"输出 has mode, frequency and a standard/check column (decisions 206, 212)", heads("out"))
 	v := p.L(`#itemcards input[data-diostd="load|3"]`)
 	// A half-typed decimal survives the live card's redraws.
 	v.Fill("0.")
@@ -255,8 +288,8 @@ func checkLiveCards(p *Page, com string) {
 	waitJS(p, "() => ("+cmp+")(['out', 3]) === '1'", nil, "a 0.5 V drop is within the criterion", "() => (rdLive('dout') || {}).blocks")
 	// 压降上限 is a parameter on the card (decision 164): default 1 V from the plan; changed during 输出, DO3 is judged again.
 	lim := func() *Loc { return p.L(`#itemcards input[data-libparam="dout.load.drop_max"]`) }
-	check(lim().Count() == 1 && lim().Value() == "1" && strings.Contains(heads("out"), "≤ 1 V"),
-		"输出 shows 压降上限 with the plan's 1 V, and the result column says ≤ 1 V", heads("out"))
+	check(lim().Count() == 1 && lim().Value() == "1",
+		"输出 shows 压降上限 with the plan's 1 V (one table now mixes modes, so the limit is a parameter above, not in the result head; decision 212)", heads("out"))
 	lim().Fill("0.4")
 	lim().Dispatch("change")
 	waitJS(p, "() => ("+cmp+")(['out', 3]) === '0'", nil, "with 压降上限 0.4 V the 0.5 V drop is judged again and fails", "() => (rdLive('dout') || {}).blocks")

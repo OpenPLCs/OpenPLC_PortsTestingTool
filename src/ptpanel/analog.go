@@ -332,9 +332,12 @@ func (s *Server) handleAnalogFit(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"known": false, "why": m("go.analog.fit_failed", "detail", wf.fitErr.Error())})
 		return
 	}
+	// residual per point: the error left after the fitted k, b, so the card can
+	// show each row's error after correction beside the error before it
+	// (decision 211). ptcal is the one place that defines a residual.
 	pts := make([]map[string]float64, 0, len(wf.pts))
 	for _, p := range wf.pts {
-		pts = append(pts, map[string]float64{"want": p.Want, "got": p.Got})
+		pts = append(pts, map[string]float64{"want": p.Want, "got": p.Got, "residual": wf.fit.Residual(p)})
 	}
 	out := map[string]any{
 		"known": true, "fit": wf.fit, "points": pts,

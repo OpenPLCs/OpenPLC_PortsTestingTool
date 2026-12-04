@@ -14,8 +14,8 @@ const RD_SESSION = {
   dout: { id: "dout.manual", input: false },
 };
 const RD_SESSION_IDS = new Set(Object.values(RD_SESSION).map(s => s.id));
-// The DO table each 输出 records on.
-const RD_DO_ITEM = { out: ["dout.load", "dout.blink"], pwm: ["dout.square"] };
+// The one DO 输出 table records on 带负载 / 翻转 / PWM at once (decision 212);
+// dioOut sends the items that are on the page (dioModes).
 
 let rdTicks = {};       // "<table>|<ch>" -> ticked (memo chk|<table>|<ch>)
 let rdSnap = {};        // "<UID>|<port>" -> {at, res, log}: the last round per board, kept on leaving
@@ -34,7 +34,6 @@ let rdLeaving = Promise.resolve();   // the last page's session ending; starts w
 
 // Rows start unticked: nothing is judged that nobody chose.
 function rdTicked(table, ch) {
-  if (table === "pwm") { return !!dioPwmRow(ch).on; }
   return !!rdTicks[table + "|" + ch];
 }
 
@@ -48,7 +47,7 @@ function rdTickList(table, n) {
 function RdTick({ table, ch, extra }) {
   const pick = e => {
     const on = e.currentTarget.checked;
-    if (table === "pwm") { dioPwmRow(ch).on = on; } else { rdTicks[table + "|" + ch] = on; }
+    rdTicks[table + "|" + ch] = on;
     dioRetick(table);
     renderRight();
   };
@@ -117,12 +116,13 @@ async function rdSet(port, args) {
 function rdTickedOf(port) {
   if (port === "ain" || port === "aout") { return anaTickedOf(port); }
   if (port === "din") { return { level: dioLevelJudged(), "": rdTickList("quad", 4) }; }
-  if (rdDoBlock === "out") {   // each ticked row on its own mode's table (decision 206)
-    const t = { drop: [], blink: [] };
+  // The one DO table: each ticked row on its mode's block (decisions 206, 212).
+  if (rdDoBlock === "out") {
+    const t = { drop: [], blink: [], pwm: [] };
     for (const ch of rdTickList("out", 8)) { t[dioModeOf(ch).block].push(ch); }
     return t;
   }
-  return rdDoBlock ? { [rdDoBlock]: rdTickList(rdDoBlock, 8) } : {};
+  return {};
 }
 
 // Ends the card's session: the ticked rows are judged and recorded. True

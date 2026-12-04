@@ -86,6 +86,97 @@
   }
  ],
  "strings": {
+  "dio.blk.out": {
+   "zh": "输出（带负载 / 翻转 / PWM）",
+   "en": "Output (under load / toggle / PWM)",
+   "en_of": "24c94850",
+   "de": "Ausgang (unter Last / Umschalten / PWM)",
+   "de_of": "24c94850"
+  },
+  "dio.out_hint_live": {
+   "zh": "勾要测的路，每路选「带负载」「翻转」或「PWM」，点「输出」一起出。\n带负载：一直开着，「填的值」= 供电电压 − DO 端子电压（例：供电 20 V、端子 19.9 V 填 0.1），≤「压降上限」算过，上限清空就只记录。\n翻转：翻够次数后自己关，开→关、关→开各算 1 次（灯亮 3 次 = 6 次），「填的值」填数到几次。\nPWM：填频率和占空比（位数八路共用），用示波器看，选对不对；改了值失去焦点就跟着变。\n没填的路不判；点「停止输出」或「全部停止」时八路全关，勾了的路记结果。",
+   "en": "Tick the channels, pick 'Under load', 'Toggle' or 'PWM' for each and press 'Output': all run at once.\nUnder load: stays on; 'Typed value' = supply voltage − DO terminal voltage (supply 20 V, terminal 19.9 V: type 0.1). It passes when ≤ 'Drop limit'; an empty limit only records.\nToggle: turns off after the set number of toggles; each on→off or off→on counts 1 (lit 3 times = 6); type how many you counted.\nPWM: give a frequency and duty (resolution shared by all eight), look on the scope and pick right or wrong; a changed value follows once you leave the box.\nA blank channel is not judged; 'Stop output' or 'Stop all' turns all eight off and records the ticked channels.",
+   "en_of": "8be325f3",
+   "de": "Kanäle ankreuzen, je Kanal „Unter Last“, „Umschalten“ oder „PWM“ wählen und „Ausgeben“ drücken: alles läuft gleichzeitig.\nUnter Last: bleibt an; „Eingetragener Wert“ = Versorgungsspannung − DO-Klemmenspannung (Versorgung 20 V, Klemme 19,9 V: 0,1 eintragen). Bestanden bei ≤ „Spannungsabfall-Grenze“; leere Grenze zeichnet nur auf.\nUmschalten: schaltet nach der eingestellten Zahl von Wechseln ab; jedes an→aus oder aus→an zählt 1 (3-mal an = 6); die gezählte Zahl eintragen.\nPWM: Frequenz und Tastgrad eintragen (Auflösung für alle acht gemeinsam), am Oszilloskop ansehen und richtig oder falsch wählen; ein geänderter Wert folgt beim Verlassen des Felds.\nLeere Kanäle werden nicht bewertet; „Ausgabe stoppen“ oder „Alle stoppen“ schaltet alle acht ab und speichert die angekreuzten Kanäle.",
+   "de_of": "8be325f3"
+  },
+  "ana.col.conv": {
+   "zh": "换算（标称 / 按 k、b）",
+   "en": "Converted (nominal / with k, b)",
+   "en_of": "a96b669f",
+   "de": "Umgerechnet (nominal / mit k, b)",
+   "de_of": "a96b669f"
+  },
+  "ana.col.board_out": {
+   "zh": "板子输出（DAC mV → 标称 / 修正）",
+   "en": "Board output (DAC mV → nominal / corrected)",
+   "en_of": "31951dd5",
+   "de": "Platinenausgang (DAC mV → nominal / korrigiert)",
+   "de_of": "31951dd5"
+  },
+  "dio.mode.pwm": {
+   "zh": "PWM",
+   "en": "PWM",
+   "en_of": "72ed3eaa",
+   "de": "PWM",
+   "de_of": "72ed3eaa"
+  },
+  "dio.col.duty_short": {
+   "zh": "占空比",
+   "en": "Duty",
+   "en_of": "01518d43",
+   "de": "Tastgrad",
+   "de_of": "01518d43"
+  },
+  "dio.col.std_judge": {
+   "zh": "标准值 / 判据",
+   "en": "Standard / check",
+   "en_of": "2f969913",
+   "de": "Standard / Prüfung",
+   "de_of": "2f969913"
+  },
+  "ana.col.err_before": {
+   "zh": "修正前误差",
+   "en": "Error before",
+   "en_of": "8c2b74c4",
+   "de": "Fehler vorher",
+   "de_of": "8c2b74c4"
+  },
+  "ana.col.err_after": {
+   "zh": "修正后误差",
+   "en": "Error after",
+   "en_of": "10265776",
+   "de": "Fehler nachher",
+   "de_of": "10265776"
+  },
+  "ana.err_summary": {
+   "zh": "最大误差：修正前 {before} → 修正后 {after}",
+   "en": "Largest error: before {before} → after {after}",
+   "en_of": "10550fbc",
+   "de": "Größter Fehler: vorher {before} → nachher {after}",
+   "de_of": "10550fbc"
+  },
+  "ana.conv.nom": {
+   "zh": "标称 {v}",
+   "en": "Nominal {v}",
+   "en_of": "931a614e",
+   "de": "Nominal {v}",
+   "de_of": "931a614e"
+  },
+  "ana.conv.cal": {
+   "zh": "修正 {v}",
+   "en": "Corrected {v}",
+   "en_of": "212e9764",
+   "de": "Korrigiert {v}",
+   "de_of": "212e9764"
+  },
+  "ana.conv.nocal": {
+   "zh": "没校准",
+   "en": "Not calibrated",
+   "en_of": "cc7a0d6f",
+   "de": "Nicht kalibriert",
+   "de_of": "cc7a0d6f"
+  },
   "board_label.bridge": {
    "zh": "Bridge 主控板",
    "en": "Bridge main board",
@@ -8108,13 +8199,6 @@
    "de": "Encoderzählung",
    "de_of": "0956b2b1"
   },
-  "dio.blk.pwm": {
-   "zh": "PWM 方波（示波器看）",
-   "en": "PWM square wave (check on a scope)",
-   "en_of": "7f735b3e",
-   "de": "PWM-Rechteck (mit dem Oszilloskop prüfen)",
-   "de_of": "7f735b3e"
-  },
   "dio.col.std_level": {
    "zh": "标准值（加的电平）",
    "en": "Standard (level applied)",
@@ -8164,13 +8248,6 @@
    "de": "Messwert: Versorgung − Klemme (V)",
    "de_of": "e1712509"
   },
-  "dio.col.result_max": {
-   "zh": "结果（≤ {max} V 算过）",
-   "en": "Result (≤ {max} V passes)",
-   "en_of": "9f35e898",
-   "de": "Ergebnis (≤ {max} V bestanden)",
-   "de_of": "9f35e898"
-  },
   "dio.col.std_count": {
    "zh": "实际次数（开→关、关→开各算 1 次）",
    "en": "Actual count (each on→off or off→on is 1)",
@@ -8205,27 +8282,6 @@
    "en_of": "d5bd4cce",
    "de": "Frequenz (Hz)",
    "de_of": "d5bd4cce"
-  },
-  "dio.col.duty": {
-   "zh": "占空比（0 = 关，{max} = 全开）",
-   "en": "Duty (0 = off, {max} = fully on)",
-   "en_of": "7e3c5624",
-   "de": "Tastgrad (0 = aus, {max} = voll an)",
-   "de_of": "7e3c5624"
-  },
-  "dio.col.pct": {
-   "zh": "换算成百分比",
-   "en": "As a percentage",
-   "en_of": "0a84ecfb",
-   "de": "In Prozent",
-   "de_of": "0a84ecfb"
-  },
-  "dio.pwm_none": {
-   "zh": "还没勾要输出的通道。",
-   "en": "No output ticked yet.",
-   "en_of": "93b43845",
-   "de": "Noch kein Ausgang angehakt.",
-   "de_of": "93b43845"
   },
   "dio.pwm_duty_bad": {
    "zh": "{ch} 的占空比要是 0 到 {max} 的整数（{res} 位）。",
@@ -9122,13 +9178,6 @@
    "en_of": "7d243a97",
    "de": "Dieser Anschluss ist in „{sub}“ nicht angekreuzt. Links in der Anschlussliste ankreuzen, damit seine Prüfpunkte laufen.",
    "de_of": "7d243a97"
-  },
-  "ana.col.err_ref": {
-   "zh": "误差（占满量程）",
-   "en": "Error (of full scale)",
-   "en_of": "16c3c37c",
-   "de": "Fehler (vom Endwert)",
-   "de_of": "16c3c37c"
   },
   "full.crit": {
    "zh": "判据",
@@ -10880,20 +10929,6 @@
    "de": "Beide Sollwerte eintragen und „Start“ drücken: k, b der Platine werden gelesen, jeder Kanal gibt seinen Sollwert darüber aus; ein geänderter Sollwert wird sofort neu ausgegeben. Die Klemme messen und den Wert jederzeit als Istwert eintragen; Abweichung und Urteil folgen sofort. „Stopp“ oder Verlassen der Seite setzt beide auf 0 und hält die Ergebnisse fest.",
    "de_of": "4d7848c0"
   },
-  "ana.col.conv": {
-   "zh": "换算后（按板上 k、b）",
-   "en": "Converted (board's k, b)",
-   "en_of": "51593cb0",
-   "de": "Umgerechnet (k, b der Platine)",
-   "de_of": "51593cb0"
-  },
-  "ana.col.board_out": {
-   "zh": "板子输出（DAC mV → 端子值）",
-   "en": "Board output (DAC mV → terminal)",
-   "en_of": "edd07293",
-   "de": "Ausgabe der Platine (DAC mV → Klemme)",
-   "de_of": "edd07293"
-  },
   "ana.need_target": {
    "zh": "{ch} 还没填目标值。",
    "en": "{ch} has no target yet.",
@@ -10928,20 +10963,6 @@
    "en_of": "e7228c7d",
    "de": "Die Platine hat {n} von {of} Mal umgeschaltet",
    "de_of": "e7228c7d"
-  },
-  "dio.pwm_hint_live": {
-   "zh": "勾要输出的路，每路填频率和占空比，点「输出」；用示波器看，每路选对不对。点「停止输出」或离开这一页时八路全关，按勾了的路记结果。",
-   "en": "Tick the channels, give each a frequency and duty and press 'Output'; look on the scope and pick right or wrong per channel. 'Stop output' or leaving the page turns all eight off and keeps the ticked channels' results.",
-   "en_of": "f346443a",
-   "de": "Kanäle anhaken, je Frequenz und Tastverhältnis eintragen und „Ausgeben“ drücken; am Oszilloskop ansehen und je Kanal richtig oder falsch wählen. „Ausgabe stoppen“ oder Verlassen der Seite schaltet alle acht aus und hält die Ergebnisse der angehakten Kanäle fest.",
-   "de_of": "f346443a"
-  },
-  "dio.col.scope": {
-   "zh": "示波器上看",
-   "en": "On the scope",
-   "en_of": "0cc401cb",
-   "de": "Am Oszilloskop",
-   "de_of": "0cc401cb"
   },
   "dio.scope.ok": {
    "zh": "对",
@@ -13744,20 +13765,6 @@
    "de": "Der USB-Port des Boards ist an diesem PC nicht zu sehen: USB-Kabel einstecken und „Erneut versuchen“ drücken",
    "de_of": "33d6b0da"
   },
-  "dio.blk.out": {
-   "zh": "输出（带负载 / 翻转）",
-   "en": "Output (under load / toggle)",
-   "en_of": "50f2f546",
-   "de": "Ausgang (unter Last / Umschalten)",
-   "de_of": "50f2f546"
-  },
-  "dio.out_hint_live": {
-   "zh": "勾要测的路，每路选「带负载」或「翻转」，点「输出」两种同时出。\n带负载：一直开着，「填的值」= 供电电压 − DO 端子电压（例：供电 20 V、端子 19.9 V 填 0.1），≤「压降上限」算过，上限清空就只记录。\n翻转：翻够次数后自己关，开→关、关→开各算 1 次（灯亮 3 次 = 6 次），「填的值」填数到几次。\n没填的路不判；点「停止输出」或「全部停止」时八路全关，勾了的路记结果。",
-   "en": "Tick the channels, pick 'Under load' or 'Toggle' for each and press 'Output': both run at once.\nUnder load: stays on; 'Typed value' = supply voltage − DO terminal voltage (supply 20 V, terminal 19.9 V: type 0.1). It passes when ≤ 'Drop limit'; an empty limit only records.\nToggle: turns off after the set number of toggles; each on→off or off→on counts 1 (lit 3 times = 6); type how many you counted.\nA blank channel is not judged; 'Stop output' or 'Stop all' turns all eight off and records the ticked channels.",
-   "en_of": "5d43c994",
-   "de": "Kanäle ankreuzen, je Kanal „Unter Last“ oder „Umschalten“ wählen und „Ausgeben“ drücken: beides läuft gleichzeitig.\nUnter Last: bleibt an; „Eingetragener Wert“ = Versorgungsspannung − DO-Klemmenspannung (Versorgung 20 V, Klemme 19,9 V: 0,1 eintragen). Bestanden bei ≤ „Spannungsabfall-Grenze“; leere Grenze zeichnet nur auf.\nUmschalten: schaltet nach der eingestellten Zahl von Wechseln ab; jedes an→aus oder aus→an zählt 1 (3-mal an = 6); die gezählte Zahl eintragen.\nLeere Kanäle werden nicht bewertet; „Ausgabe stoppen“ oder „Alle stoppen“ schaltet alle acht ab und speichert die angekreuzten Kanäle.",
-   "de_of": "5d43c994"
-  },
   "dio.col.mode": {
    "zh": "模式",
    "en": "Mode",
@@ -13778,13 +13785,6 @@
    "en_of": "6cf112c5",
    "de": "Umschalten",
    "de_of": "6cf112c5"
-  },
-  "dio.col.std_out": {
-   "zh": "填的值",
-   "en": "Typed value",
-   "en_of": "f0c041fb",
-   "de": "Eingetragener Wert",
-   "de_of": "f0c041fb"
   }
  }
 }

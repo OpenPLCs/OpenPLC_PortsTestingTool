@@ -207,8 +207,8 @@ func checkAnalogCards(p *Page) {
 	// the column head only names the column, the block's hint says the rest (decision 209).
 	head := p.L(`[data-anachan="aout.cal1"] table.anapts tr`).First().Text()
 	hint := p.L(`[data-anablk="cal"] .hint`).First().Text()
-	check(strings.Contains(head, "误差（占满量程）") && !strings.Contains(head, "±1 %") && strings.Contains(hint, "±1 %") && strings.Contains(row, "✅"),
-		"the AO error column is judged against ±1 % FS (10.10 mA: +0.5 %), said in the hint, not in the column head", head+" | "+row)
+	check(strings.Contains(head, "修正前误差") && strings.Contains(head, "修正后误差") && !strings.Contains(head, "±1 %") && strings.Contains(hint, "±1 %") && strings.Contains(row, "✅"),
+		"the cal table has before- and after-correction error columns, against ±1 % FS, said in the hint not the head (decisions 209, 211)", head+" | "+row)
 	got := p.L(`input[data-anagot="aout.cal1|2"]`)
 	got.Fill("19.70")
 	got.Dispatch("change")
@@ -220,6 +220,17 @@ func checkAnalogCards(p *Page) {
 	openInfo(p, `#itemcards [data-anacard="aout"]`)
 	box := p.L(`[data-anachan="aout.cal1"]`).Text()
 	check(strings.Contains(box, "k = ") && strings.Contains(box, "b = ") && strings.Contains(box, "最小二乘"), "拟合 gives k and b and names the method", tail(box, 300))
+	// After 拟合 each point row also shows its error after correction, and one
+	// summary line gives largest before → after (decision 211).
+	aft := false
+	for _, t := range p.L(`[data-anachan="aout.cal1"] [data-anaerraft]`).AllTexts() {
+		if strings.Contains(t, "%") {
+			aft = true
+		}
+	}
+	sum := p.L(`[data-anaerrsum="aout.cal1"]`).Text()
+	check(aft && strings.Contains(sum, "修正前") && strings.Contains(sum, "修正后"),
+		"after 拟合 the cal table shows each point's after-correction error and a before→after summary (decision 211)", sum)
 	if realBoard {
 		check(p.L(`button[data-ana-store="aout.cal1"]`).Enabled(), "after the fit, 存到本地 can be pressed (it is not pressed here)")
 	} else {
@@ -248,6 +259,9 @@ func checkAnalogCards(p *Page) {
 	anaType(p, `input[data-anatarget="aout.out1"]`, "12")
 	anaWait(p, "() => { const a = (((rdLive('aout') || {}).analog) || []).find(x => x.ch === 1); return !!a && a.set === 12; }",
 		"changing AO1's target to 12 mA while running outputs it at once", "() => libState('aout.manual')", nil, 0)
+	aoOut := p.L(`[data-anablk="meas"] tr[data-item="aout.out1"] [data-aoval="1"]`).Text()
+	check((strings.Contains(aoOut, "修正") || strings.Contains(aoOut, "没校准")) && strings.Contains(aoOut, "→"),
+		"AO 实测 shows the board output both by the nominal formula and after the board's k, b (decision 211)", aoOut)
 	aoRow := "() => (document.querySelector('[data-anablk=\"meas\"] tr[data-item=\"aout.out1\"]') || {}).innerText"
 	aoCmp := "() => (document.querySelector('[data-anablk=\"meas\"] tr[data-item=\"aout.out1\"] [data-cmp=\"1\"]') || {dataset: {}}).dataset.pass"
 	anaType(p, `input[data-anaactual="aout.out1"]`, "12.02")
@@ -429,6 +443,9 @@ func checkAiBlocks(p *Page, sim func(string), calOK bool, kbShown func(string) b
 		anaWait(p, aiCmp+" === '0'", "changing the target to 6000 mV re-judges at once: -10 % FS is over", aiRow, nil, 0)
 		anaType(p, `input[data-anatarget="ain.read1"]`, "5000")
 		anaWait(p, aiCmp+" === '1'", "and back to 5000 mV it passes again", aiRow, nil, 0)
+		aiConv := p.L(`[data-anablk="meas"] tr[data-item="ain.read1"] [data-anaconv="1"]`).Text()
+		check(strings.Contains(aiConv, "标称") && (strings.Contains(aiConv, "修正") || strings.Contains(aiConv, "没校准")),
+			"实测 shows AI1 both by the nominal formula and after the board's k, b (decision 211)", aiConv)
 	}
 
 	// ---- the reference switch and the noise statistics (decision 158)

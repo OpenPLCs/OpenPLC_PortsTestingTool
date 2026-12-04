@@ -99,7 +99,7 @@ func LinearFit(points []Point) (Fit, error) {
 
 	var sumSq float64
 	for _, p := range usable {
-		r := p.Got - (f.Gain*p.Want + f.Offset)
+		r := f.Residual(p)
 		sumSq += r * r
 		if math.Abs(r) > math.Abs(f.MaxResidual) {
 			f.MaxResidual = r
@@ -112,4 +112,11 @@ func LinearFit(points []Point) (Fit, error) {
 
 func isNum(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+// Residual is how far a point sits from the fitted line, in the caller's units:
+// what the instrument saw minus what the line predicts. The sole definition of
+// a residual, so LinearFit and the panel report the same number.
+func (f Fit) Residual(p Point) float64 {
+	return p.Got - (f.Gain*p.Want + f.Offset)
 }

@@ -164,6 +164,10 @@ function AnaCalChan({ it, info }) {
   const pts = anaPtsOf(it), rows = anaCalRow[it.id] || [], ao = it.port === "aout";
   const act = T(ao ? "ana.cal.out" : "ana.cal.take");
   const busy = !!anaCardBusy;
+  const res = anaRes[it.id];
+  // Largest error before and after correction, over the rows that have both,
+  // for the one summary line under the table (decision 211).
+  let beforeMax = null;
   const row = (v, i) => {
     const key = it.id + "|" + i, r = rows[i] || {};
     let meas = null;
@@ -171,6 +175,13 @@ function AnaCalChan({ it, info }) {
     if (ao) { const t = Number(anaTyped[key]); if (anaTyped[key] !== undefined && anaTyped[key] !== "" && isFinite(t)) { meas = t; } }
     // Reference only: marked against ±1 % FS, never blocks 存到本地.
     const errOk = v !== null && meas !== null ? Math.abs((meas - v) / c.fs * 100) <= CAL_REF_TOL_PCT : null;
+    // Error before correction, for the summary's left side.
+    if (v !== null && meas !== null) { const bp = Math.abs((meas - v) / c.fs * 100); if (beforeMax === null || bp > beforeMax) { beforeMax = bp; } }
+    // Error after correction: the residual the fit left (decision 211); empty
+    // before a fit. Shown as % of full scale, against the same ±1 % reference.
+    const resid = res && res.resByRow ? res.resByRow[i] : undefined;
+    const afterPct = resid === undefined || resid === null ? null : resid / c.fs * 100;
+    const afterOk = afterPct === null ? null : Math.abs(afterPct) <= CAL_REF_TOL_PCT;
     // AI: takes the calibration block's reading; AO: outputs this point, one per
     // channel at a time, both channels at once if wanted; pressing the point in
     // effect again cancels it (decisions 151, 209).
@@ -183,21 +194,23 @@ function AnaCalChan({ it, info }) {
         get=${() => anaTyped[key]} set=${x => { anaTyped[key] = x; }} onGood=${() => renderRight()}
         cls="pt" data-anagot=${key} type="text" inputMode="decimal" disabled=${busy}/>` : null}</td>
       <td class=${errOk === null ? undefined : errOk ? "ok" : "bad"} data-anaerr=${key}>${errOk === null ? "" : (errOk ? "✅ " : "❌ ") + anaErrText(meas, v, c.fs)}</td>
+      <td class=${afterPct === null ? undefined : afterOk ? "ok" : "bad"} data-anaerraft=${key}>${afterPct === null ? "" : (afterOk ? "✅ " : "❌ ") + anaPctText(afterPct)}</td>
       <td><button class=${active ? "act on" : "act"} data-anaset=${key} data-active=${active ? "1" : undefined}
         title=${!ao && !anaAiOn("cal") ? T("ana.cal_need_read") : undefined}
         disabled=${v === null || busy || (ao ? libRunning() && !rdLive("aout") : !anaAiOn("cal"))}
         onClick=${() => (active ? anaCalCancel(it) : anaCalSet(it, i, v))}>${act}</button></td>
     </tr>`;
   };
-  const res = anaRes[it.id];
   return html`<div class="anachan" data-anachan=${it.id}>
     <div class="row"><b>${anaChannel(it)}</b></div>
     <div class="hint">${anaRangeName(c.range) + " (" + c.unit + ")"}</div>
     <table class="gtab anapts"><tbody>
-      <tr>${[T("ana.col.pt", { u }), T(ao ? "ana.col.measured_ao" : "ana.col.measured_ai"), T("ana.col.err_ref"), act]
+      <tr>${[T("ana.col.pt", { u }), T(ao ? "ana.col.measured_ao" : "ana.col.measured_ai"), T("ana.col.err_before"), T("ana.col.err_after"), act]
         .map(h => html`<th>${h}</th>`)}</tr>
       ${pts.map(row)}
     </tbody></table>
+    ${res && res.fit && res.fit.known && beforeMax !== null ? html`<div class="sub" data-anaerrsum=${it.id}>${
+      T("ana.err_summary", { before: anaMagText(beforeMax), after: anaMagText(res.fit.residual_pct_fs) })}</div>` : null}
     <div class="anafit">
       <button data-anafit=${it.id} disabled=${busy} onClick=${() => anaFit(it)}>${T("ana.fit")}</button>
       <span class=${explCls(info, "hint")}>${T("ana.fit_method")}</span>
@@ -216,9 +229,13 @@ function AnaCalChan({ it, info }) {
 const CAL_REF_TOL_PCT = 1;
 
 function anaErrText(got, want, fs) {
-  const pct = (got - want) / fs * 100;
-  return (pct >= 0 ? "+" : "") + pct.toFixed(2) + " %";
+  return anaPctText((got - want) / fs * 100);
 }
+
+// A signed percentage, two decimals, for a per-point error cell.
+function anaPctText(pct) { return (pct >= 0 ? "+" : "") + pct.toFixed(2) + " %"; }
+// A magnitude percentage, for the largest-error summary line.
+function anaMagText(pct) { return Math.abs(pct).toFixed(2) + " %"; }
 
 // AI 记录该点: the person has set the source to this point; the running
 // reading is averaged. AO 输出该点: the board outputs the point's nominal,
@@ -291,14 +308,25 @@ function anaFitPointsOf(it) {
   pts.forEach((v, i) => {
     const r = rows[i];
     if (v === null || !r) { return; }
-    if (it.port === "ain" && typeof r.raw === "number") { out.push({ set: v, raw: r.raw, want: null, got: v }); }
+    if (it.port === "ain" && typeof r.raw === "number") { out.push({ set: v, raw: r.raw, want: null, got: v, row: i }); }
     if (it.port === "aout") {
       const t = Number(r.got !== undefined ? r.got : anaTyped[it.id + "|" + i]);
       if (typeof r.want === "number" && isFinite(t) && String(r.got ?? anaTyped[it.id + "|" + i] ?? "") !== "") {
-        out.push({ set: v, raw: null, want: r.want, got: t });
+        out.push({ set: v, raw: null, want: r.want, got: t, row: i });
       }
     }
   });
+  return out;
+}
+
+// The residual the server returned for each point, keyed by table row, so the
+// row can show its error after correction (decision 211). The arithmetic is
+// ptcal's; the panel only places it (/api/analog/fit points[].residual).
+function anaResByRow(points, fit) {
+  const out = {};
+  const fp = fit && fit.points;
+  if (!fp) { return out; }
+  points.forEach((p, j) => { if (fp[j] && typeof fp[j].residual === "number") { out[p.row] = fp[j].residual; } });
   return out;
 }
 
@@ -307,7 +335,7 @@ async function anaFit(it) {
   if (it.port === "aout") { await anaAoOff(it.channel); }
   if (points.length < 3) { anaRes[it.id] = { note: T("ana.fit_need"), bad: true }; renderRight(); return; }
   const f = await api("/api/analog/fit", { channel: anaChannel(it), points });
-  anaRes[it.id] = { rows: points, fit: f, points };
+  anaRes[it.id] = { rows: points, fit: f, points, resByRow: anaResByRow(points, f) };
   anaBtn = {};
   renderRight();
 }
@@ -419,17 +447,26 @@ function AnaMeasRow({ it, lv }) {
     live=${true} onGood=${sendTarget} cls="pt" type="text" inputMode="decimal" data-anatarget=${it.id}
     placeholder=${def !== undefined ? String(def) : undefined}/><span class="hint">${" " + u}</span></td>`;
   const num = (x, d) => (typeof x === "number" ? x.toFixed(d) : null);
+  const dp = a.unit === "mV" ? 0 : 3;
+  // The value by the nominal formula (before the board's k, b); the board's own
+  // value already carries k, b (decision 211). No calibration: say so, do not
+  // repeat the nominal value.
+  const nominal = c && typeof a.raw === "number" ? (ao ? rngAONominal(a.raw, rngSpec(c)) : anaNominal(a.raw, c)) : null;
+  const calCell = cls => html`<div data-cal=${String(ch)}>${
+    !a.calibrated ? T("ana.conv.nocal")
+      : typeof a.value === "number" ? T("ana.conv.cal", { v: num(a.value, dp) + " " + a.unit }) : T("lib.live.no_conv")}</div>`;
   let mid;
   if (!ao) {
     const raw = (num(a.raw, 0) ?? "-") + " / " + (a.pin_mv !== undefined && a.pin_mv !== null ? a.pin_mv + " mV" : "-");
-    const conv = num(a.value, a.unit === "mV" ? 0 : 3);
     mid = [html`<td class="mono">${lv ? raw : "-"}</td>`,
-      html`<td class=${anaVref && anaVref.chosen === "ext" ? "mono vrefbad" : "mono"}>${lv ? (conv !== null ? conv + " " + a.unit : T("lib.live.no_conv")) : "-"}</td>`,
+      html`<td class=${anaVref && anaVref.chosen === "ext" ? "mono vrefbad" : "mono"} data-anaconv=${String(ch)}>${!lv ? "-" : html`
+        <div data-nom=${String(ch)}>${nominal !== null ? T("ana.conv.nom", { v: num(nominal, dp) + " " + a.unit }) : T("lib.live.no_conv")}</div>
+        ${calCell()}`}</td>`,
       target];
   } else {
-    const out = typeof a.set === "number" && typeof a.raw === "number" && typeof a.value === "number"
-      ? a.raw + " mV → " + a.value.toFixed(a.unit === "mV" ? 0 : 3) + " " + a.unit : "-";
-    mid = [target, html`<td class="mono" data-aoval=${String(ch)}>${out}</td>`,
+    mid = [target, html`<td class="mono" data-aoval=${String(ch)}>${!lv || typeof a.raw !== "number" ? "-" : html`
+        <div data-nom=${String(ch)}>${a.raw + " mV → " + (nominal !== null ? num(nominal, dp) + " " + a.unit : "-")}</div>
+        ${calCell()}`}</td>`,
       html`<td><${MemoInput} mkey=${"act|" + it.id} get=${() => (anaMeas[it.id] || {}).actual}
         set=${x => { (anaMeas[it.id] = anaMeas[it.id] || {}).actual = x; }} live=${true}
         onGood=${x => rdRef("aout", "", ch, x)} cls="pt" type="text" inputMode="decimal" data-anaactual=${it.id}/></td>`];
