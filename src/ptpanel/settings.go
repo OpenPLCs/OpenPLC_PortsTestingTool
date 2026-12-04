@@ -28,10 +28,7 @@ func settingsPath() string {
 	if SettingsFile != "" {
 		return SettingsFile
 	}
-	if exe, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(exe), "porttool_settings.json")
-	}
-	return "porttool_settings.json"
+	return filepath.Join(dataDir(), "porttool_settings.json")
 }
 
 func loadSettings() panelSettings {
@@ -97,10 +94,16 @@ func servePage(w http.ResponseWriter, name string) {
 	words, _ := json.Marshal(dict)
 	lang, _ := json.Marshal(st.Lang)
 	de, _ := json.Marshal(deOK)
+	ti, _ := json.Marshal(isTestInstance)
+	addrs, _ := json.Marshal(panelAddrList)
 	page = bytes.Replace(page, []byte(`<html lang="zh-CN">`), []byte(`<html lang="`+langs[st.Lang]+`">`), 1)
 	page = bytes.Replace(page, []byte("/*STRINGS*/{}"), words, 1)
 	page = bytes.Replace(page, []byte(`/*LANG*/"zh"`), lang, 1)
 	page = bytes.Replace(page, []byte("/*DE_REVIEWED*/false"), de, 1)
+	// The page marks itself a test instance and shows the panel's addresses
+	// (decision 214, the LAN-access decision).
+	page = bytes.Replace(page, []byte("/*TESTINSTANCE*/false"), ti, 1)
+	page = bytes.Replace(page, []byte("/*ADDRS*/[]"), addrs, 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(page)

@@ -29,10 +29,7 @@ func usbRunPath() string {
 	if USBRunFile != "" {
 		return USBRunFile
 	}
-	if exe, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(exe), "porttool_usbrun.json")
-	}
-	return "porttool_usbrun.json"
+	return filepath.Join(dataDir(), "porttool_usbrun.json")
 }
 
 // USBRun is the companion reader. List, Open and Skip are seams: Serve gives

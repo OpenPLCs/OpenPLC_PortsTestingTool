@@ -26,6 +26,9 @@ func runChecks(p *Page, com string) {
 	gate := p.L("#afterconn")
 	check(!strings.Contains(gate.Attr("class"), "live"), "the rest of the page is gated off before connecting")
 
+	checkStateWordsAndQmark(p)
+	checkTestInstanceMark(p)
+
 	// ---------------------------------------------------- register and connect
 	Section("registering the control port")
 	p.L("#connbox .step").Click()
@@ -91,6 +94,60 @@ func runChecks(p *Page, com string) {
 	p.Eval("api('/api/stations/set', {n: 1, control: ''})")
 	ok := try(func() { p.WaitSel("#afterconn:not(.live)", 20000) }) == nil
 	check(ok, "clearing the control port in the registration drops the board and gates the page again")
+}
+
+// checkStateWordsAndQmark proves the control-port states are each one short
+// exact word and that the "?" component hides the specifics until hover / focus
+// / tap (decision 213, user 2026-12-04). The words cannot be forced live on the
+// simulated board (it always connects), so the words and the component are
+// checked directly: short, no sentence punctuation, and a "?" that carries the
+// detail in its title and a hidden tip node.
+func checkStateWordsAndQmark(p *Page) {
+	r := p.Eval(`() => {
+		const host = document.createElement('div');
+		document.body.appendChild(host);
+		pvRender(Qmark({ tip: 'DETAIL-TEXT' }), host);
+		const q = host.querySelector('.qmark');
+		const tip = q && q.querySelector('.qtip');
+		const out = {
+			isFn: typeof Qmark === 'function',
+			hasQ: !!q,
+			title: q ? q.getAttribute('title') : '',
+			tipText: tip ? tip.textContent : '',
+			tipHidden: tip ? getComputedStyle(tip).display === 'none' : false,
+			inuse: T('line.st.inuse'), cantopen: T('line.st.cantopen'),
+			noanswer: T('line.st.noanswer'), notfixture: T('line.st.notfixture'),
+			blank: T('line.st.blank'),
+		};
+		host.remove();
+		return out;
+	}`)
+	check(r.K("isFn").B() && r.K("hasQ").B(), "the shared \"?\" component renders", r.String())
+	check(r.K("title").S() == "DETAIL-TEXT" && r.K("tipText").S() == "DETAIL-TEXT",
+		"the \"?\" carries the detail (title and hidden tip)", r.String())
+	check(r.K("tipHidden").B(), "the detail is hidden until hover / focus / tap", r.String())
+	for _, k := range []string{"inuse", "cantopen", "noanswer", "notfixture", "blank"} {
+		w := r.K(k).S()
+		short := w != "" && len([]rune(w)) <= 8 && !strings.ContainsAny(w, "。.：:")
+		check(short, "control-port state "+k+" is one short exact word", w)
+	}
+}
+
+// checkTestInstanceMark proves T4-02's panel runs as a test instance and says
+// so at a glance (decision 214): /api/state reports it, the top bar carries the
+// 「测试实例」 bar, and the browser tab title carries the same mark.
+func checkTestInstanceMark(p *Page) {
+	Section("the test-instance mark")
+	r := p.Eval(`() => ({
+		badge: (document.getElementById('testbadge') || {}).textContent || '',
+		title: document.title,
+		mark: T('html.test_instance'),
+		flag: (typeof TEST_INSTANCE !== 'undefined') && TEST_INSTANCE,
+	})`)
+	mark := r.K("mark").S()
+	check(r.K("flag").B(), "the page knows it is a test instance", r.String())
+	check(mark != "" && strings.Contains(r.K("badge").S(), mark), "the top bar shows the test-instance mark", r.String())
+	check(mark != "" && strings.Contains(r.K("title").S(), mark), "the tab title carries the test-instance mark", r.String())
 }
 
 func checkLogPane(p *Page) {

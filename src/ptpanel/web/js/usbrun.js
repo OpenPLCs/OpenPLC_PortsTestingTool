@@ -29,7 +29,7 @@ function UsbPage({ d }) {
 const usbRender = d => pvRender(html`<${UsbPage} d=${d}/>`, $("#lnpage"));
 
 async function usbBoot() {
-  document.title = T("line.type.usb");
+  document.title = titleMark(T("line.type.usb"));
   typeChip("usb");                                   // gear.js
   const tick = async () => usbRender(await api("/api/usbrun"));
   await tick();

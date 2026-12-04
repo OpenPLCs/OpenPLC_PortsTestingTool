@@ -27,6 +27,22 @@ It is the only entry point. It shows a menu:
 
 Type a number and press Enter. After each job it returns to the menu.
 
+**Only one panel runs on a machine at a time.** Start a second one while a panel
+is already open and it will not serve a second panel: it prints "PortTool is
+already running", names the address of the one already running, opens it in the
+browser, and exits. To change a board or the wiring, just use the panel already
+open.
+
+**Other computers on the same LAN can open the panel too.** The panel is not only
+on this machine: the console (and the footer of the panel's R&D page) lists
+several addresses: this computer's `http://127.0.0.1:<port>/` and this computer's
+addresses on the local network, such as `http://10.32.2.178:65432/`. Type that LAN
+address into the browser on another computer or a phone on the same network and
+it opens the panel and operates the board (outputs, relays, flashing) just like
+here. **There is no login; anyone on the same network can operate the board**, so
+use it only on a network you trust. On first start Windows Firewall asks once;
+allow it on **private networks** (no administrator, no rule to add yourself).
+
 ## 3. Test the ports
 
 Choose 2 (or 3) and the browser opens the **fixture test big screen**: one tile per station. "Wiring (by station)" on the left lists each station's cables; click a station to open its wiring, where "Change" picks the RS232 control port, the RS485 / CAN adapters, the reference board and the ST-Link. "+ Add station" below the tiles adds one. Once a board is plugged in the tile moves on by itself: click "Flash" when the board has no fixture firmware or an old one; when the wiring is recognised the tile stops at "Wired": ① function test starts when you click "Start", the later steps go on by themselves, and the tile shows which item it is on. On a failure LED3 on the board lights; click "Continue" to redo that step. "Start over" in the tile's "⋯" menu works at any time: it stops the running step, clears the aging task on the board and this board's progress, and goes back to "Wired". Click a tile for that board's page: one tab per step listing each item's settings, criterion, reading and result, and the shipping sheet at the end. After ①, PortTool writes the aging task into the board and the tile says to unplug it for the oven; powered in the oven the board runs and times it by itself (LED3 blinks slowly), and once it is plugged back and the wiring is recognised, "Start" reads the result for ③. What each step tests, which aging items run for how long (type a number, pick minutes or hours), the board temperature limit during aging (°C, default 60; aging only), how many seconds before DO / relay → DI moves to the next relay (default 10) and whether USB is "Not connected" or "USB run-along" are set under "Template" at the top left (the ticked aging items run at once; RS485, CAN and KNX only send during aging and are judged in ⑤): there can be several templates, each save raises its version, and boards plugged in after "Use this template" are tested with it; "Export" saves the selected template together with the criteria plan in use and the AI / AO ranges as one file, and "Import" on another PC loads it to run the same tests there (it replaces that PC's ranges and criteria plan; the template is saved as a copy and nothing existing is overwritten). The right side lists boards in the oven and the latest results from every station.

@@ -27,10 +27,7 @@ func templatesDir() string {
 	if TemplatesDir != "" {
 		return TemplatesDir
 	}
-	if exe, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(exe), "templates")
-	}
-	return "templates"
+	return filepath.Join(dataDir(), "templates")
 }
 
 // tplRef names one version of one template.

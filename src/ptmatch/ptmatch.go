@@ -342,8 +342,9 @@ type Answer struct {
 // Tried is what one candidate did when asked.
 type Tried struct {
 	COM    string
-	Why    string // "answered", "no_answer", "open_failed"
-	Detail string
+	Why    string           // "answered", "no_answer", "open_failed"
+	Detail string           // for open_failed, the OS error text
+	Kind   serialx.OpenFail // for open_failed, why it would not open (in use vs gone)
 }
 
 // FindControl asks every candidate for pt.caps at once and reports the ones
@@ -385,7 +386,7 @@ func askCaps(com string, open func(string, int) (io.ReadWriteCloser, error), wai
 	select {
 	case o := <-oc:
 		if o.err != nil {
-			return Tried{COM: com, Why: "open_failed", Detail: o.err.Error()}
+			return Tried{COM: com, Why: "open_failed", Detail: o.err.Error(), Kind: serialx.ClassifyOpen(o.err)}
 		}
 		rw = o.rw
 	case <-deadline.C:

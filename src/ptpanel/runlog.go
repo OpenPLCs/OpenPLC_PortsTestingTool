@@ -25,10 +25,7 @@ func runLogDir() string {
 	if RunLogDir != "" {
 		return RunLogDir
 	}
-	if exe, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(exe), "runlogs")
-	}
-	return "runlogs"
+	return filepath.Join(dataDir(), "runlogs")
 }
 
 // runLog is one file, open for the length of one 持续 run.

@@ -312,6 +312,9 @@ func (s *Server) stateJSON() map[string]any {
 		"linkError": s.linkErr,
 		"echoNote":  s.echoNote,
 		"tool":      s.Version,
+		// Marks a throwaway test instance so the page can never be mistaken for
+		// the real panel (decision 214).
+		"testInstance": isTestInstance,
 	}
 	// Which limit set produced the ticks on screen; without it a verdict cannot be checked later.
 	cName, cLimits, cProblem := criteriaSource()
@@ -873,9 +876,43 @@ func asRefused(err error, target **ptboard.RefusedError) bool {
 // PanelPort is the panel's preferred loopback port (decision 118).
 const PanelPort = 65432
 
-// Serve binds the panel to loopback only: all interfaces would make Windows
-// Firewall ask for administrator rights.
-func Serve(open bool, version string) int {
+// Serve binds the panel to every network interface so another computer on the
+// same LAN can reach it (the LAN-access decision; it reverses the loopback-only
+// choice of decision 118). On Windows the firewall asks once on first start. A
+// test instance (decision 214) is the exception: it keeps to 127.0.0.1 only,
+// joins no single-instance lock, writes no address record, and refuses all real
+// bench hardware.
+func Serve(open bool, version string, testInstance bool) int {
+	isTestInstance = testInstance
+	if testInstance {
+		// A test instance must never write a person's stations.json etc.: it
+		// refuses to start without its own data directory (decision 214).
+		if !hasOwnDataDir() {
+			fmt.Println("--test-instance needs its own data directory: pass --data-dir DIR or set PORTTOOL_DATA_DIR.")
+			return 2
+		}
+		blockRealHardware()
+	} else {
+		// One panel per machine (decision 214). A second start serves nothing and
+		// touches no serial port or settings file: it points at the panel already
+		// running, opens a browser there unless asked not to, and leaves with a
+		// non-zero code so a script that launched it notices.
+		release, other, held := acquireSingleton()
+		if !held {
+			fmt.Println("PortTool is already running on this machine; this second one will not start.")
+			if other != "" {
+				fmt.Printf("The panel already running is at %s\n", other)
+				if open {
+					openBrowser(other)
+				}
+			} else {
+				fmt.Println("Find the PortTool window that is already open and use it.")
+			}
+			return 3
+		}
+		defer release()
+	}
+
 	st := &Stations{New: func(int) *Server {
 		s := New()
 		s.Version = version
@@ -889,23 +926,58 @@ func Serve(open bool, version string) int {
 	st.USB.Resume()
 	defer st.USB.Close()
 
-	// A fixed port keeps bookmarks working; any free port if it is taken (decision 118).
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", PanelPort))
+	// Bind every interface for LAN access; loopback only for a test instance. A
+	// fixed port keeps bookmarks working; any free port if it is taken (decision
+	// 118, now on 0.0.0.0).
+	// A test instance never takes the fixed port: 127.0.0.1:65432 beside a
+	// normal panel on 0.0.0.0:65432 would answer this computer's browser in
+	// its place.
+	host := listenHost(testInstance)
+	first := PanelPort
+	if testInstance {
+		first = 0
+	}
+	ln, err := net.Listen("tcp", fmt.Sprintf("%s:%d", host, first))
 	if err != nil {
-		ln, err = net.Listen("tcp", "127.0.0.1:0")
+		ln, err = net.Listen("tcp", host+":0")
 	}
 	if err != nil {
-		fmt.Printf("Could not start the local server: %v\n", err)
+		fmt.Printf("Could not start the server: %v\n", err)
 		return 1
 	}
-	url := fmt.Sprintf("http://%s/", ln.Addr().String())
+	port := ln.Addr().(*net.TCPAddr).Port
+	// The browser and the single-instance record always use loopback; the
+	// address list the page and console show adds every LAN IPv4 (not for a
+	// test instance, which stays loopback-only).
+	localURL := fmt.Sprintf("http://127.0.0.1:%d/", port)
+	panelAddrList = panelURLs(port, testInstance)
+	if !testInstance {
+		// Record where this panel listens so a second start can point a browser at
+		// it (decision 214); the record goes when this panel exits cleanly.
+		recordPanelAddr(localURL)
+		defer clearPanelAddr()
+	}
 
-	fmt.Printf("PortTool %s\n", version)
-	fmt.Printf("Panel: %s\n", url)
+	if testInstance {
+		fmt.Printf("TEST INSTANCE  PortTool %s  %s  pid %d\n", version, time.Now().Format("2006-01-02 15:04:05"), osGetpid())
+		fmt.Printf("  address  %s\n", localURL)
+		fmt.Printf("  data dir %s\n", dataDir())
+		fmt.Println("  refuses real serial ports and ST-Link; opens only sim and tcp boards")
+	} else {
+		fmt.Printf("PortTool %s\n", version)
+		for i, u := range panelAddrList {
+			if i == 0 {
+				fmt.Printf("Panel (this computer): %s\n", u)
+			} else {
+				fmt.Printf("Panel (other computers on the LAN): %s\n", u)
+			}
+		}
+		fmt.Println("Anyone on this network can open the panel and operate the board; there is no login.")
+	}
 	fmt.Println("Leave this window open. Close it to stop the panel.")
 
 	if open {
-		openBrowser(url)
+		openBrowser(localURL)
 	}
 
 	srv := &http.Server{Handler: st.Handler(), ReadHeaderTimeout: 10 * time.Second}

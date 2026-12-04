@@ -50,7 +50,16 @@ func ErrNotFound(err error) bool { return errors.Is(err, errNotFound) }
 // Find locates STM32_Programmer_CLI the way the delivery's start.cmd does
 // ($PORTTOOL/tools/delivery/start.cmd): the standalone install, PATH,
 // then a search under the usual ST folders.
+// RefuseReal makes Find (and so every ST-Link action: flashing, reading the
+// chip, listing probes) refuse, so the PortTool test instance never drives an
+// ST-Link (--test-instance, decision 214). It is the one choke point: ListProbes
+// and OpenSN both call Find first. Tests set CLI, never this.
+var RefuseReal bool
+
 func Find() (string, error) {
+	if RefuseReal {
+		return "", errors.New("测试实例不驱动 ST-Link")
+	}
 	if CLI != "" {
 		return CLI, nil
 	}

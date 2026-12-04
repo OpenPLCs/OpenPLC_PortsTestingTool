@@ -6,6 +6,38 @@
 // #lnmodal / #lnbox.
 
 const tail8 = uid => (uid ? "…" + uid.slice(-8) : "");
+
+// Qmark: a small "?" next to a short exact state word that hides the specifics;
+// a hover, a keyboard focus or a tap shows them (touch screens are on the line).
+// tip is the already-worded detail (decision 213, user 2026-12-04 「边上可以用一个
+// 小问号将具体原因隐藏，鼠标移上去才显示」). Reused on tiles and rows.
+function Qmark({ tip }) {
+  if (!tip) { return null; }
+  const toggle = e => { e.stopPropagation(); e.currentTarget.classList.toggle("open"); };
+  return html`<span class="qmark" tabindex="0" role="button" title=${tip} aria-label=${tip}
+    onClick=${toggle} onKeyDown=${e => { if (e.key === "Enter" || e.key === " ") { toggle(e); } }}>?<span class="qtip">${tip}</span></span>`;
+}
+// titleMark prefixes the browser tab title with the test-instance mark so a
+// test instance is told apart at a glance (decision 214). Pages that set their
+// own title (line.js, usbrun.js) pass it through here.
+function titleMark(s) { return (typeof TEST_INSTANCE !== "undefined" && TEST_INSTANCE) ? T("html.test_instance") + " \u00b7 " + s : s; }
+
+// On every page (R&D, line, USB): a test instance marks its tab title and shows
+// a visible 「测试实例」 bar at the top (decision 214, gear.js is loaded by all
+// three pages). The real panel shows neither.
+(function () {
+  if (typeof TEST_INSTANCE === "undefined" || !TEST_INSTANCE) { return; }
+  const put = () => {
+    document.title = titleMark(document.title);
+    if (document.getElementById("testbadge")) { return; }
+    const bar = document.createElement("div");
+    bar.id = "testbadge";
+    bar.textContent = T("html.test_instance");
+    document.body.insertBefore(bar, document.body.firstChild);
+  };
+  if (document.body) { put(); } else { document.addEventListener("DOMContentLoaded", put); }
+})();
+
 // verCmp compares dotted version numbers: <0 when a is older than b, >0 when newer.
 function verCmp(a, b) {
   const x = String(a).split("."), y = String(b).split(".");
@@ -19,6 +51,7 @@ function verCmp(a, b) {
 // one this package ships, none, an empty chip.
 function fwText(t) {
   if (t.fw === "blank") { return T("line.fw.blank"); }
+  if (t.fw === "unknown") { return T("line.fw.unknown"); }
   if (!t.fw) { return T("line.fw.none"); }
   if (t.want && t.fw !== t.want) { return T(verCmp(t.fw, t.want) > 0 ? "line.fw.newer" : "line.fw.old", { v: t.fw }); }
   return t.fw;

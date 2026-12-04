@@ -48,7 +48,13 @@ func ForStation(n int) *Map {
 	return &Map{Path: filepath.Join(exeDir(), "stations", strconv.Itoa(n), "porttool_ports.json")}
 }
 
+// exeDir is the folder the port map lives in. PORTTOOL_DATA_DIR overrides it so
+// a test instance keeps its own porttool_ports.json and never rewrites the
+// delivered one (decision 214).
 func exeDir() string {
+	if d := os.Getenv("PORTTOOL_DATA_DIR"); d != "" {
+		return d
+	}
 	if exe, err := os.Executable(); err == nil {
 		return filepath.Dir(exe)
 	}

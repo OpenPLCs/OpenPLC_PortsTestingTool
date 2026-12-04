@@ -71,7 +71,8 @@ type lineTile struct {
 	Passed  map[int]bool   `json:"passed"`
 	Results map[int]string `json:"results"` // step -> outcome of its last run
 	Missing []string       `json:"missing,omitempty"`
-	Why     msg            `json:"why"`
+	WhyShort msg           `json:"why_short"` // the one short exact word the tile/row shows (decision 213)
+	Why      msg           `json:"why"`       // the specifics the "?" reveals on hover
 	Since   time.Time      `json:"since"`   // when the board arrived
 	StepAt  time.Time      `json:"step_at"` // when the current state began
 	Port    string         `json:"port"`    // control port
@@ -133,7 +134,7 @@ func (x *lineStation) view() lineTile {
 
 func (x *lineStation) enter(state string, why msg) {
 	x.set(func(t *lineTile) {
-		t.State, t.Why, t.StepAt = state, why, time.Now()
+		t.State, t.Why, t.WhyShort, t.StepAt = state, why, msg{}, time.Now()
 		t.Done, t.Total, t.Cur = 0, 0, ""
 		t.EstMS = 0
 		if state == lnRun || state == lnFlashing {
@@ -218,23 +219,61 @@ var fixtureImage = func() (path, version string) {
 
 var idRe = regexp.MustCompile(`uid=([0-9A-Fa-f]{24}).*porttool=(\S+)`)
 
-func (x *lineStation) askID(port string) (uid, fw string, ok bool) {
+// idProbe is what asking the control port for pt.id told us. The three ways it
+// can fall short are kept apart so each gets its own words (C.3.10 「接线登记」):
+// the port would not open at all, it opened but stayed silent, or it answered
+// with something that is not a fixture pt.id line.
+type idProbe struct {
+	uid, fw  string
+	openErr  error // the port could not be opened (another program holds it, unplugged)
+	answered bool  // bytes came back, whether or not they were a fixture reply
+	fixture  bool  // a fixture pt.id line was recognised
+}
+
+func (x *lineStation) probeID(port string) idProbe {
 	rw, err := x.srv.Open(port, serialx.DefaultBaud)
 	if err != nil {
-		return "", "", false
+		return idProbe{openErr: err}
 	}
-	b := ptboard.New(rw, 64)
-	defer b.Close() // waits for its reader, so the panel can open the port next
-	lines, err := b.Send("pt.id", ptboard.ExpectFor("pt.id"), 1500*time.Millisecond)
-	if err != nil {
-		return "", "", false
-	}
-	for _, l := range lines {
-		if mm := idRe.FindStringSubmatch(l); mm != nil {
-			return strings.ToUpper(mm[1]), mm[2], true
+	// Read raw, not through ptboard: ptboard drops non-protocol lines from a
+	// reply, so a user sketch's chatter would look like silence. Here any bytes
+	// at all count as an answer, and a fixture pt.id line is recognised in them.
+	done := make(chan idProbe, 1)
+	go func() {
+		buf := make([]byte, 256)
+		var acc []byte
+		p := idProbe{}
+		for {
+			n, rerr := rw.Read(buf)
+			if n > 0 {
+				acc = append(acc, buf[:n]...)
+				if strings.TrimSpace(string(acc)) != "" {
+					p.answered = true
+				}
+				if mm := idRe.FindStringSubmatch(string(acc)); mm != nil {
+					p.uid, p.fw, p.fixture = strings.ToUpper(mm[1]), mm[2], true
+					done <- p
+					return
+				}
+			}
+			if rerr != nil {
+				done <- p
+				return
+			}
 		}
+	}()
+	// A leading line ending clears anything half-typed on the board's line.
+	_, _ = rw.Write([]byte("\r\npt.id\r\n"))
+	timer := time.NewTimer(1500 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case p := <-done:
+		_ = rw.Close()
+		return p
+	case <-timer.C:
+		_ = rw.Close() // unblocks the reader, which sends what it accumulated
+		return <-done
 	}
-	return "", "", false
 }
 
 // run is the station's loop; it returns when stop closes.
@@ -385,50 +424,94 @@ func (x *lineStation) rdAttach() {
 		return
 	}
 	if !sim {
-		uid, fw, ok := x.askID(port)
-		if !ok {
-			x.rdLookSWD()
+		p := x.probeID(port)
+		if p.openErr != nil {
+			x.cantOpen(port, p.openErr)
 			return
 		}
-		x.set(func(t *lineTile) { t.UID, t.FW = uid, fw })
+		if !p.fixture {
+			x.unidentified(port, p.answered)
+			return
+		}
+		x.set(func(t *lineTile) { t.UID, t.FW = p.uid, p.fw })
 	}
 	x.connect(port)
 }
 
 // connect opens the station's panel on port. Some USB serial drivers report
-// the port busy for ~100 ms after askID has closed it, so it tries a few times.
-func (x *lineStation) connect(port string) bool {
+// the port busy for ~100 ms after probeID has closed it, so it tries a few
+// times; the last open error is carried back for the tile to word exactly.
+func (x *lineStation) connect(port string) (bool, msg) {
+	var last msg
 	for i := 0; i < 5; i++ {
-		if st := x.api("POST", "/api/connect", map[string]any{"port": port}); st["connected"] == true {
-			return true
+		st := x.api("POST", "/api/connect", map[string]any{"port": port})
+		if st["connected"] == true {
+			return true, msg{}
+		}
+		if e, ok := st["error"].(map[string]any); ok {
+			last = msgFromJSON(e)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	return false
+	return false, last
 }
 
-// rdLookSWD looks behind the ST-Link when nothing answers on the control port,
-// at most every 5 s: an empty chip or one without the fixture firmware.
-func (x *lineStation) rdLookSWD() {
-	if !x.swdDue() {
+// cantOpen is a control port that will not open. In use (another program holds
+// it - another PortTool window, a serial monitor, the Arduino IDE) and cannot
+// open (the port vanished, some other error) are told apart by the OS error
+// code, not its localized text (decision 213/214). The tile shows the one short
+// word (占用 / 打不开); the "?" carries the port, the OS text and what to check.
+// Neither is a firmware statement and neither offers 烧写.
+func (x *lineStation) cantOpen(port string, err error) {
+	short, why := m("line.st.cantopen"), m("line.why.cant_open", "port", port, "detail", err.Error())
+	if serialx.ClassifyOpen(err) == serialx.OpenInUse {
+		short, why = m("line.st.inuse"), m("line.why.inuse", "port", port, "detail", err.Error())
+	}
+	x.set(func(t *lineTile) {
+		t.State, t.Step, t.UID, t.FW, t.WhyShort, t.Why = lnEmpty, 0, "", "", short, why
+	})
+}
+
+// unidentified words a control port that opened but gave no fixture pt.id reply.
+// answered tells apart "something answered, but not the fixture" from "nothing
+// came back". For the silent case the cause cannot be told from the port alone
+// (a cable, no power, the wrong port, or no fixture firmware), so the short word
+// is 没应答 and the "?" lists those and says they cannot be told apart from here;
+// an ST-Link read behind the board refines it to 空片 or a non-blank chip when
+// one is reachable. Flashing is a way out here; the words never assert there is
+// no firmware (decision 213, C.3.10 「接线登记」).
+func (x *lineStation) unidentified(port string, answered bool) {
+	if answered {
+		x.needFlashState(m("line.st.notfixture"), m("line.why.not_fixture", "port", port), "unknown")
 		return
 	}
-	clear := func() { x.set(func(t *lineTile) { t.State, t.UID, t.FW = lnEmpty, "", "" }) }
+	noAnswer := func(why msg, fw string) { x.needFlashState(m("line.st.noanswer"), why, fw) }
+	// Pace the ST-Link look to once every 5 s; between reads keep what it last
+	// showed instead of flapping back to the unrefined wording.
+	if !x.swdDue() {
+		if x.view().State == lnNeedFlash {
+			return
+		}
+		noAnswer(m("line.why.no_answer", "port", port), "unknown")
+		return
+	}
 	p, err := stlink.OpenSN(x.srv.STLinkSN)
 	if err != nil {
-		clear()
+		noAnswer(m("line.why.no_answer", "port", port), "unknown")
 		return
 	}
 	blank, err := p.Blank()
 	if err != nil {
-		clear()
+		noAnswer(m("line.why.no_answer", "port", port), "unknown")
 		return
 	}
-	fw := ""
 	if blank {
-		fw = "blank"
+		x.needFlashState(m("line.st.blank"), m("line.why.blank"), "blank")
+		return
 	}
-	x.set(func(t *lineTile) { t.State, t.UID, t.FW = lnNeedFlash, "", fw })
+	// The chip is not blank but nothing answers: still 没应答; the "?" says the
+	// ST-Link sees something on it that cannot be told apart from here.
+	noAnswer(m("line.why.chip_other", "port", port), "unknown")
 }
 
 // detect looks for a board on the control port, then behind the ST-Link.
@@ -439,61 +522,65 @@ func (x *lineStation) detect() {
 	x.mu.Unlock()
 	x.set(func(t *lineTile) { t.Want, t.Port, t.Sim = want, port, simboard.IsSim(port) })
 	if port == "" {
-		x.set(func(t *lineTile) { t.Why = m("line.why.no_control") })
+		// One short word 「无」; the "?" carries the "register the wiring" detail (decision 213).
+		x.set(func(t *lineTile) { t.WhyShort, t.Why = m("line.st.nocontrol"), m("line.why.no_control") })
 		return
 	}
-	var uid, fw string
-	ok := false
 	if x.connected() {
 		// Left connected by R&D: the panel already holds the port.
 		x.attach("", "")
 		return
 	}
 	if simboard.IsSim(port) {
-		ok, fw = true, want
-	} else {
-		uid, fw, ok = x.askID(port)
+		x.attach("", want)
+		return
 	}
-	if ok {
-		if want != "" && fw != want {
+	p := x.probeID(port)
+	if p.openErr != nil {
+		x.cantOpen(port, p.openErr)
+		return
+	}
+	if p.fixture {
+		if want != "" && p.fw != want {
 			x.set(func(t *lineTile) {
 				if t.State != lnNeedFlash {
 					t.Since = time.Now()
 				}
-				t.UID, t.FW = uid, fw
+				t.UID, t.FW = p.uid, p.fw
 			})
-			x.needFlash(m("line.why.old_fw", "have", fw, "want", want))
+			x.needFlash(m("line.why.old_fw", "have", p.fw, "want", want))
+			short := "line.st.oldfw"
+			if verNewer(p.fw, want) {
+				short = "line.st.newfw"
+			}
+			x.set(func(t *lineTile) { t.WhyShort = m(short) })
 			return
 		}
-		x.attach(uid, fw)
+		x.attach(p.uid, p.fw)
 		return
 	}
-	// Nothing answers on the control port: an empty chip shows only on SWD.
-	if simboard.IsSim(port) || !x.swdDue() {
-		return
-	}
-	p, err := stlink.OpenSN(x.srv.STLinkSN)
-	if err != nil {
-		return
-	}
-	blank, err := p.Blank()
-	if err != nil {
-		if x.view().State == lnNeedFlash {
-			x.set(func(t *lineTile) { *t = lineTile{N: t.N, State: lnEmpty, Want: t.Want, Port: port} })
+	// The port opened but no fixture answered: these causes cannot be told apart
+	// from the port alone; the ST-Link read refines the words when it can.
+	x.unidentified(port, p.answered)
+}
+
+// verNewer reports whether dotted version a is newer than b (the board runs a
+// fixture newer than the one this package ships).
+func verNewer(a, b string) bool {
+	as, bs := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(as) || i < len(bs); i++ {
+		x, y := 0, 0
+		if i < len(as) {
+			x, _ = strconv.Atoi(as[i])
 		}
-		return
-	}
-	fwText := ""
-	if blank {
-		fwText = "blank"
-	}
-	x.set(func(t *lineTile) {
-		if t.State != lnNeedFlash {
-			t.Since = time.Now()
+		if i < len(bs) {
+			y, _ = strconv.Atoi(bs[i])
 		}
-		t.UID, t.FW = "", fwText
-	})
-	x.needFlash(m("line.why.no_fw"))
+		if x != y {
+			return x > y
+		}
+	}
+	return false
 }
 
 // swdDue paces the ST-Link look to once every 5 s; a flash counts as one, so a
@@ -517,14 +604,30 @@ func (x *lineStation) needFlash(why msg) {
 	x.enter(lnNeedFlash, why)
 }
 
+// needFlashState is needFlash with the one short word the tile shows and the fw
+// badge to go with it (decision 213): 没应答 / 不是工装固件 / 空片, detail in why.
+func (x *lineStation) needFlashState(short, why msg, fw string) {
+	if t := x.view(); t.State == lnNeedFlash && t.Why.Key == "line.why.flash_failed" {
+		return
+	}
+	if x.view().State != lnNeedFlash {
+		x.set(func(t *lineTile) { t.Since = time.Now() })
+	}
+	x.enter(lnNeedFlash, why)
+	x.set(func(t *lineTile) { t.WhyShort, t.UID, t.FW = short, "", fw })
+}
+
 // attach connects the station's panel to the board and starts the wiring check.
 func (x *lineStation) attach(uid, fw string) {
 	x.mu.Lock()
 	port := x.control
 	x.mu.Unlock()
 	if !x.connected() {
-		if !x.connect(port) {
-			x.set(func(t *lineTile) { t.Why = m("line.why.connect_failed") })
+		if ok, why := x.connect(port); !ok {
+			if why.Key == "" {
+				why = m("line.why.connect_failed")
+			}
+			x.set(func(t *lineTile) { t.Why = why })
 			return
 		}
 	}

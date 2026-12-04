@@ -14,7 +14,12 @@ import (
 
 // buildTool builds PortTool for each platform into Output/bin/<platform>/ and
 // copies the shipped plans beside it: the panel reads plans/ next to the exe.
-func buildTool(plats []string) error {
+// When outDir is not empty every platform builds there instead (--out), so the
+// automated tests can build a throwaway PortTool without overwriting the
+// delivered one a person may be running (T4-02, decision 214).
+func buildTool(plats []string) error { return buildToolTo(plats, "") }
+
+func buildToolTo(plats []string, outDir string) error {
 	if err := require("build PortTool", need{"go", lookPath("go"), "the Go toolchain on PATH"}); err != nil {
 		return err
 	}
@@ -23,8 +28,15 @@ func buildTool(plats []string) error {
 	var built []string
 	for _, p := range plats {
 		goos, goarch := goosArch(p)
-		out := filepath.Join(binDir(p), "PortTool"+exeSuffix(p))
+		target := binDir(p)
+		if outDir != "" {
+			target = outDir
+		}
+		out := filepath.Join(target, "PortTool"+exeSuffix(p))
 		fmt.Printf("building PortTool for %s ...\n", p)
+		if err := os.MkdirAll(target, 0o755); err != nil {
+			return err
+		}
 		if err := removeFile(out); err != nil {
 			return err
 		}
@@ -36,7 +48,7 @@ func buildTool(plats []string) error {
 			return fmt.Errorf("PortTool for %s did not build (see above)", p)
 		}
 		// Shipped plans are overwritten; a plan written on the line is left alone.
-		dst := filepath.Join(binDir(p), "plans")
+		dst := filepath.Join(target, "plans")
 		if err := os.MkdirAll(dst, 0o755); err != nil {
 			return err
 		}

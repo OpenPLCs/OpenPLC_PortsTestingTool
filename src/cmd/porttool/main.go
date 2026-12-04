@@ -19,14 +19,27 @@ import (
 	"PortTool/src/serialx"
 )
 
-const version = "0.18.18"
+const version = "0.18.19"
 
 var noOpen = flag.Bool("no-browser", false,
 	"print the panel's address instead of opening a browser")
 
+// testInstance and dataDir are for the automated tests only (decision 214); see
+// usage(). A test instance stands beside a normal PortTool without joining its
+// single-instance lock, listens on 127.0.0.1 only, refuses every real serial
+// port and ST-Link, and must be given its own data directory.
+var testInstance = flag.Bool("test-instance", false,
+	"for the automated tests: a throwaway instance that joins no single-instance lock, listens on 127.0.0.1 only, refuses real ports and ST-Link, and needs its own --data-dir")
+var dataDir = flag.String("data-dir", "",
+	"keep the panel's state (stations.json etc.) in this folder instead of beside the exe")
+
 func main() {
 	flag.Usage = usage
 	flag.Parse()
+
+	if *dataDir != "" {
+		_ = os.Setenv("PORTTOOL_DATA_DIR", *dataDir)
+	}
 
 	switch flag.Arg(0) {
 	case "ports":
@@ -39,7 +52,7 @@ func main() {
 		fmt.Printf("PortTool %s\n", version)
 	case "":
 		// No subcommand is the double-click case: open the panel.
-		os.Exit(ptpanel.Serve(!*noOpen, version))
+		os.Exit(ptpanel.Serve(!*noOpen, version, *testInstance))
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown command %q\n\n", flag.Arg(0))
 		usage()
@@ -61,8 +74,17 @@ On a line:
 
   porttool version
 
-The panel listens on 127.0.0.1 only, so nothing outside this machine can
-reach it and Windows Firewall has no reason to ask for anything.
+For the automated tests only (not for normal use):
+  porttool --test-instance --data-dir DIR
+                           a throwaway instance beside a running PortTool: it
+                           joins no single-instance lock, listens on 127.0.0.1
+                           only, refuses every real serial port and ST-Link, and
+                           needs its own --data-dir
+
+The panel listens on every network interface (decision for LAN access), so
+anyone on the same local network can open it and operate the board. There is no
+login. On Windows the firewall asks once on first start; allow it on private
+networks. Use it only on a network you trust.
 
 `, version)
 }

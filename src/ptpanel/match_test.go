@@ -458,6 +458,58 @@ func TestFindControlPortConnectsToTheOneFixture(t *testing.T) {
 	}
 }
 
+// When no control port answers, a port that would not open is named at the top
+// as the likely cause, not buried in the detail list (the COM3 incident,
+// 2026-12-04, C.3.10 「控制口自动找」).
+func TestFindControlNoneSurfacesBusyPort(t *testing.T) {
+	s := New()
+	s.MatchPorts = func() ([]serialx.PortInfo, error) {
+		return []serialx.PortInfo{
+			{Name: "COM3", IsUSB: true, VID: "0403", PID: "6001"},
+			{Name: "COM4"},
+		}, nil
+	}
+	s.MatchOpen = func(name string, baud int) (io.ReadWriteCloser, error) {
+		if name == "COM3" {
+			return nil, serialx.ErrPortInUse // access denied / busy, by code
+		}
+		return newTokPort(false), nil // opens, never answers pt.caps
+	}
+	srv := httptest.NewServer(s.Handler())
+	defer srv.Close()
+	raw, _ := json.Marshal(map[string]any{})
+	r, err := http.Post(srv.URL+"/api/match/control", "application/json", bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	_ = json.NewDecoder(r.Body).Decode(&out)
+	r.Body.Close()
+	e, _ := out["error"].(map[string]any)
+	if e["$t"] != "go.match.ctl.none_busy" {
+		t.Fatalf("the headline should name the port that would not open: %v", out["error"])
+	}
+	args, _ := e["args"].(map[string]any)
+	if !strings.Contains(fmt.Sprint(args["busy"]), "COM3") {
+		t.Errorf("the busy list should contain COM3: %v", args)
+	}
+	// The per-port detail names it as in use (占用), told apart from a vanished
+	// port by the OS error code (decision 213).
+	tried, _ := out["tried"].([]any)
+	found := false
+	for _, it := range tried {
+		r, _ := it.(map[string]any)
+		if r["com"] == "COM3" {
+			if w, _ := r["why"].(map[string]any); w["$t"] == "go.match.skip.in_use_err" {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Errorf("COM3's detail should say in use (go.match.skip.in_use_err): %v", out["tried"])
+	}
+}
+
 // A test started right after connecting waits for the connect-time match: the
 // match holds the CANable and the serial adapters open (PORTTOOL-FLOW.md C.3.6,
 // 「前提」).

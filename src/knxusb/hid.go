@@ -38,8 +38,18 @@ type HID interface {
 // gives; whether one really is a KNX interface is only known once Open asks.
 func List() ([]DeviceInfo, error) { return listHID() }
 
+// RefuseReal makes OpenHID refuse, so the PortTool test instance never binds a
+// real KNX USB adapter (--test-instance, decision 214). OpenHID is the one place
+// the panel binds a KNX interface; listing stays read-only.
+var RefuseReal bool
+
 // OpenHID opens one device from List.
-func OpenHID(path string) (HID, error) { return openHID(path) }
+func OpenHID(path string) (HID, error) {
+	if RefuseReal {
+		return nil, errors.New("测试实例不连 KNX USB")
+	}
+	return openHID(path)
+}
 
 // descShape is what a HID report descriptor says about the device.
 type descShape struct {

@@ -92,6 +92,7 @@ func run(item string, args []string) error {
 	fs := flag.NewFlagSet(item, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	osFlag := fs.String("os", "", "platform")
+	outDir := fs.String("out", "", "build PortTool into this folder instead of Output/bin/<platform>/ (for the tests)")
 	open := fs.Bool("open", false, "open the folder afterwards")
 	internal := fs.Bool("internal", false, "pack even if a version was not raised")
 	check := fs.Bool("check", false, "report only, write nothing")
@@ -108,7 +109,10 @@ func run(item string, args []string) error {
 		if err != nil {
 			return err
 		}
-		return buildTool(plats)
+		if *outDir != "" && len(plats) != 1 {
+			return errors.New("--out needs a single --os")
+		}
+		return buildToolTo(plats, *outDir)
 	case "fixture":
 		return buildFixture()
 	case "flash":

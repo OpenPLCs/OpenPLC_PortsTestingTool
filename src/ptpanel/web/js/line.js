@@ -115,12 +115,12 @@ function Tile({ t }) {
     </div>`;
   }
   const cls = t.paused ? "paused" : STATE_CLS[t.state] || "wait";
-  const warn = t.fw === "blank" || !t.fw || (t.want && t.fw !== t.want);
+  const warn = t.fw === "blank" || t.fw === "unknown" || !t.fw || (t.want && t.fw !== t.want);
   const est = t.est_ms ? T("line.time_est", { e: fmt(t.est_ms) }) : "";
   const btn = (key, args, f, dis) => html`<button class="act" disabled=${dis} onClick=${stopClick(f)}>${T(key, args)}</button>`;
   const acts = [];
   if (t.state === "needflash") {
-    acts.push(btn(boardNewer(t) ? "line.btn.replace" : t.fw && t.fw !== "blank" ? "line.btn.upgrade" : "line.btn.flash", { v: t.want }, () => act(t.n, "flash"), !t.want));
+    acts.push(btn(boardNewer(t) ? "line.btn.replace" : t.fw && t.fw !== "blank" && t.fw !== "unknown" ? "line.btn.upgrade" : "line.btn.flash", { v: t.want }, () => act(t.n, "flash"), !t.want));
   }
   if (t.state === "ready") { acts.push(btn("line.btn.start", null, () => act(t.n, "start"))); }
   if (t.state === "fail" || t.state === "blocked") {
@@ -135,8 +135,9 @@ function Tile({ t }) {
       <span class=${"uid" + (warn ? " warn" : "")}>${fwText(t)}</span><span class="sp"></span>
       <span class=${"led" + (t.led ? " on" : "")} title=${T("line.led_tip")}></span><${MenuBtn} t=${t}/></div>
     <div class="stepname">${stepTitle(t)}</div>
-    <div class=${"st " + cls}>${t.paused ? T("line.st.paused") : T(STATE_KEY[t.state])}</div>
-    ${t.why ? html`<div class="why">${t.why}</div>` : null}
+    <div class=${"st " + cls}>${t.paused ? T("line.st.paused") : (t.why_short || T(STATE_KEY[t.state]))}${
+      !t.paused && t.why_short && t.why ? html`<${Qmark} tip=${t.why}/>` : null}</div>
+    ${!t.why_short && t.why ? html`<div class="why">${t.why}</div>` : null}
     ${t.missing && t.missing.length ? html`<div class="miss">${T("line.missing", { list: t.missing.join(", ").toUpperCase() })}</div>` : null}
     ${t.state === "run" && !t.paused && t.total ? html`<div class="time">${T("line.items", { k: Math.min(t.total, t.done + 1), n: t.total })
       + (t.cur ? T("line.items_cur", { cur: curText(t.cur) }) : "")}</div>` : null}
@@ -477,7 +478,7 @@ function leftGrip() {
 }
 
 async function boot() {
-  document.title = T("line.title");
+  document.title = titleMark(T("line.title"));
   const memo = await api("/api/memo"), ui = memo.ui || {};
   if (ui.type === "rd" || ui.type === "usb") { location.href = TYPE_PAGES[ui.type]; return; }   // gear.js
   if (ui.leftw) { document.documentElement.style.setProperty("--leftw", ui.leftw + "px"); }

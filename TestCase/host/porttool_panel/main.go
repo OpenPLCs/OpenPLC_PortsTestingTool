@@ -141,7 +141,25 @@ var (
 	wsl  string // --wsl: the distribution the Linux build runs in; the browser stays on Windows
 )
 
+// exeOverride is the PortTool built for this test (test.sh --out), used instead
+// of the delivered Output/bin/<os>/ one so a person's running PortTool is never
+// overwritten or locked (decision 214).
+var exeOverride string
+
 func panelExe() string {
+	if exeOverride != "" {
+		// Absolute, since startPanel sets cmd.Dir and a relative exe would then
+		// resolve against the wrong folder.
+		p, err := filepath.Abs(exeOverride)
+		if err != nil {
+			p = exeOverride
+		}
+		if _, err := os.Stat(p); err != nil {
+			Fail(fmt.Sprintf("no PortTool at %s - run start.sh tool --out", p))
+			os.Exit(2)
+		}
+		return p
+	}
 	var p string
 	if wsl != "" {
 		p = filepath.Join(repo, "Output", "bin", "linux", "PortTool")
@@ -167,6 +185,10 @@ var addrRe = regexp.MustCompile(`http://(127\.0\.0\.1:\d+)`)
 
 // startPanel starts the panel and reads its address from its output. Output
 // goes to a file, not a pipe: an unread pipe fills and blocks the panel.
+// panelDataDir is the throwaway folder PortTool keeps its state in during the
+// test, set in run(); never the delivered Output/bin folder (decision 214).
+var panelDataDir string
+
 func startPanel(exe string) (*exec.Cmd, string, string) {
 	logPath := filepath.Join(os.TempDir(), "porttool_panel_test.log")
 	fh, err := os.Create(logPath)
@@ -174,9 +196,22 @@ func startPanel(exe string) (*exec.Cmd, string, string) {
 		Fail("cannot write " + logPath + ": " + err.Error())
 		os.Exit(2)
 	}
-	cmd := exec.Command(exe, "--no-browser")
+	// Run it as a test instance (decision 214): it stands beside a person's
+	// running PortTool without joining the single-instance lock, listens on
+	// 127.0.0.1 only, refuses every real serial port and ST-Link, and keeps its
+	// state in its own data dir. A test instance needs that data dir; for wsl the
+	// Windows panelDataDir is useless to the linux build, so a linux path is used.
+	dd := panelDataDir
 	if wsl != "" {
-		cmd = exec.Command("wsl", "-d", wsl, "--cd", filepath.Dir(exe), "./"+filepath.Base(exe), "--no-browser")
+		dd = "/tmp/porttool-t402"
+	}
+	args := []string{"--no-browser", "--test-instance"}
+	if dd != "" {
+		args = append(args, "--data-dir", dd)
+	}
+	cmd := exec.Command(exe, args...)
+	if wsl != "" {
+		cmd = exec.Command("wsl", append([]string{"-d", wsl, "--cd", filepath.Dir(exe), "./" + filepath.Base(exe)}, args...)...)
 	}
 	cmd.Dir = filepath.Dir(exe)
 	cmd.Stdout, cmd.Stderr = fh, fh
@@ -184,6 +219,7 @@ func startPanel(exe string) (*exec.Cmd, string, string) {
 		Fail("the panel did not start: " + err.Error())
 		os.Exit(2)
 	}
+	fmt.Printf("  panel started  %s  pid %d  log %s\n", time.Now().Format("15:04:05"), cmd.Process.Pid, logPath)
 	exited := make(chan struct{})
 	go func() { _ = cmd.Wait(); fh.Close(); close(exited) }()
 	end := time.Now().Add(20 * time.Second)
@@ -197,6 +233,7 @@ func startPanel(exe string) (*exec.Cmd, string, string) {
 		b, _ := os.ReadFile(logPath)
 		if m := addrRe.FindSubmatch(b); m != nil {
 			panelExited[cmd] = exited
+			fmt.Printf("  panel address  http://%s\n", string(m[1]))
 			return cmd, "http://" + string(m[1]), logPath
 		}
 		time.Sleep(200 * time.Millisecond)
@@ -215,6 +252,11 @@ func stopPanel(cmd *exec.Cmd) {
 		// Ending wsl.exe does not end the program it started inside WSL.
 		_ = exec.Command("wsl", "-d", wsl, "-e", "pkill", "-x", "PortTool").Run()
 	}
+	pid := 0
+	if cmd.Process != nil {
+		pid = cmd.Process.Pid
+	}
+	fmt.Printf("  panel stopping %s  pid %d\n", time.Now().Format("15:04:05"), pid)
 	exited := panelExited[cmd]
 	terminate(cmd.Process)
 	select {
@@ -383,6 +425,7 @@ func run() int {
 	flag.StringVar(&wsl, "wsl", "", "run the Linux build in this WSL distribution (T4-03)")
 	guide := flag.Bool("guide", false, "take the user guide's screenshots instead of checking (needs --port sim)")
 	flag.StringVar(&only, "only", "", "run only these check groups, comma separated; list shows them")
+	flag.StringVar(&exeOverride, "exe", "", "the PortTool exe to run (test.sh builds it with --out); default is Output/bin/<os>/")
 	flag.Parse()
 	if only == "list" {
 		for _, g := range checkGroups("sim") {
@@ -418,16 +461,26 @@ func run() int {
 	defer unlock()
 
 	exe := panelExe()
+	// The panel under test keeps its state in a throwaway data directory, never
+	// in the delivered Output/bin folder: a test run once changed station 1's
+	// control port in a bench's stations.json (decision 214). The panel honours
+	// PORTTOOL_DATA_DIR; startPanel sets it from here.
+	var derr error
+	panelDataDir, derr = os.MkdirTemp("", "porttool-t402-")
+	if derr != nil {
+		Fail("cannot make a data directory: " + derr.Error())
+		return 2
+	}
+	defer os.RemoveAll(panelDataDir)
+	fmt.Printf("  panel data dir %s\n", panelDataDir)
+
 	page, stopBrowser := newBrowser(*show)
 	defer stopBrowser()
 
 	if *guide {
-		dir := filepath.Dir(exe)
-		restore := keepAside(filepath.Join(dir, "porttool_settings.json"), filepath.Join(dir, "porttool_pagememo.json"))
 		proc, base, _ := startPanel(exe)
 		err = try(func() { runGuide(page, base); page.Goto("about:blank") })
 		stopPanel(proc)
-		restore()
 		if err != nil || len(failures) > 0 {
 			Fail(fmt.Sprintf("guide screenshots incomplete: %v %v", err, failures))
 			return 1
@@ -441,12 +494,8 @@ func run() int {
 
 	// The first half is the first-run state (nothing remembered, connect refused);
 	// the mapping the panel writes is checked at the end.
-	saved := filepath.Join(filepath.Dir(exe), "porttool_ports.json")
+	saved := filepath.Join(panelDataDir, "porttool_ports.json")
 	_ = os.Remove(saved)
-	// The bench's own configurations and page memory are put back afterwards;
-	// the run starts from the defaults.
-	restore := keepAside(filepath.Join(filepath.Dir(exe), "porttool_stagecfg.json"),
-		filepath.Join(filepath.Dir(exe), "porttool_pagememo.json"), filepath.Join(filepath.Dir(exe), "stations.json"))
 
 	Section("panel")
 	proc, base, logPath := startPanel(exe)
@@ -466,14 +515,12 @@ func run() int {
 	if err != nil {
 		Fail("the run threw: " + strings.SplitN(err.Error(), "\n", 2)[0])
 		addFailure("run threw")
-		restore()
 		return 1
 	}
 
 	if only == "" {
 		checkConfigsSurviveRestart(exe)
 	}
-	restore()
 
 	Section("result")
 	if len(failures) > 0 {

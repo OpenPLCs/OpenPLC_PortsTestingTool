@@ -44,10 +44,7 @@ func pageMemoPath() string {
 	if PageMemoFile != "" {
 		return PageMemoFile
 	}
-	if exe, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(exe), "porttool_pagememo.json")
-	}
-	return "porttool_pagememo.json"
+	return filepath.Join(dataDir(), "porttool_pagememo.json")
 }
 
 func loadPageMemo() pageMemo {

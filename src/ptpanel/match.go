@@ -474,7 +474,12 @@ func (s *Server) handleMatchControl(w http.ResponseWriter, r *http.Request) {
 		case "answered":
 			why = m("go.match.ctl.answered", "firmware", t.Detail)
 		case "open_failed":
-			why = m("go.match.skip.open_failed", "detail", errors.New(t.Detail))
+			// 占用 apart from 打不开 by the OS error code, not its text (decision 213).
+			if t.Kind == serialx.OpenInUse {
+				why = m("go.match.skip.in_use_err", "detail", errors.New(t.Detail))
+			} else {
+				why = m("go.match.skip.open_failed", "detail", errors.New(t.Detail))
+			}
 		}
 		list = append(list, skippedPort{COM: t.COM, Why: why})
 	}
@@ -486,7 +491,26 @@ func (s *Server) handleMatchControl(w http.ResponseWriter, r *http.Request) {
 		out["firmware"] = found[0].Firmware
 		s.say(m("go.match.ctl.found", "com", found[0].COM, "firmware", found[0].Firmware))
 	case 0:
-		out["error"] = m("go.match.ctl.none", "n", len(tried))
+		// Short, exact headline (decision 213, user 2026-12-04 「越简单明确越好」);
+		// the per-port 'tried' list above carries the specifics, and a port that
+		// would not open or is in use is named at the top as the likely cause,
+		// not left buried (the COM3 incident).
+		var busy []string
+		for _, t := range tried {
+			if t.Why == "open_failed" {
+				busy = append(busy, t.COM)
+			}
+		}
+		for _, sp := range skipped {
+			if sp.Why.Key == "go.match.skip.in_use" {
+				busy = append(busy, sp.COM)
+			}
+		}
+		if len(busy) > 0 {
+			out["error"] = m("go.match.ctl.none_busy", "busy", strings.Join(busy, ", "))
+		} else {
+			out["error"] = m("go.match.ctl.none", "n", len(tried))
+		}
 	default:
 		coms := make([]string, len(found))
 		for i, f := range found {

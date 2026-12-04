@@ -249,10 +249,7 @@ func stageCfgPath() string {
 	if StageCfgFile != "" {
 		return StageCfgFile
 	}
-	if exe, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(exe), "porttool_stagecfg.json")
-	}
-	return "porttool_stagecfg.json"
+	return filepath.Join(dataDir(), "porttool_stagecfg.json")
 }
 
 // cfgs is the configuration this station's steps run on: the template version

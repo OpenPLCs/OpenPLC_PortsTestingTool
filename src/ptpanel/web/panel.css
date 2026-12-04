@@ -394,6 +394,28 @@ table.gtab td.ih b{margin:0 6px}
 .sdfcard .hint.bad{color:var(--err)}
 .sdfcard .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
 .sdfcard table.gtab td button{margin:0 2px}
+/* A small "?" next to a short exact state word; hover, keyboard focus or a tap
+   reveals the specifics (decision 213). One word is shown, the detail is here. */
+.stword{font-weight:600}
+.qmark{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;
+  margin-left:5px;border:1px solid var(--ink3);border-radius:50%;color:var(--ink3);
+  font-size:10px;line-height:1;cursor:help;position:relative;vertical-align:middle;
+  user-select:none;flex:none}
+.qmark:focus{outline:2px solid #2f6fd0;outline-offset:1px}
+.qtip{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);
+  width:max-content;min-width:150px;max-width:300px;white-space:normal;text-align:left;
+  background:#1f2733;color:#fff;padding:7px 9px;border-radius:5px;font-size:12px;line-height:1.5;
+  font-weight:400;box-shadow:0 2px 10px rgba(0,0,0,.3);z-index:60;display:none;pointer-events:none}
+.qmark:hover .qtip,.qmark:focus .qtip,.qmark.open .qtip{display:block}
+
+/* The test instance's visible mark at the top of every page (decision 214). */
+#testbadge{background:#b45309;color:#fff;text-align:center;font-weight:700;
+  padding:3px 8px;font-size:13px;letter-spacing:1px}
+/* The panel's own addresses, an unobtrusive footer in the connection zone
+   (the LAN-access decision). */
+#panaddr{margin:10px 2px 2px;padding-top:7px;border-top:1px solid var(--line);
+  font-size:11.5px;line-height:1.5;color:var(--ink3)}
+#panaddr .mono{word-break:break-all}
 /* A typed cell the panel will not keep (memo.js, C.3.6 「填数超量程」) */
 input.badcell{border-color:#b91c1c;background:#fef2f2;color:#b91c1c}
 .memocell{display:inline-block;vertical-align:middle}

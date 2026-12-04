@@ -34,12 +34,17 @@ t4_01_run() {
 t4_01()   { step T4-01   "port tool protocol contract (real porttool.c, then the Go parser)" t4_01_run; }
 t4_05()   { step T4-05   "the step-6 demo speaks the fixture protocol (one Go test, both boards)" go test -count=1 -v ./TestCase/host/porttool_demo/ -args -build; }
 # T4-02 drives the built PortTool and the simulated board, so both are rebuilt
-# first: a stale one would test yesterday's code.
+# first: a stale one would test yesterday's code. The PortTool goes to a separate
+# folder (--out), not the delivered Output/bin/<os>/, so a person's running
+# PortTool is never overwritten or locked; the harness runs it as a test
+# instance, which stands beside a running PortTool (decision 214).
 t4_02_run() {
-  local os=windows
+  local os=windows ext=
   case "$(uname -s)" in Linux) os=linux ;; Darwin) os=darwin; [ "$(uname -m)" = arm64 ] && os=darwin-arm64 ;; esac
-  bash start.sh tool --os "$os" >/dev/null && bash start.sh sim >/dev/null || { echo "could not build PortTool or the simulated board"; return 1; }
-  go run ./TestCase/host/porttool_panel --port sim
+  [ "$os" = windows ] && ext=.exe
+  local out="Output/build/t4-02"
+  bash start.sh tool --os "$os" --out "$out" >/dev/null && bash start.sh sim >/dev/null || { echo "could not build PortTool or the simulated board"; return 1; }
+  go run ./TestCase/host/porttool_panel --port sim --exe "$out/PortTool$ext"
 }
 t4_02()   { step T4-02   "the panel clicked through in a real browser, against the simulated board" t4_02_run; }
 

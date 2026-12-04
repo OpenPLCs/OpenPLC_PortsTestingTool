@@ -51,10 +51,7 @@ func stationsPath() string {
 	if StationsFile != "" {
 		return StationsFile
 	}
-	if exe, err := os.Executable(); err == nil {
-		return filepath.Join(filepath.Dir(exe), "stations.json")
-	}
-	return "stations.json"
+	return filepath.Join(dataDir(), "stations.json")
 }
 
 // Load opens every station in stations.json, and station 1 when the file is

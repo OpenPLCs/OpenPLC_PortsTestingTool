@@ -3,17 +3,106 @@ package ptpanel
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"PortTool/src/ptreport"
 	"PortTool/src/ptstages"
+	"PortTool/src/serialx"
 	"PortTool/src/simboard"
 )
+
+// fakeSerial is a control port the detect tests open: silent, or answering with
+// a line that is not a fixture pt.id. Reading blocks until Close, so pt.id times
+// out the way a real silent port does.
+type fakeSerial struct {
+	data []byte
+	pos  int
+	done chan struct{}
+	once sync.Once
+}
+
+func (f *fakeSerial) Read(p []byte) (int, error) {
+	if f.pos < len(f.data) {
+		n := copy(p, f.data[f.pos:])
+		f.pos += n
+		return n, nil
+	}
+	<-f.done
+	return 0, io.EOF
+}
+func (f *fakeSerial) Write(p []byte) (int, error) { return len(p), nil }
+func (f *fakeSerial) Close() error             { f.once.Do(func() { close(f.done) }); return nil }
+
+// detectStation builds a station whose control port opens through open; the
+// ST-Link look is paced off so the no-answer path never touches a programmer.
+func detectStation(t *testing.T, open func(string, int) (io.ReadWriteCloser, error)) *lineStation {
+	t.Helper()
+	old := fixtureImage
+	fixtureImage = func() (string, string) { return "", "" }
+	t.Cleanup(func() { fixtureImage = old })
+	s := New()
+	s.Open = open
+	x := &lineStation{n: 1, srv: s}
+	x.control = "COM_TEST"
+	x.lastSWD = time.Now()
+	return x
+}
+
+// The ways a control port can fall short are told apart, each with its own one
+// short word and none claiming 「no fixture firmware」 (the COM3 incident,
+// 2026-12-04, decision 213, C.3.10 「接线登记」). A port in use is 占用, apart
+// from a port that vanished (打不开), by the OS error code not its text; neither
+// offers flashing (state stays empty, not needflash).
+func TestDetectInUseIsNotFirmware(t *testing.T) {
+	x := detectStation(t, func(string, int) (io.ReadWriteCloser, error) {
+		return nil, serialx.ErrPortInUse
+	})
+	x.detect()
+	v := x.view()
+	if v.State != lnEmpty || v.Why.Key != "line.why.inuse" || v.WhyShort.Key != "line.st.inuse" {
+		t.Fatalf("a port in use: state %q short %q why %q, want empty/line.st.inuse/line.why.inuse", v.State, v.WhyShort.Key, v.Why.Key)
+	}
+}
+
+func TestDetectCannotOpenIsNotFirmware(t *testing.T) {
+	x := detectStation(t, func(string, int) (io.ReadWriteCloser, error) {
+		return nil, serialx.ErrPortNotFound
+	})
+	x.detect()
+	v := x.view()
+	if v.State != lnEmpty || v.Why.Key != "line.why.cant_open" || v.WhyShort.Key != "line.st.cantopen" {
+		t.Fatalf("a port that vanished: state %q short %q why %q, want empty/line.st.cantopen/line.why.cant_open", v.State, v.WhyShort.Key, v.Why.Key)
+	}
+}
+
+func TestDetectPortSilentIsUndecided(t *testing.T) {
+	x := detectStation(t, func(string, int) (io.ReadWriteCloser, error) {
+		return &fakeSerial{done: make(chan struct{})}, nil
+	})
+	x.detect()
+	v := x.view()
+	if v.State != lnNeedFlash || v.Why.Key != "line.why.no_answer" || v.WhyShort.Key != "line.st.noanswer" || v.FW != "unknown" {
+		t.Fatalf("a silent port: state %q short %q why %q fw %q, want needflash/line.st.noanswer/line.why.no_answer/unknown", v.State, v.WhyShort.Key, v.Why.Key, v.FW)
+	}
+}
+
+func TestDetectNonFixtureAnswer(t *testing.T) {
+	x := detectStation(t, func(string, int) (io.ReadWriteCloser, error) {
+		return &fakeSerial{data: []byte("hello from a sketch\r\n"), done: make(chan struct{})}, nil
+	})
+	x.detect()
+	v := x.view()
+	if v.State != lnNeedFlash || v.Why.Key != "line.why.not_fixture" || v.WhyShort.Key != "line.st.notfixture" {
+		t.Fatalf("a non-fixture answer: state %q short %q why %q, want needflash/line.st.notfixture/line.why.not_fixture", v.State, v.WhyShort.Key, v.Why.Key)
+	}
+}
 
 // lineOnSim runs one station on the simulated board with step ① faked: it
 // passes unless fail is set.
@@ -221,7 +310,7 @@ func TestLineFlashFailureStaysShown(t *testing.T) {
 		t.Fatalf("after detect: why %q, want the flash failure kept", k)
 	}
 
-	x.enter(lnNeedFlash, m("line.why.no_fw"))
+	x.enter(lnNeedFlash, m("line.why.blank"))
 	x.needFlash(m("line.why.old_fw", "have", "0.18.10", "want", "0.18.11"))
 	if k := x.view().Why.Key; k != "line.why.old_fw" {
 		t.Fatalf("without a failure: why %q, want old_fw", k)

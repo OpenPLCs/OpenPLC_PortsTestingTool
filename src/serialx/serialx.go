@@ -20,8 +20,22 @@ const DefaultBaud = 115200
 // at once with zero bytes and the reader spins.
 const ReadTimeout = 100 * time.Millisecond
 
+// RefuseReal makes Open refuse every real serial port, so the PortTool test
+// instance (--test-instance, decision 214) can never touch bench hardware. The
+// simulated board and a tcp:host:port board never reach here (simboard.OpenPort
+// handles them first), so they still open. This is the one choke point for the
+// control port, the USB companion port, a plan's serial peer and the CAN
+// adapter, which all open through here.
+var RefuseReal bool
+
+// ErrTestInstance is why a real port will not open in the test instance.
+var ErrTestInstance = errors.New("测试实例不开真串口")
+
 // Open opens a port at 8N1.
 func Open(name string, baud int) (serial.Port, error) {
+	if RefuseReal {
+		return nil, ErrTestInstance
+	}
 	port, err := serial.Open(name, &serial.Mode{BaudRate: baud})
 	if err != nil {
 		return nil, err

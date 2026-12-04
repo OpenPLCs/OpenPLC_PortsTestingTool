@@ -211,7 +211,15 @@ function ctlConnRow() {
     txt += "\u3000" + T("conn.ctl_board", { uid: tail8((connInfo.usb || {}).board_uid || rdTile.uid), fw: state.firmware || "?" });
   }
   d.vals.push({ text: txt, attrs: { "data-ctl": reg } });
-  return Object.assign(d, { ok: state.connected && !state.linkError, why: state.connected ? (state.linkError || "") : T("conn.ctl_wait") });
+  // Not connected: the one short exact word for why the station cannot reach the
+  // board (占用 / 打不开 / 没应答 / 不是工装固件 / 空片), the specifics behind a "?"
+  // (the COM3 incident, 2026-12-04, line.go cantOpen / unidentified, decision 213).
+  const t = rdTile || {};
+  if (!state.connected && t.why_short) {
+    d.vals.push(html`<span class="stword" data-ctlstate="">${t.why_short}</span>`, html`<${Qmark} tip=${t.why}/>`);
+  }
+  return Object.assign(d, { ok: state.connected && !state.linkError,
+    why: state.connected ? (state.linkError || "") : (t.why || t.why_short || T("conn.ctl_wait")) });
 }
 
 // 「连着电脑的板子」: the real board on the control port or behind the ST-Link
@@ -327,7 +335,22 @@ function ConnZone() {
       ${group("ref", "line.gear.blk.ref", [refConnRow()])}
       ${group("pc", "line.gear.blk.pc", [knxConnRow(), stlinkConnRow(), reservedConnRow()])}
     </div>`,
+    html`<${PanelAddr}/>`,
   ];
+}
+
+// PanelAddr is the unobtrusive footer with this panel's addresses: the one on
+// this computer and, since the panel is open to the LAN, one per LAN IPv4 so a
+// person can read the address off the screen (the LAN-access decision). The
+// server fills PANEL_ADDRS in; it is loopback-only on a test instance.
+function PanelAddr() {
+  const addrs = (typeof PANEL_ADDRS !== "undefined" && PANEL_ADDRS) || [];
+  if (!addrs.length) { return null; }
+  return html`<div id="panaddr" class="sub">
+    <div>${T("conn.addr_here")}</div>
+    ${addrs.map((u, i) => html`<div class="mono">${u}${i === 0 ? "" : " " + T("conn.addr_lan")}</div>`)}
+    ${addrs.length > 1 ? html`<div>${T("conn.addr_nologin")}</div>` : null}
+  </div>`;
 }
 
 // Once a second: the server reads the board's time at most that often and

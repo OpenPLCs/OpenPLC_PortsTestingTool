@@ -2473,13 +2473,6 @@
    "de": "Kein Steuerport eingetragen: diesen Platz links anklicken und die Verkabelung eintragen",
    "de_of": "91dc196e"
   },
-  "line.why.no_fw": {
-   "zh": "控制口没回答：板上没有工装固件",
-   "en": "The control port does not answer: no fixture firmware on the board",
-   "en_of": "5fd22527",
-   "de": "Der Steueranschluss antwortet nicht: keine Fixture-Firmware auf der Platine",
-   "de_of": "5fd22527"
-  },
   "line.why.no_image": {
    "zh": "没找到工装固件镜像，烧不了",
    "en": "No fixture firmware image found, nothing to flash",
@@ -13729,7 +13722,6 @@
    "de": "Prüf-Firmware {v} über den ST-Link von Station 1 flashen",
    "de_of": "20f651ad"
   },
-
   "conn.ctl_unreg": {
    "zh": "没登记：点这里登记",
    "en": "Not registered: click here to register",
@@ -13785,6 +13777,153 @@
    "en_of": "6cf112c5",
    "de": "Umschalten",
    "de_of": "6cf112c5"
+  },
+  "line.why.cant_open": {
+   "zh": "控制口 {port} 断开，打不开：{detail}。这个口可能被拔掉了，或驱动出了问题。检查 RS232 转换器插没插、换个 USB 口。这不是固件的问题，不用烧。",
+   "en": "The control port {port} is disconnected and will not open: {detail}. The port may have been unplugged, or its driver has a problem. Check that the RS232 converter is plugged in, or try another USB port. This is not a firmware problem; no need to flash.",
+   "en_of": "44511c6f",
+   "de": "Steuerport {port} getrennt, lässt sich nicht öffnen: {detail}. Der Port wurde vielleicht abgezogen, oder der Treiber hat ein Problem. Prüfen, ob der RS232-Wandler steckt, oder einen anderen USB-Port versuchen. Das ist kein Firmware-Problem; nicht flashen.",
+   "de_of": "44511c6f"
+  },
+  "line.why.no_answer": {
+   "zh": "控制口 {port} 开着，但板子不回答：可能是线没接好、没上电、选错了口，或者板上没有工装固件——在这儿分不清是哪一种。用 ST-Link 读一下芯片能看出来。",
+   "en": "The control port {port} is open but the board does not answer: a loose cable, no power, the wrong port, or no fixture firmware — these cannot be told apart from here. Reading the chip over ST-Link can tell.",
+   "en_of": "f31e86d2",
+   "de": "Der Steuerport {port} ist offen, aber die Platine antwortet nicht: lose Leitung, keine Spannung, falscher Port oder keine Fixture-Firmware — das lässt sich hier nicht unterscheiden. Ein Auslesen des Chips über ST-Link zeigt es.",
+   "de_of": "f31e86d2"
+  },
+  "line.why.not_fixture": {
+   "zh": "控制口 {port} 回话了，但不是工装固件（可能是用户程序，或 bootloader 升级模式的输出）。要测的话先烧工装固件。",
+   "en": "The control port {port} answered, but not as the fixture firmware (it may be a user sketch or bootloader upload-mode text). To test it, flash the fixture firmware first.",
+   "en_of": "72b251e9",
+   "de": "Der Steuerport {port} hat geantwortet, aber nicht als Fixture-Firmware (vielleicht ein Anwender-Sketch oder Text aus dem Bootloader-Upload-Modus). Zum Prüfen zuerst die Fixture-Firmware flashen.",
+   "de_of": "72b251e9"
+  },
+  "line.why.blank": {
+   "zh": "空片：芯片是空的，烧工装固件。",
+   "en": "Blank chip: nothing is on it; flash the fixture firmware.",
+   "en_of": "680bb036",
+   "de": "Leerer Chip: nichts drauf; Fixture-Firmware flashen.",
+   "de_of": "680bb036"
+  },
+  "line.why.chip_other": {
+   "zh": "控制口 {port} 不回答，但 ST-Link 看到芯片不是空的：上面有东西，分不清是工装固件没应答、用户程序、还是 bootloader 升级模式。烧工装固件可让它变成工装板。",
+   "en": "The control port {port} does not answer, but the ST-Link sees the chip is not blank: something is on it — a fixture firmware not responding, a user sketch, or bootloader upload mode cannot be told apart. Flashing the fixture firmware makes it a fixture board.",
+   "en_of": "8f25a4f4",
+   "de": "Der Steuerport {port} antwortet nicht, aber der ST-Link sieht, dass der Chip nicht leer ist: etwas ist drauf — eine nicht antwortende Fixture-Firmware, ein Anwender-Sketch oder der Bootloader-Upload-Modus lassen sich nicht unterscheiden. Ein Flashen der Fixture-Firmware macht sie zu einer Fixture-Platine.",
+   "de_of": "8f25a4f4"
+  },
+  "line.fw.unknown": {
+   "zh": "固件未知",
+   "en": "Firmware unknown",
+   "en_of": "8a960dc0",
+   "de": "Firmware unbekannt",
+   "de_of": "8a960dc0"
+  },
+  "go.match.ctl.none_busy": {
+   "zh": "没找到控制口。{busy} 打不开，多半被别的程序占着——先关掉占着它的程序，或手选控制口。",
+   "en": "No control port found. {busy} would not open, most likely held by another program — close whatever holds it first, or choose the control port by hand.",
+   "en_of": "09198b00",
+   "de": "Kein Steuerport gefunden. {busy} ließ sich nicht öffnen, am ehesten von einem anderen Programm belegt — erst das belegende Programm schließen oder den Steuerport von Hand wählen.",
+   "de_of": "09198b00"
+  },
+  "line.st.inuse": {
+   "zh": "占用",
+   "en": "In use",
+   "en_of": "7b81023b",
+   "de": "Belegt",
+   "de_of": "7b81023b"
+  },
+  "line.st.cantopen": {
+   "zh": "断开",
+   "en": "Disconnected",
+   "en_of": "28fb7ced",
+   "de": "Getrennt",
+   "de_of": "28fb7ced"
+  },
+  "line.st.noanswer": {
+   "zh": "没应答",
+   "en": "No answer",
+   "en_of": "b1326365",
+   "de": "Keine Antwort",
+   "de_of": "b1326365"
+  },
+  "line.st.notfixture": {
+   "zh": "非工装",
+   "en": "Not fixture",
+   "en_of": "c60904f3",
+   "de": "Kein Prüf-FW",
+   "de_of": "c60904f3"
+  },
+  "line.st.blank": {
+   "zh": "空片",
+   "en": "Blank chip",
+   "en_of": "dad786db",
+   "de": "Leerer Chip",
+   "de_of": "dad786db"
+  },
+  "line.st.oldfw": {
+   "zh": "版本旧",
+   "en": "Older version",
+   "en_of": "615f99e8",
+   "de": "Ältere Version",
+   "de_of": "615f99e8"
+  },
+  "line.st.newfw": {
+   "zh": "版本新",
+   "en": "Newer version",
+   "en_of": "d8589b36",
+   "de": "Neuere Version",
+   "de_of": "d8589b36"
+  },
+  "line.why.inuse": {
+   "zh": "控制口 {port} 被占着，打不开：{detail}。多半是别的程序正开着它（另一个 PortTool、串口监视器、Arduino IDE）。先关掉那个程序。这不是固件的问题，不用烧。",
+   "en": "The control port {port} is in use and will not open: {detail}. Most likely another program has it open (another PortTool, a serial monitor, the Arduino IDE). Close that program first. This is not a firmware problem; no need to flash.",
+   "en_of": "3ad0ecce",
+   "de": "Der Steuerport {port} ist belegt und lässt sich nicht öffnen: {detail}. Am ehesten hat ihn ein anderes Programm offen (ein anderes PortTool, ein serieller Monitor, die Arduino-IDE). Erst dieses Programm schließen. Das ist kein Firmware-Problem; nicht flashen.",
+   "de_of": "3ad0ecce"
+  },
+  "line.st.nocontrol": {
+   "zh": "无",
+   "en": "None",
+   "en_of": "72077749",
+   "de": "Keine",
+   "de_of": "72077749"
+  },
+  "html.test_instance": {
+   "zh": "测试实例",
+   "en": "Test instance",
+   "en_of": "b646d59d",
+   "de": "Testinstanz",
+   "de_of": "b646d59d"
+  },
+  "conn.addr_here": {
+   "zh": "面板地址（可以在手机或别的电脑上打开）：",
+   "en": "Panel address (open it on a phone or another computer):",
+   "en_of": "2b66f348",
+   "de": "Panel-Adresse (auf einem Handy oder einem anderen Rechner öffnen):",
+   "de_of": "2b66f348"
+  },
+  "conn.addr_lan": {
+   "zh": "（局域网）",
+   "en": "(LAN)",
+   "en_of": "eea59b3b",
+   "de": "(LAN)",
+   "de_of": "eea59b3b"
+  },
+  "conn.addr_nologin": {
+   "zh": "同一网络里的人都能打开面板、操作板子，没有登录。",
+   "en": "Anyone on this network can open the panel and operate the board; there is no login.",
+   "en_of": "3c367fd7",
+   "de": "Jeder in diesem Netzwerk kann das Panel öffnen und die Platine bedienen; es gibt keine Anmeldung.",
+   "de_of": "3c367fd7"
+  },
+  "go.match.skip.in_use_err": {
+   "zh": "占用，打不开（别的程序开着它）：{detail}",
+   "en": "In use, would not open (another program has it open): {detail}",
+   "en_of": "a834d1ae",
+   "de": "Belegt, ließ sich nicht öffnen (ein anderes Programm hat ihn offen): {detail}",
+   "de_of": "a834d1ae"
   }
  }
 }
