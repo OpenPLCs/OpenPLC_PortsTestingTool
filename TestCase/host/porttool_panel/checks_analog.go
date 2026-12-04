@@ -151,7 +151,7 @@ func checkAnalogCards(p *Page) {
 		check(strings.Contains(burnWhy, "模拟板"), "烧进板子 says why: the simulated board")
 	}
 
-	// 输出该点: the board outputs the point, the person types the meter; one point in effect at a time.
+	// 输出该点: the board outputs the point, the person types the meter; one point per channel in effect at a time.
 	check(strings.TrimSpace(p.L(`button[data-anaset="aout.cal1|0"]`).Text()) == "输出该点" &&
 		strings.Contains(cls(p, `button[data-anaset="aout.cal1|0"]`), "act"),
 		"the AO point button is 输出该点, in the per-row action colour (decision 151)")
@@ -159,8 +159,9 @@ func checkAnalogCards(p *Page) {
 		b := fmt.Sprintf(`button[data-anaset="aout.cal1|%d"]`, i)
 		p.L(b).Click()
 		anaWaitIdle(p)
-		check(p.L(b).Attr("data-active") == "1" && strings.Contains(cls(p, b), " on") && p.L(b).Enabled(),
-			fmt.Sprintf("point %d's 输出该点 shows it is in effect and can be pressed again", i+1))
+		check(p.L(b).Attr("data-active") == "1" && strings.Contains(cls(p, b), " on") && p.L(b).Enabled() &&
+			strings.TrimSpace(p.L(b).Text()) == "输出该点",
+			fmt.Sprintf("point %d's 输出该点 shows it is in effect by its colour, keeps its words and can be pressed again (decision 209)", i+1))
 		if i > 0 {
 			check(p.L(fmt.Sprintf(`button[data-anaset="aout.cal1|%d"]`, i-1)).AttrNil("data-active"), "and the previous point's button is released")
 		}
@@ -171,6 +172,29 @@ func checkAnalogCards(p *Page) {
 		check(p.L(fmt.Sprintf(`[data-anachan="aout.cal1"] tr[data-row="%d"]`, i)).Attr("data-done") == "1",
 			fmt.Sprintf("point %d with its meter reading is marked recorded", i+1))
 	}
+	// AO2 takes a point of its own while AO1's stays in effect: one session, both channels (decision 209).
+	p.L(`button[data-anaset="aout.cal2|1"]`).Click()
+	anaWaitIdle(p)
+	check(p.L(`button[data-anaset="aout.cal2|1"]`).Attr("data-active") == "1" && p.L(`button[data-anaset="aout.cal1|2"]`).Attr("data-active") == "1" &&
+		p.Eval("!!anaAoOn[1] && !!anaAoOn[2]").Truthy(),
+		"AO1 and AO2 each have a point in effect at the same time")
+	// A point in effect whose value is changed goes out again once the box is left.
+	before := strings.Count(p.L("#log").Text(), "pt.set aout mv=2:")
+	pt := p.L(`input[data-anapt="aout.cal2|1"]`)
+	was := pt.Value()
+	pt.Fill("12")
+	pt.Dispatch("change")
+	anaWaitIdle(p)
+	check(strings.Count(p.L("#log").Text(), "pt.set aout mv=2:") > before && p.L(`button[data-anaset="aout.cal2|1"]`).Attr("data-active") == "1",
+		"changing the value of AO2's point in effect sends it again, and it stays in effect")
+	p.L(`button[data-anaset="aout.cal2|1"]`).Click()
+	anaWaitIdle(p)
+	check(p.L(`button[data-anaset="aout.cal2|1"]`).AttrNil("data-active") && p.Eval("!anaAoOn[2] && !!anaAoOn[1]").Truthy() &&
+		p.L(`button[data-anaset="aout.cal1|2"]`).Attr("data-active") == "1",
+		"cancelling AO2's point leaves AO1's in effect")
+	pt.Fill(was)
+	pt.Dispatch("change")
+	p.Wait(200)
 	// Pressing the point in effect again cancels it: the channel goes back to 0 (decision 151).
 	p.L(`button[data-anaset="aout.cal1|2"]`).Click()
 	anaWaitIdle(p)
@@ -179,9 +203,12 @@ func checkAnalogCards(p *Page) {
 		"pressing the point in effect again cancels it: AO1 to 0, nothing in effect")
 	row := p.L(`[data-anachan="aout.cal1"] tr[data-row="1"]`).Text()
 	check(strings.Contains(row, "%"), "the error column fills in by itself", row)
-	// The error is marked against ±1 % FS for AO as for AI, as a reference only.
+	// The error is marked against ±1 % FS for AO as for AI, as a reference only;
+	// the column head only names the column, the block's hint says the rest (decision 209).
 	head := p.L(`[data-anachan="aout.cal1"] table.anapts tr`).First().Text()
-	check(strings.Contains(head, "±1 %") && strings.Contains(row, "✅"), "the AO error column is judged against ±1 % FS (10.10 mA: +0.5 %)", head+" | "+row)
+	hint := p.L(`[data-anablk="cal"] .hint`).First().Text()
+	check(strings.Contains(head, "误差（占满量程）") && !strings.Contains(head, "±1 %") && strings.Contains(hint, "±1 %") && strings.Contains(row, "✅"),
+		"the AO error column is judged against ±1 % FS (10.10 mA: +0.5 %), said in the hint, not in the column head", head+" | "+row)
 	got := p.L(`input[data-anagot="aout.cal1|2"]`)
 	got.Fill("19.70")
 	got.Dispatch("change")

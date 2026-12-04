@@ -9124,11 +9124,11 @@
    "de_of": "7d243a97"
   },
   "ana.col.err_ref": {
-   "zh": "误差（占满量程；±{tol} % 只作参考，超了也能存）",
-   "en": "Error (of full scale; ±{tol} % is for reference only, you can still save)",
-   "en_of": "6d9d5fc3",
-   "de": "Fehler (vom Endwert; ±{tol} % nur als Richtwert, Speichern bleibt möglich)",
-   "de_of": "6d9d5fc3"
+   "zh": "误差（占满量程）",
+   "en": "Error (of full scale)",
+   "en_of": "16c3c37c",
+   "de": "Fehler (vom Endwert)",
+   "de_of": "16c3c37c"
   },
   "full.crit": {
    "zh": "判据",
@@ -10817,13 +10817,6 @@
    "de": "Diesen Punkt ausgeben",
    "de_of": "8d766d13"
   },
-  "ana.cal.out_on": {
-   "zh": "输出中，再点回 0",
-   "en": "Outputting - press again for 0",
-   "en_of": "0d85f12d",
-   "de": "Gibt aus – erneut drücken für 0",
-   "de_of": "0d85f12d"
-  },
   "ana.blk_start": {
    "zh": "开始",
    "en": "Start",
@@ -10860,18 +10853,18 @@
    "de_of": "3f336578"
   },
   "ana.cal_hint_ai": {
-   "zh": "人工：点这一块的「开始」读数，把信号源调到某个点，点这一行的「记录该点」，取接着来的 8 帧读数平均当实测值，记过的行标绿。≥ 3 个点后点「拟合」。",
-   "en": "By hand: press 'Start' on this block, set the source to a point and press 'Record this point' on its row; the next 8 readings are averaged as the measured value and the row turns green. With ≥ 3 points press 'Fit'.",
-   "en_of": "4924d865",
-   "de": "Von Hand: in diesem Block „Start“ drücken, die Quelle auf einen Punkt stellen und in seiner Zeile „Diesen Punkt aufnehmen“ drücken; die nächsten 8 Messwerte werden gemittelt, die Zeile wird grün. Bei ≥ 3 Punkten „Anpassen“ drücken.",
-   "de_of": "4924d865"
+   "zh": "人工：点这一块的「开始」读数，把信号源调到某个点，点这一行的「记录该点」，取接着来的 8 帧读数平均当实测值，记过的行标绿。≥ 3 个点后点「拟合」。误差超过满量程的 ±1 % 标 ❌，只作参考，不影响拟合和保存。",
+   "en": "By hand: press 'Start' on this block, set the source to a point and press 'Record this point' on its row; the next 8 readings are averaged as the measured value and the row turns green. With ≥ 3 points press 'Fit'. An error beyond ±1 % of full scale is marked ❌ for reference only: fitting and saving are not held back.",
+   "en_of": "ea08998c",
+   "de": "Von Hand: in diesem Block „Start“ drücken, die Quelle auf einen Punkt stellen und in seiner Zeile „Diesen Punkt aufnehmen“ drücken; die nächsten 8 Messwerte werden gemittelt, die Zeile wird grün. Bei ≥ 3 Punkten „Anpassen“ drücken. Ein Fehler über ±1 % vom Endwert wird nur als Richtwert mit ❌ markiert: Anpassen und Speichern bleiben möglich.",
+   "de_of": "ea08998c"
   },
   "ana.cal_hint_ao": {
-   "zh": "人工：点这一行的「输出该点」，板子按标称输出这个点（同一时间只有一个点在输出，再点一次取消、回 0），把表上读到的填进实测值。≥ 3 个点后点「拟合」。",
-   "en": "By hand: press 'Output this point' on a row and the board outputs it (one point at a time; press again to cancel, back to 0); type the meter's reading as the measured value. With ≥ 3 points press 'Fit'.",
-   "en_of": "e9b238d7",
-   "de": "Von Hand: in einer Zeile „Diesen Punkt ausgeben“ drücken, die Platine gibt ihn aus (immer nur ein Punkt; erneut drücken bricht ab, zurück auf 0); den Messgerätewert als Messwert eintragen. Bei ≥ 3 Punkten „Anpassen“ drücken.",
-   "de_of": "e9b238d7"
+   "zh": "人工：点这一行的「输出该点」，板子按标称输出这个点，按钮变色；再点一次取消、回 0。每路同一时间一个点，AO1、AO2 可以同时输出；改了点的值，离开输入框后输出跟着变。把表上读到的填进实测值，≥ 3 个点后点「拟合」。误差超过满量程的 ±1 % 标 ❌，只作参考，不影响拟合和保存。",
+   "en": "By hand: press 'Output this point' on a row and the board outputs it; the button changes colour, and pressing it again cancels, back to 0. One point per channel at a time, AO1 and AO2 can both be on; change a point's value and the output follows once you leave the box. Type the meter's reading as the measured value; with ≥ 3 points press 'Fit'. An error beyond ±1 % of full scale is marked ❌ for reference only: fitting and saving are not held back.",
+   "en_of": "9ad8a6a5",
+   "de": "Von Hand: In einer Zeile „Diesen Punkt ausgeben“ drücken, die Platine gibt ihn aus; die Schaltfläche wechselt die Farbe, erneutes Drücken bricht ab, zurück auf 0. Je Kanal ein Punkt zur Zeit, AO1 und AO2 können gleichzeitig ausgeben; wird der Wert eines Punkts geändert, folgt der Ausgang beim Verlassen des Felds. Den Messgerätewert als Messwert eintragen; ab ≥ 3 Punkten „Anpassen“ drücken. Ein Fehler über ±1 % vom Endwert wird nur als Richtwert mit ❌ markiert: Anpassen und Speichern bleiben möglich.",
+   "de_of": "9ad8a6a5"
   },
   "ana.meas_hint_ai": {
    "zh": "点这一块的「开始」才读，开始时读板上 k、b。两路都测：用万用表量 AI 端子上的实际值，填进来，随时可改，误差和对错当场算（每路 ±1 % 满量程）；点「停止」或离开这一页时两路记结果。",

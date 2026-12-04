@@ -6,7 +6,7 @@
 
 const ANA_ROWS = 6;     // point-table rows; empty ones are not points (decision 117)
 
-let anaActive = {};     // "cal" -> the AO point being output: "<item id>|<row>"
+let anaActive = {};     // "cal<ch>" -> that AO channel's point being output: "<item id>|<row>"
 let anaCalRow = {};     // cal item id -> [{raw, want}] per table row
 let anaTyped = {};      // "<item id>|<row>" -> a meter reading typed by the person
 let anaMeas = {};       // AO output item id -> {actual}: the meter reading typed
@@ -171,13 +171,14 @@ function AnaCalChan({ it, info }) {
     if (ao) { const t = Number(anaTyped[key]); if (anaTyped[key] !== undefined && anaTyped[key] !== "" && isFinite(t)) { meas = t; } }
     // Reference only: marked against ±1 % FS, never blocks 存到本地.
     const errOk = v !== null && meas !== null ? Math.abs((meas - v) / c.fs * 100) <= CAL_REF_TOL_PCT : null;
-    // AI: takes the calibration block's reading; AO: outputs this point, one at
-    // a time, and pressing the point in effect again cancels it (decision 151).
-    const active = ao && anaActive.cal === key;
+    // AI: takes the calibration block's reading; AO: outputs this point, one per
+    // channel at a time, both channels at once if wanted; pressing the point in
+    // effect again cancels it (decisions 151, 209).
+    const active = ao && anaActive["cal" + it.channel] === key;
     // A row with a measured value is a recorded point (decision 151).
     return html`<tr data-row=${i} class=${meas !== null ? "done" : undefined} data-done=${meas !== null ? "1" : undefined}>
       <td><${MemoInput} mkey=${"pt|" + key} get=${() => (v === null ? "" : String(v))} set=${x => anaPtSet(it, i, x)}
-        onGood=${() => renderRight()} cls="pt" data-anapt=${key} disabled=${busy}/></td>
+        onGood=${x => anaPtChanged(it, i, x)} cls="pt" data-anapt=${key} disabled=${busy}/></td>
       <td>${!ao && meas !== null ? html`<b class="gotval">${anaFmt(meas, u)}</b>` : null}${ao ? html`<${MemoInput} mkey=${"met|" + key}
         get=${() => anaTyped[key]} set=${x => { anaTyped[key] = x; }} onGood=${() => renderRight()}
         cls="pt" data-anagot=${key} type="text" inputMode="decimal" disabled=${busy}/>` : null}</td>
@@ -185,7 +186,7 @@ function AnaCalChan({ it, info }) {
       <td><button class=${active ? "act on" : "act"} data-anaset=${key} data-active=${active ? "1" : undefined}
         title=${!ao && !anaAiOn("cal") ? T("ana.cal_need_read") : undefined}
         disabled=${v === null || busy || (ao ? libRunning() && !rdLive("aout") : !anaAiOn("cal"))}
-        onClick=${() => (active ? anaCalCancel(it) : anaCalSet(it, i, v))}>${active ? T("ana.cal.out_on") : act}</button></td>
+        onClick=${() => (active ? anaCalCancel(it) : anaCalSet(it, i, v))}>${act}</button></td>
     </tr>`;
   };
   const res = anaRes[it.id];
@@ -193,7 +194,7 @@ function AnaCalChan({ it, info }) {
     <div class="row"><b>${anaChannel(it)}</b></div>
     <div class="hint">${anaRangeName(c.range) + " (" + c.unit + ")"}</div>
     <table class="gtab anapts"><tbody>
-      <tr>${[T("ana.col.pt", { u }), T(ao ? "ana.col.measured_ao" : "ana.col.measured_ai"), T("ana.col.err_ref", { tol: CAL_REF_TOL_PCT }), act]
+      <tr>${[T("ana.col.pt", { u }), T(ao ? "ana.col.measured_ao" : "ana.col.measured_ai"), T("ana.col.err_ref"), act]
         .map(h => html`<th>${h}</th>`)}</tr>
       ${pts.map(row)}
     </tbody></table>
@@ -225,7 +226,7 @@ function anaErrText(got, want, fs) {
 async function anaCalSet(it, i, v) {
   if (memoBlocked()) { return; }
   const n = it.channel, key = it.id + "|" + i;
-  if (it.port === "aout") { anaActive.cal = key; }
+  if (it.port === "aout") { anaActive["cal" + n] = key; }
   anaCardBusy = key; renderRight();
   try {
     const rows = anaCalRow[it.id] = anaCalRow[it.id] || [];
@@ -236,7 +237,13 @@ async function anaCalSet(it, i, v) {
     } else {
       if (rdLive("aout")) { await rdEnd("aout"); }
       const c = anaInfo(it), mv = anaAoMV(v, c);
-      if (!(reads.aout && anaAoOn[n])) { await run("pt.start aout ch=" + n + " mv=" + n + ":" + mv + " period=500"); anaAoOn[n] = true; }
+      // One session carries both channels, the other one at 0 until its own
+      // point is pressed: starting a session for one channel alone would drop
+      // the other (decision 209).
+      if (!(reads.aout && (anaAoOn[1] || anaAoOn[2]))) {
+        await run("pt.start aout ch=1,2 mv=" + [1, 2].map(ch => ch + ":" + (ch === n ? mv : 0)).join(",") + " period=500");
+      }
+      anaAoOn[n] = true;
       await run("pt.set aout mv=" + n + ":" + mv);
       await waitForNewFrames("aout", 2, 5000);
       const f = (reads.aout || {}).fields || {};
@@ -249,7 +256,18 @@ async function anaCalSet(it, i, v) {
     renderRight();
   }
 }
-let anaAoOn = {};   // AO channel -> its session was started by the card
+let anaAoOn = {};   // AO channel -> the card has a point in effect on it
+
+// A point's value was changed and left: the table redraws, and a point that is
+// being output goes out again at the new value (decision 209).
+function anaPtChanged(it, i, x) {
+  const v = Number(x);
+  if (it.port === "aout" && anaActive["cal" + it.channel] === it.id + "|" + i && x !== "" && isFinite(v)) {
+    anaCalSet(it, i, v);
+    return;
+  }
+  renderRight();
+}
 
 // AO: the point in effect pressed again goes back to 0 (decision 151).
 async function anaCalCancel(it) {
@@ -260,9 +278,10 @@ async function anaCalCancel(it) {
 async function anaAoOff(n) {
   if (!anaAoOn[n]) { return; }
   await run("pt.set aout mv=" + n + ":0");
-  await run("pt.stop aout");
   anaAoOn[n] = false;
-  if (anaActive.cal && anaActive.cal.startsWith("aout.cal" + n + "|")) { anaActive.cal = ""; }
+  anaActive["cal" + n] = "";
+  // The session ends with its last channel.
+  if (!anaAoOn[1] && !anaAoOn[2]) { await run("pt.stop aout"); }
 }
 
 // The points the fit gets: AI the reading as nominal and the point as the
