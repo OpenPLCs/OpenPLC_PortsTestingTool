@@ -12,8 +12,6 @@ stubs/knx_stub.c
 stubs/lwip_stub.c
 stubs/usb_stub.c
 stubs/lse_stub.c
-# TEMPORARY, pt.aodiag
-stubs/aodiag_stub.c
 # The real indicator driver, not a stub: it proves pt.run led.blink drives the pin it claims to.
 $BOOT/TestCase/common/port_led.c
 $BOOT/TestCase/porttool/porttool_cmd.c
@@ -37,5 +35,3 @@ $BOOT/TestCase/porttool/porttool_sdfile.c
 $BOOT/TestCase/porttool/porttool_sdram.c
 $BOOT/TestCase/porttool/porttool_age.c
 $BOOT/TestCase/porttool/porttool_agebg.c
-# TEMPORARY, pt.aodiag
-$BOOT/TestCase/porttool/porttool_aodiag.c
