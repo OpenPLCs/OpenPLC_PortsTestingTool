@@ -93,7 +93,9 @@ func samplePlan(name string) map[string]any {
 	}
 }
 
-// No plan tab (decision 102); the criteria selector stays.
+// No plan tab (decision 102). The criteria are still shown: since decision 241
+// the top bar's "?" names the plan in use (data-critplan) instead of a selector;
+// the plan itself is chosen in the test template.
 func TestPageHasCriteriaSelectorAndNoPlanTab(t *testing.T) {
 	srv, _ := planPanel(t, plainBoard)
 	resp, err := srv.Client().Get(srv.URL + "/")
@@ -109,8 +111,8 @@ func TestPageHasCriteriaSelectorAndNoPlanTab(t *testing.T) {
 	}
 	defer js.Body.Close()
 	jsBody, _ := io.ReadAll(js.Body)
-	if !strings.Contains(string(jsBody), `id="critplan"`) {
-		t.Error("the served page has no criteria selector")
+	if !strings.Contains(string(jsBody), `data-critplan=`) {
+		t.Error("the served page does not say which criteria it judges by")
 	}
 	for _, gone := range []string{`data-tab="plan"`, `id="planbody"`} {
 		if strings.Contains(string(body), gone) {
