@@ -70,7 +70,7 @@ const FIELD_CN = tr({
   dropped: "field.dropped", chars: "field.chars", bad: "field.bad", mismatch: "field.mismatch",
   w_avg: "field.w_avg", d_avg: "field.d_avg", quiet_ms: "field.quiet_ms",
   ip: "field.ip", link: "field.link", conn: "field.conn", port: "field.port",
-  rx_bytes: "field.rx_bytes", tx_bytes: "field.tx_bytes", kbps: "field.kbps",
+  rx_bytes: "field.rx_bytes", tx_bytes: "field.tx_bytes", kbps: "field.kbps", loop_hz: "field.loop_hz", eth_wait_max_us: "field.eth_wait_max_us",
   state: "field.state", enum: "field.enum", busy: "field.busy", follows: "field.follows", offset: "field.offset",
   base: "field.base", words_each: "field.words_each", bad_pattern: "field.bad_pattern", mib: "field.mib", v2x: "field.v2x",
   dir_low: "field.dir_low", tx_low: "field.tx_low", dir_high: "field.dir_high", tx_high: "field.tx_high",

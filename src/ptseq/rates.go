@@ -37,6 +37,13 @@ func setRate(att *ptreport.Attempt, name string, first, last ptproto.Frame, coun
 	att.SetExtra(name, strconv.FormatUint(ptrate.Kbit(b1-b0, dt), 10))
 }
 
+// sameCounter: b still carries a's value of counter, so nothing has moved yet.
+func sameCounter(a, b ptproto.Frame, counter string) bool {
+	x, ok1 := frameUint(a, counter)
+	y, ok2 := frameUint(b, counter)
+	return ok1 && ok2 && x == y
+}
+
 // setSweepRates is MB/s of the sweep's writes and reads: patterns x words x 4
 // bytes over write_ms / verify_ms.
 func setSweepRates(att *ptreport.Attempt, look ptcheck.Lookup) {

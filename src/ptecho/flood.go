@@ -25,10 +25,20 @@ type FloodOptions struct {
 
 // Flood sizes for each link: usb's ring is 2048 bytes and its packets 63, eth
 // is flow-controlled by TCP. See porttool_usb.c / porttool_eth.c in $BOOT.
+//
+// eth: the rate is at most InFlight / round trip, so InFlight is sized to the
+// fixture's TCP window (44 segments, 64240 bytes, from fixture 0.19.0): with
+// 16384 the echo topped out near 2 MB/s while the board can mirror about
+// 10 MB/s each way (decision 254). An older fixture with a smaller window is
+// still correct - TCP holds the excess on the PC side.
 var (
 	FloodUSB = FloodOptions{PacketSize: 63, InFlight: 1024}
-	FloodTCP = FloodOptions{PacketSize: 1024, InFlight: 16384}
+	FloodTCP = FloodOptions{PacketSize: 1024, InFlight: 60 * 1024}
 )
+
+// floodTick wakes a sender that waits for room, so the stall check runs even
+// when nothing comes back.
+const floodTick = 50 * time.Millisecond
 
 // floodHeader is "#<seq> <t_us>"; the rest of a packet is padding.
 const floodHeader = 1 + 10 + 1 + 12
@@ -151,6 +161,25 @@ func (f *flood) halt() {
 
 func (f *flood) send(p *Peer) {
 	defer close(f.done)
+	// Waiting for room is woken by take (bytes came back) and by this ticker
+	// (for the stall check), not by polling: a 1 ms sleep is 1-16 ms on
+	// Windows, which alone capped the echo rate.
+	tick := time.NewTicker(floodTick)
+	defer tick.Stop()
+	quit := make(chan struct{})
+	defer close(quit)
+	go func() {
+		for {
+			select {
+			case <-tick.C:
+				f.mu.Lock()
+				f.cond.Broadcast()
+				f.mu.Unlock()
+			case <-quit:
+				return
+			}
+		}
+	}()
 	pkt := make([]byte, f.opt.PacketSize)
 	for {
 		f.mu.Lock()
@@ -159,9 +188,7 @@ func (f *flood) send(p *Peer) {
 				f.written = f.txBytes - f.rxBytes
 				break
 			}
-			f.mu.Unlock()
-			time.Sleep(time.Millisecond)
-			f.mu.Lock()
+			f.cond.Wait()
 		}
 		if f.stopping {
 			f.mu.Unlock()
@@ -203,6 +230,7 @@ func (f *flood) take(b []byte) {
 	}
 	f.rxBytes += uint64(len(b))
 	f.lastRx = now
+	f.cond.Broadcast()
 	for _, c := range b {
 		if c != '\n' {
 			if len(f.line) <= f.opt.PacketSize {

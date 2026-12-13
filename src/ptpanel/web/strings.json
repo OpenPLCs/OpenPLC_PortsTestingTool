@@ -632,6 +632,20 @@
    "de": "Gesamtrate (Empfang + Senden)",
    "de_of": "a644edbf"
   },
+  "field.loop_hz": {
+   "zh": "主循环每秒圈数",
+   "en": "Main loop passes per second",
+   "en_of": "0a0d9110",
+   "de": "Hauptschleife: Durchläufe pro Sekunde",
+   "de_of": "0a0d9110"
+  },
+  "field.eth_wait_max_us": {
+   "zh": "最长多久没处理网口（微秒，超过 4000 网口满速时会丢包）",
+   "en": "Longest time Ethernet went unserviced (µs; above 4000, Ethernet at full speed loses frames)",
+   "en_of": "8d5d49f3",
+   "de": "Längste Zeit ohne Ethernet-Bearbeitung (µs; über 4000 verliert Ethernet bei voller Geschwindigkeit Pakete)",
+   "de_of": "8d5d49f3"
+  },
   "field.lec": {
    "zh": "最后一次错误码",
    "en": "Last error code",

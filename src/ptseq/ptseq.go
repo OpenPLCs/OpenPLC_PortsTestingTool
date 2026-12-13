@@ -425,7 +425,25 @@ func (r *Runner) doSession(step ptplan.Step, timeout time.Duration, att *ptrepor
 
 	want := step.FrameCount()
 	var first, last ptproto.Frame
+	// rateFrom: the last frame before the measured counter moved. A fresh
+	// board can spend most of a step waiting for DHCP and the PC's connect;
+	// timing from the step's first frame counted that wait as transfer time
+	// (0.52 MB/s reported for a link running at 4.7, 2026-12-13).
+	var rateFrom ptproto.Frame
+	rateCounter := ""
+	switch {
+	case sink:
+		rateCounter = "rx_bytes"
+	case source:
+		rateCounter = "tx_bytes"
+	}
 	got := 0
+	// countFrom: frames that arrived before this moment are not counted. Set
+	// when the peers come up: opening one can block for seconds (a TCP connect
+	// to a board fresh from reset), and the frames queued meanwhile would
+	// otherwise fill the count at once - a download step ended with 1460 bytes
+	// moved (2026-12-13).
+	var countFrom time.Time
 	linkGone := false
 
 	watching := r.Watch != nil
@@ -460,8 +478,13 @@ collect:
 			last = ev.Frame
 			if got == 0 {
 				first = ev.Frame
+				rateFrom = ev.Frame
+			} else if rateCounter != "" && sameCounter(first, ev.Frame, rateCounter) {
+				rateFrom = ev.Frame
 			}
-			got++
+			if !ev.At.Before(countFrom) {
+				got++
+			}
 			att.Raw = append(att.Raw, ev.Line)
 			r.answerEcho(ev.Frame, att)
 
@@ -483,6 +506,7 @@ collect:
 				// Frames before the peer existed went unanswered; restart the
 				// count so the link, not this program's start-up, is judged.
 				got = 0
+				countFrom = time.Now() // the clock ev.At is read from, not r.now()
 			}
 			if watching {
 				peers = pending.rearmDead(peers, att)
@@ -512,9 +536,9 @@ collect:
 	pushStops = nil
 	switch {
 	case sink:
-		setRate(att, RateDown, first, last, "rx_bytes")
+		setRate(att, RateDown, rateFrom, last, "rx_bytes")
 	case source:
-		setRate(att, RateUp, first, last, "tx_bytes")
+		setRate(att, RateUp, rateFrom, last, "tx_bytes")
 	}
 	var flooded [][2]string
 	for _, p := range peers {

@@ -21,8 +21,10 @@ typedef int8_t   err_t;
 
 #define TCP_WRITE_FLAG_COPY 0x01
 
-/* lwIP's default, 4 * TCP_MSS with the board's TCP_MSS of 1460. */
-#define TCP_WND 5840
+/* The board's (lwipopts.h, decision 254): a 44-segment window; source mode
+ * writes one segment at a time. */
+#define TCP_MSS 1460
+#define TCP_WND 64240
 
 /* Network byte order, like the real one. */
 typedef struct { uint32_t addr; } ip4_addr_t;
