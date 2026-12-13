@@ -1,7 +1,7 @@
 package ptpanel
 
 // AI / AO items: range registration per board, the calibration walk's fit and
-// its explicit 存到本地, and the board's own k, b (pt.cal) that ptlib judges
+// its explicit 暂存, and the board's own k, b (pt.cal) that ptlib judges
 // the read / output items with. PORTTOOL-FLOW.md C.3.2, C.3.6.
 
 import (
@@ -148,7 +148,7 @@ type chanInfo struct {
 
 // handleAnalog is what an AI / AO card shows besides its own walk: the
 // board's registered ranges, the local archive, the board's own k, b, and
-// why 存到本地 / 烧进板子 cannot be used right now.
+// why 暂存 / 烧进板子 cannot be used right now.
 func (s *Server) handleAnalog(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.analogState())
 }
@@ -349,7 +349,7 @@ func (s *Server) handleAnalogFit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-// handleCalStore is 存到本地: the walk is refitted here, so what is archived
+// handleCalStore is 暂存: the walk is refitted here, so what is archived
 // is what this server computes, then filed by the board's UID with its range
 // (decision 97). Refused on the simulated board and without a usable fit.
 func (s *Server) handleCalStore(w http.ResponseWriter, r *http.Request) {

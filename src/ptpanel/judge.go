@@ -148,6 +148,7 @@ func (s *Server) handleUID(w http.ResponseWriter, r *http.Request) {
 		s.uid = uid
 	}
 	s.mu.Unlock()
+	s.Ports.ForBoard(uid)
 	writeJSON(w, 200, map[string]any{"uid": uid})
 }
 
@@ -157,10 +158,8 @@ func uidOf(b *ptboard.Board) (string, error) {
 	if err != nil {
 		return "", msgError{m("go.uid.no_answer", "detail", err)}
 	}
-	for _, l := range lines {
-		if uid, ok := ptproto.Get(ptproto.Fields(l), "uid"); ok {
-			return uid, nil
-		}
+	if id, ok := ptproto.FindID(lines); ok {
+		return id.UID, nil
 	}
 	return "", msgError{m("go.uid.missing")}
 }

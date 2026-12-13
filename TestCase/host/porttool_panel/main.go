@@ -40,6 +40,7 @@ import (
 	cdpruntime "github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 
+	"PortTool/src/ptpanel"
 	"PortTool/tools/localcfg"
 )
 
@@ -164,15 +165,11 @@ func panelExe() string {
 	if wsl != "" {
 		p = filepath.Join(repo, "Output", "bin", "linux", "PortTool")
 	} else {
-		plat := goruntime.GOOS
-		if plat == "darwin" && goruntime.GOARCH == "arm64" {
-			plat = "darwin-arm64"
-		}
 		name := "PortTool"
 		if goruntime.GOOS == "windows" {
 			name += ".exe"
 		}
-		p = filepath.Join(repo, "Output", "bin", plat, name)
+		p = filepath.Join(localcfg.BinDir(repo, ""), name)
 	}
 	if _, err := os.Stat(p); err != nil {
 		Fail(fmt.Sprintf("no PortTool at %s - run start.sh tool", p))
@@ -181,13 +178,16 @@ func panelExe() string {
 	return p
 }
 
-var addrRe = regexp.MustCompile(`http://(127\.0\.0\.1:\d+)`)
-
 // startPanel starts the panel and reads its address from its output. Output
 // goes to a file, not a pipe: an unread pipe fills and blocks the panel.
 // panelDataDir is the throwaway folder PortTool keeps its state in during the
 // test, set in run(); never the delivered Output/bin folder (decision 214).
 var panelDataDir string
+
+// panelExtraEnv is extra environment for the next startPanel; the ST-Link-first
+// flow check (checks_stflow.go) sets PORTTOOL_FAKE_STLINK here so the test
+// instance presents fake probes without any real hardware (decision 218).
+var panelExtraEnv []string
 
 func startPanel(exe string) (*exec.Cmd, string, string) {
 	logPath := filepath.Join(os.TempDir(), "porttool_panel_test.log")
@@ -213,6 +213,9 @@ func startPanel(exe string) (*exec.Cmd, string, string) {
 	if wsl != "" {
 		cmd = exec.Command("wsl", append([]string{"-d", wsl, "--cd", filepath.Dir(exe), "./" + filepath.Base(exe)}, args...)...)
 	}
+	if len(panelExtraEnv) > 0 {
+		cmd.Env = append(os.Environ(), panelExtraEnv...)
+	}
 	cmd.Dir = filepath.Dir(exe)
 	cmd.Stdout, cmd.Stderr = fh, fh
 	if err := cmd.Start(); err != nil {
@@ -231,10 +234,10 @@ func startPanel(exe string) (*exec.Cmd, string, string) {
 		default:
 		}
 		b, _ := os.ReadFile(logPath)
-		if m := addrRe.FindSubmatch(b); m != nil {
+		if a, ok := ptpanel.LocalAddr(b); ok {
 			panelExited[cmd] = exited
-			fmt.Printf("  panel address  http://%s\n", string(m[1]))
-			return cmd, "http://" + string(m[1]), logPath
+			fmt.Printf("  panel address  http://%s\n", a)
+			return cmd, "http://" + a, logPath
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
@@ -334,10 +337,13 @@ func chromePath() string {
 	return p
 }
 
+// The test browser's window.
+const benchW, benchH = 1600, 900
+
 // newBrowser starts Chrome with a throwaway profile; stop ends it and its children.
 func newBrowser(show bool) (*Page, func()) {
 	opts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	opts = append(opts, chromedp.ExecPath(chromePath()), chromedp.WindowSize(1280, 720))
+	opts = append(opts, chromedp.ExecPath(chromePath()), chromedp.WindowSize(benchW, benchH))
 	if show {
 		opts = append(opts, chromedp.Flag("headless", false))
 	}
@@ -354,8 +360,9 @@ func newBrowser(show bool) (*Page, func()) {
 		Fail(msg)
 		addFailure(tag)
 	})
-	// Playwright's default viewport; the layout checks compare column positions.
-	if err := chromedp.Run(ctx, emulation.SetDeviceMetricsOverride(1280, 720, 1, false)); err != nil {
+	// A bench monitor: wide enough for all four R&D columns, so the log column is
+	// open (it folds below 1400 px, decision 217; checkLogFold tries narrower).
+	if err := chromedp.Run(ctx, emulation.SetDeviceMetricsOverride(benchW, benchH, 1, false)); err != nil {
 		Fail("Chrome did not start: " + err.Error())
 		os.Exit(2)
 	}
@@ -434,7 +441,7 @@ func run() int {
 		return 0
 	}
 	for _, n := range strings.Split(only, ",") {
-		if n != "" && !slices.ContainsFunc(checkGroups("sim"), func(g checkGroup) bool { return g.name == n }) {
+		if n != "" && n != "stflow" && n != "world" && !slices.ContainsFunc(checkGroups("sim"), func(g checkGroup) bool { return g.name == n }) {
 			fmt.Fprintln(os.Stderr, "no check group "+n+" - --only list shows them")
 			return 2
 		}
@@ -520,6 +527,17 @@ func run() int {
 
 	if only == "" {
 		checkConfigsSurviveRestart(exe)
+	}
+	// The ST-Link-first flow needs its own panel with a fake probe source (it is
+	// not a shared-panel group); native only, since the fake env does not reach a
+	// wsl child (decision 218).
+	if onlyWants("stflow") && wsl == "" {
+		checkStflow(page, exe)
+	}
+	// The simulated world (decision 229): power, ST-Links, firmware and the KNX
+	// bus changed under a running panel, as on the bench. Its own panel too.
+	if onlyWants("world") && wsl == "" {
+		checkWorld(page, exe)
 	}
 
 	Section("result")

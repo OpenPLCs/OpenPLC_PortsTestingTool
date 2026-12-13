@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,8 +9,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-
-	"PortTool/src/stlink"
 )
 
 // The fixture image is the bootloader project built with one extra symbol and
@@ -37,16 +34,6 @@ var knownWarnings = []string{"LOAD segment with RWX permissions"}
 
 func fixtureDir() string { return filepath.Join(repo, "Output", "fixture") }
 
-func cubePlug() string {
-	switch runtime.GOOS {
-	case "windows":
-		return "win32"
-	case "darwin":
-		return "macos64"
-	}
-	return "linux64"
-}
-
 func cubeIDEExe(cfg map[string]string) string {
 	if cfg["CUBEIDE"] == "" {
 		return ""
@@ -56,24 +43,6 @@ func cubeIDEExe(cfg map[string]string) string {
 		name = "stm32cubeidec.exe"
 	}
 	return filepath.Join(cfg["CUBEIDE"], "STM32CubeIDE", name)
-}
-
-// programmerCLI: the one inside CubeIDE's versioned plugin (newest wins), else
-// a standalone STM32CubeProgrammer where stlink.Find looks.
-func programmerCLI(cfg map[string]string) string {
-	if cfg["CUBEIDE"] != "" {
-		name := "STM32_Programmer_CLI"
-		if runtime.GOOS == "windows" {
-			name += ".exe"
-		}
-		pat := filepath.Join(cfg["CUBEIDE"], "STM32CubeIDE", "plugins",
-			"com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer."+cubePlug()+"_*", "tools", "bin", name)
-		if hit := newest(pat); hit != "" {
-			return hit
-		}
-	}
-	p, _ := stlink.Find()
-	return p
 }
 
 func buildFixture() error {
@@ -256,37 +225,5 @@ func keepImages(project string) error {
 	product(filepath.Join(dst, "VERSION"))
 	// No size limit: ST-Link writes it whole, IAP never carries it.
 	ok("fixture firmware " + v)
-	return nil
-}
-
-// flash writes the last fixture build to the board over SWD.
-func flash() error {
-	cfg := loadLocal()
-	elf := filepath.Join(fixtureDir(), "OpenPLC_BootLoader.elf")
-	cli := programmerCLI(cfg)
-	if err := require("flash the fixture firmware",
-		need{"STM32_Programmer_CLI", cli, "from CUBEIDE in tools/local.json, or a standalone STM32CubeProgrammer"},
-		need{"fixture image", elf, "Output/fixture/OpenPLC_BootLoader.elf - build the fixture firmware first"}); err != nil {
-		return err
-	}
-	section("flash over SWD")
-	stlink.CLI = cli
-	probes, err := stlink.ListProbes()
-	if err != nil {
-		return fmt.Errorf("could not ask STM32_Programmer_CLI for ST-Links: %v", err)
-	}
-	if len(probes) == 0 {
-		return fmt.Errorf("no ST-Link is connected - plug it in (and power the board), then flash again")
-	}
-	fmt.Println("  " + elf)
-	cmd := exec.Command(cli, "-c", "port=SWD", "mode=UR", "-d", elf, "-v", "-rst")
-	var buf bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &buf, &buf
-	err = cmd.Run()
-	os.Stdout.Write(buf.Bytes())
-	if err != nil {
-		return fmt.Errorf("flashing failed (see above) - ST-Link plugged in? board powered? SWD wires firm?")
-	}
-	ok("flashed; the board has restarted")
 	return nil
 }

@@ -132,14 +132,15 @@ function anaKbOpts(ch) {
 // The channel's range block (decision 136): in R&D with the range picker (it
 // is the per-UID registration, decision 102), elsewhere a read-only summary
 // that opens to the same block.
-function AnaRangeRow({ it, v }) {
+function AnaRangeRow({ it, v, open }) {
   const c = anaInfo(it), ch = anaChannel(it);
   if (v !== "rd") { return html`<${RngSummary} ch=${ch} c=${c} opts=${anaKbOpts(ch)}/>`; }
-  return html`<${RngBlock} ch=${ch} c=${c} opts=${anaKbOpts(ch)} select=${html`<${AnaRangeSelect} it=${it}/>`}/>`;
+  // The R&D card's blocks open together from the 公式说明 beside the title (decision 231).
+  return html`<${RngBlock} ch=${ch} c=${c} opts=${Object.assign(anaKbOpts(ch), { oneToggle: true, open: !!open })} select=${html`<${AnaRangeSelect} it=${it}/>`}/>`;
 }
 
-// Whether this board's ranges were registered or are the default.
-const AnaRangeHint = () => html`<div class="hint">${T(anaState.registered ? "ana.range_registered" : "ana.range_default", { uid: anaState.uid || "-" })}</div>`;
+// Whether this board's ranges were registered or are the default (decision 216: a "?").
+const AnaRangeHint = () => Help(T(anaState.registered ? "ana.range_registered" : "ana.range_default", { uid: anaState.uid || "-" }));
 
 // The range picker: changing it registers the range for this board's UID.
 // Preact, so a redraw while it is open leaves it open (decision 207).
@@ -176,12 +177,10 @@ function AnaParams({ it, v, locked }) {
   // Checked as typed; a bad list stays red and is neither kept nor sent (memo.js).
   const good = x => { if (cfg) { cfgSetPoints(v, it, anaParse(x)); return; } anaRedraw(); };
   return html`<div>
-    <${AnaRangeRow} it=${it} v=${v}/>
-    ${v === "rd" ? html`<${AnaRangeHint}/>` : null}
+    <div class="row" style="margin:0"><${AnaRangeRow} it=${it} v=${v}/>${v === "rd" ? html`<${AnaRangeHint}/>` : null}</div>
     <label>${T(anaIsCal(it) ? "ana.cal_points" : "ana.test_points", { unit: c.unit }) + " "}<${MemoInput} mkey=${"pts|" + it.id}
-      get=${() => anaPointsText(it, v)} set=${x => { if (!cfg) { anaPtsText[it.id] = x; } }} onGood=${good}
-      data-ana-points=${it.id} style="width:200px" disabled=${locked}/></label>
-    <div class="hint">${T("ana.points_rule")}</div>
+      get=${() => anaPointsText(it, v)} set=${x => { if (!cfg) { anaPtsText[it.id] = x; } }} onGood=${good} cls="wide"
+      data-ana-points=${it.id} style="width:200px" disabled=${locked}/>${Help(T("ana.points_rule"))}</label>
     ${anaIsCal(it) ? null : html`<${AnaOverlapNote} it=${it} v=${v}/>`}
   </div>`;
 }
@@ -214,7 +213,7 @@ function AnaResult({ it }) {
     ${r && r.note ? html`<div class=${"msg" + (r.bad ? " bad" : "")}>${r.note}</div>` : null}
     ${r && r.rows && r.rows.length ? anaCalTable(r, c) : null}
     ${r && r.fit ? html`<${AnaFitBox} f=${r.fit}/>` : null}
-    ${!r || (!r.rows && !r.note) ? html`<div class="hint">${T("ana.cal_empty")}</div>` : null}
+    ${!r || (!r.rows && !r.note) ? html`<div class="sub emptynote">—${Help(T("ana.cal_empty"))}</div>` : null}
     <${AnaCalLines} it=${it}/>
     <${AnaButtons} it=${it}/>
   </div>`;
@@ -247,7 +246,7 @@ function AnaFitBox({ f }) {
 // (GET /api/lib: states[id].analog, PORTTOOL-FLOW.md C.3.6).
 function AnaReadBox({ it }) {
   const st = typeof libState === "function" ? libState(it.id) : null;
-  if (!st) { return html`<div><div class="hint">${T("ana.read_empty")}</div></div>`; }
+  if (!st) { return html`<div><div class="sub emptynote">—${Help(T("ana.read_empty"))}</div></div>`; }
   if (st.code === "not_calibrated") {
     return html`<div><div class="msg bad" data-ana-verdict="uncalibrated">${T("ana.not_calibrated_run", { why: st.detail || "" })}</div></div>`;
   }
@@ -284,7 +283,7 @@ function AnaReadBox({ it }) {
   </div>`;
 }
 
-// 存到本地 and 烧进板子: always shown, disabled with the reason (decision 97, C.3.2).
+// 暂存 and 烧进板子: always shown, disabled with the reason (decision 97, C.3.2).
 function AnaButtons({ it }) {
   const ch = anaChannel(it);
   const r = anaRes[it.id];

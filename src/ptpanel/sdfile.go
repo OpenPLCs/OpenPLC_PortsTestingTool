@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"PortTool/src/ptrate"
 	"PortTool/src/ptboard"
 	"PortTool/src/ptsdfile"
 	"PortTool/src/serialx"
@@ -181,14 +182,10 @@ func (s *Server) handleSDPut(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 200, sdfErr(err))
 		return
 	}
-	kbps := 0.0
-	if sec := res.Elapsed.Seconds(); sec > 0 {
-		kbps = float64(res.Bytes) / 1024 / sec
-	}
 	s.say(m("go.sdf.put_done", "name", name, "bytes", res.Bytes, "ok", res.OK()))
 	writeJSON(w, 200, map[string]any{"ok": res.OK(), "bytes": res.Bytes, "wrote": res.Wrote,
 		"want_crc": fmt.Sprintf("%08X", res.WantCRC), "got_crc": fmt.Sprintf("%08X", res.GotCRC),
-		"kbps": kbps, "via": via})
+		"bytes_per_s": ptrate.BytesPerSec(uint64(res.Bytes), float64(res.Elapsed.Milliseconds())), "via": via})
 }
 
 func (s *Server) handleSDList(w http.ResponseWriter, r *http.Request) {

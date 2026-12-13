@@ -218,7 +218,7 @@ func ParseCaps(lines []string) (Caps, error) {
 	}
 	head := Fields(body)
 
-	version, ok := Get(head, "porttool")
+	version, ok := CapsVersion(lines[0])
 	if !ok {
 		return Caps{}, fmt.Errorf("pt.caps header has no porttool= version: %q", lines[0])
 	}

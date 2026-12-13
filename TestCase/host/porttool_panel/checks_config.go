@@ -66,9 +66,10 @@ func checkRefPage(p *Page) {
 	heads := p.L(`#refpage tr[data-refana="AO1"]`).L("xpath=..").L("tr").First().L("th").Count()
 	ai1 := p.L(`#refpage [data-refstate="AI1"]`).Text()
 	out1 := p.Eval("() => (document.querySelector('#refpage tr[data-impact=\"aout.out1|AO1\"]') || {}).innerText || ''").S()
-	hint := p.L("#refpage [data-refana]").First().L("xpath=ancestor::div[contains(@class,'rpcard')]").Text()
+	// Decision 216: that hint is now behind the card heading's "?" (hidden tip text).
+	hint := p.L("#refpage [data-refana]").First().L("xpath=ancestor::div[contains(@class,'rpcard')]").L(".qtip").First().TextContent()
 	check(heads == 5 && !strings.Contains(ai1, "档位不匹配") && !strings.Contains(out1, "档位不匹配") && strings.Contains(hint, "同是电压档或同是电流档"),
-		"the analog table has no range of the board under test and no 档位不匹配, only the hint to wire both alike (decision 140)",
+		"the analog table has no range of the board under test and no 档位不匹配, only the \"?\" hint to wire both alike (decisions 140, 216)",
 		fmt.Sprintf("%d columns; AI1: %s; AO1 impact: %s", heads, ai1, out1))
 	p.L(`#refpage tr[data-refana="AO1"] td`).First().Click()
 	p.Wait(300)

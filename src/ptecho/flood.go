@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"PortTool/src/ptrate"
 )
 
 // FloodOptions sizes one flood.
@@ -269,7 +271,7 @@ func (f *flood) stats(final bool) FloodStats {
 	if f.echoed > 0 {
 		s.RTTAvgUS = f.rttSum / f.echoed
 		if ms := uint64(f.lastGood.Sub(f.start) / time.Millisecond); ms > 0 {
-			s.Kbps = f.echoB * 8 / ms
+			s.Kbps = ptrate.Kbit(f.echoB, ms)
 		}
 	}
 	return s

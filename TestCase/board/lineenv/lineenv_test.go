@@ -2,7 +2,6 @@ package lineenv
 
 import (
 	"encoding/json"
-	"reflect"
 	"testing"
 )
 
@@ -35,24 +34,11 @@ func TestNotPassed(t *testing.T) {
 
 func TestAgeRead(t *testing.T) {
 	a, err := ParseAgeRead([]string{"OK age state=paused secs=3600 elapsed=612 rounds=3 fails=0 items=4 code=0"})
-	if err != nil || a != (AgeRead{State: "paused", Secs: 3600, Elapsed: 612, Items: 4}) {
+	if err != nil || a != (AgeRead{State: "paused", Secs: 3600, Elapsed: 612, Rounds: 3, Items: 4}) {
 		t.Fatalf("%+v %v", a, err)
 	}
 	if m := writtenRe.FindStringSubmatch("aging task written: 4 items, 3600 s"); m == nil || m[1] != "4" || m[2] != "3600" {
 		t.Fatalf("%v", m)
-	}
-}
-
-// As CubeProgrammer prints a -r32 read.
-func TestParseWords(t *testing.T) {
-	out := "Reading 32-bit memory content\n  Size          : 40 Bytes\n  Address:      : 0x24010CE8\n\n" +
-		"0x24010CE8 : 00000003 00000000 0000000C 0009C40A\r\n" +
-		"0x24010CF8 : 00000000 00000001 00000E10 00000004\r\n" +
-		"0x24010D08 : 12345678 9ABCDEF0\r\n"
-	got := parseWords(out, 0x24010CE8)
-	want := []uint32{3, 0, 12, 0x9C40A, 0, 1, 0xE10, 4, 0x12345678, 0x9ABCDEF0}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %x", got)
 	}
 }
 

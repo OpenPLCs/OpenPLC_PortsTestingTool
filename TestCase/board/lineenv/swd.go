@@ -1,11 +1,10 @@
 package lineenv
 
 import (
+	"flag"
 	"fmt"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 
@@ -13,53 +12,54 @@ import (
 	"PortTool/tools/localcfg"
 )
 
-// SWD reads words from a running board without halting or resetting it.
+// SWDKHz is --swd-khz: the SWD clock for this run only. 0 (the default) is
+// the probe's own record, the one the bench panel keeps (src/stlink freq.go,
+// localcfg.SWDRecord); nothing here holds a clock of its own.
+var SWDKHz = flag.Int("swd-khz", 0, "SWD clock in kHz for this run only (1000, 4000, 8000); default: the ST-Link's record in Output/bin/<this machine>/stlink_swd.json")
+
+// UseProgrammer points src/stlink at the CLI tools/local.json leads to and at
+// the bench panel's record of each probe's clock. Call it after flag.Parse,
+// before the first ST-Link action.
+func UseProgrammer() {
+	if repo, err := localcfg.FindRepo(); err == nil {
+		stlink.RecordFile = localcfg.SWDRecord(repo)
+		if cli := localcfg.ProgrammerCLI(localcfg.Load(repo)); cli != "" {
+			stlink.CLI = cli
+		}
+	}
+}
+
+// OpenProbe is the probe sn at its recorded clock, or at --swd-khz.
+func OpenProbe(sn string) (stlink.Programmer, error) {
+	UseProgrammer()
+	p, err := stlink.OpenSN(sn)
+	if err == nil && *SWDKHz != 0 {
+		p = p.WithKHz(*SWDKHz)
+	}
+	return p, err
+}
+
+// SWD reads words from a running board without halting or resetting it,
+// through src/stlink like every other ST-Link action.
 type SWD struct {
-	cli, sn string
+	p stlink.Programmer
 }
 
 func NewSWD(sn string) (*SWD, error) {
-	cli, err := stlink.Find()
+	p, err := OpenProbe(sn)
 	if err != nil {
 		return nil, err
 	}
-	return &SWD{cli: cli, sn: sn}, nil
+	return &SWD{p: p}, nil
 }
-
-var wordLineRe = regexp.MustCompile(`(?m)^\s*0x([0-9A-Fa-f]{8})\s*:\s*((?:[0-9A-Fa-f]{8}\s*)+)$`)
 
 // Read returns n words from addr; false when the board did not answer.
 func (s *SWD) Read(addr uint32, n int) ([]uint32, bool) {
-	args := []string{"-c", "port=SWD", "freq=4000", "mode=HOTPLUG"}
-	if s.sn != "" {
-		args = append(args, "sn="+s.sn)
-	}
-	args = append(args, "-r32", fmt.Sprintf("0x%08X", addr), strconv.Itoa(4*n))
-	out, err := stlink.Run(s.cli, args...)
-	if err != nil || strings.Contains(out, "Error") {
+	b, err := s.p.ReadLive(int(addr), 4*n)
+	if err != nil {
 		return nil, false
 	}
-	words := parseWords(out, addr)
-	if len(words) < n {
-		return nil, false
-	}
-	return words[:n], true
-}
-
-// parseWords reads CubeProgrammer's "0xADDR : WORD WORD ..." lines from addr on.
-func parseWords(out string, addr uint32) []uint32 {
-	var words []uint32
-	for _, m := range wordLineRe.FindAllStringSubmatch(out, -1) {
-		at, _ := strconv.ParseUint(m[1], 16, 32)
-		if uint32(at) != addr+uint32(4*len(words)) {
-			continue
-		}
-		for _, f := range strings.Fields(m[2]) {
-			v, _ := strconv.ParseUint(f, 16, 32)
-			words = append(words, uint32(v))
-		}
-	}
-	return words
+	return stlink.Words(b), true
 }
 
 // Symbols finds the addresses of names in the elf; with file set, only the
@@ -108,17 +108,5 @@ func cubeTool(tool string) string {
 	if err != nil {
 		return ""
 	}
-	cfg := localcfg.Load(repo)
-	if cfg["CUBEIDE"] == "" {
-		return ""
-	}
-	if runtime.GOOS == "windows" {
-		tool += ".exe"
-	}
-	hits, _ := filepath.Glob(filepath.Join(cfg["CUBEIDE"], "STM32CubeIDE", "plugins",
-		"com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.*", "tools", "bin", tool))
-	if len(hits) == 0 {
-		return ""
-	}
-	return hits[len(hits)-1]
+	return localcfg.CubeTool(localcfg.Load(repo), localcfg.PluginGNU, tool)
 }

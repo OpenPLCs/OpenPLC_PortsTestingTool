@@ -91,6 +91,13 @@ func TCPBoard() (name, addr string) {
 // cannot disagree about what "sim" means.
 func OpenPort(name string, baud int) (io.ReadWriteCloser, error) {
 	if IsSim(name) {
+		// The board the simulated world switches on and off (decision 229).
+		if w, ok, err := openWorld(); ok {
+			if err != nil {
+				return nil, err
+			}
+			return &wired{inner: w}, nil
+		}
 		c, err := Open()
 		if err != nil {
 			return nil, err
@@ -228,12 +235,18 @@ func Path(port io.ReadWriteCloser) string {
 
 // Open starts the simulated board.
 func Open() (io.ReadWriteCloser, error) {
+	return startSim(nil)
+}
+
+// startSim starts the simulated board with env (nil: this process's).
+func startSim(env []string) (*conn, error) {
 	path, err := Find()
 	if err != nil {
 		return nil, err
 	}
 
 	cmd := exec.Command(path)
+	cmd.Env = env
 	// Its own directory, so anything it ever reads relative to itself resolves
 	// the same way whether the panel was started from the repo or elsewhere.
 	cmd.Dir = filepath.Dir(path)

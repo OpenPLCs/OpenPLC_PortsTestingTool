@@ -31,11 +31,18 @@ var RefuseReal bool
 // ErrTestInstance is why a real port will not open in the test instance.
 var ErrTestInstance = errors.New("测试实例不开真串口")
 
-// Open opens a port at 8N1.
+// Open opens a port at 8N1. Inside this process it is shared through the gate
+// (gate.go): it waits for a background look of ours to let go instead of
+// failing "in use".
 func Open(name string, baud int) (serial.Port, error) {
 	if RefuseReal {
 		return nil, ErrTestInstance
 	}
+	return gatedOpen(name, func() (serial.Port, error) { return rawOpen(name, baud) })
+}
+
+// rawOpen is the OS open; gate tests put a fake exclusive port here.
+var rawOpen = func(name string, baud int) (serial.Port, error) {
 	port, err := serial.Open(name, &serial.Mode{BaudRate: baud})
 	if err != nil {
 		return nil, err

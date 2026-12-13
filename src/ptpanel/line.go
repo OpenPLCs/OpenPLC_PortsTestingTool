@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,12 +17,14 @@ import (
 
 	"PortTool/src/ptboard"
 	"PortTool/src/ptplan"
+	"PortTool/src/ptproto"
 	"PortTool/src/ptrecord"
 	"PortTool/src/ptreport"
 	"PortTool/src/ptstages"
 	"PortTool/src/serialx"
 	"PortTool/src/simboard"
 	"PortTool/src/stlink"
+	"PortTool/src/stlinkusb"
 )
 
 // The fixture line (decision 190, PORTTOOL-FLOW.md C.3.10 「大屏怎么实现」):
@@ -61,34 +62,36 @@ var lineSteps = []struct {
 
 // lineTile is one station as the big screen shows it.
 type lineTile struct {
-	N       int            `json:"n"`
-	State   string         `json:"state"`
-	Paused  bool           `json:"paused"`
-	Step    int            `json:"step"` // 1..5 for a step, 0 during prep
-	UID     string         `json:"uid"`
-	FW      string         `json:"fw"`   // fixture firmware on the board; "" none, "blank" empty chip
-	Want    string         `json:"want"` // the fixture version this PortTool ships; "" none found
-	Passed  map[int]bool   `json:"passed"`
-	Results map[int]string `json:"results"` // step -> outcome of its last run
-	Missing []string       `json:"missing,omitempty"`
-	WhyShort msg           `json:"why_short"` // the one short exact word the tile/row shows (decision 213)
-	Why      msg           `json:"why"`       // the specifics the "?" reveals on hover
-	Since   time.Time      `json:"since"`   // when the board arrived
-	StepAt  time.Time      `json:"step_at"` // when the current state began
-	Port    string         `json:"port"`    // control port
-	Sim     bool           `json:"sim"`
-	Records map[int]string `json:"records,omitempty"` // step -> report file
-	Tpl     tplRef         `json:"tpl"`               // the template version this board runs on
-	Done    int            `json:"done"`              // items finished in the running step
-	Total   int            `json:"total"`             // items the running step will take
-	Cur     string         `json:"cur,omitempty"`     // the item running now: "port|item"
-	EstMS   int64          `json:"est_ms,omitempty"`  // the step's time last run on this PC
-	LED     bool           `json:"led"`               // LED3 as the tile shows it
+	N        int            `json:"n"`
+	State    string         `json:"state"`
+	Paused   bool           `json:"paused"`
+	Step     int            `json:"step"` // 1..5 for a step, 0 during prep
+	UID      string         `json:"uid"`
+	FW       string         `json:"fw"`                // fixture firmware on the board; "" none, "blank" empty chip
+	Want     string         `json:"want"`              // the fixture version this PortTool ships; "" none found
+	Flashed  string         `json:"flashed,omitempty"` // after a successful flash: the version just flashed, for R&D step 2's one-time success notice (decision 219)
+	Passed   map[int]bool   `json:"passed"`
+	Results  map[int]string `json:"results"` // step -> outcome of its last run
+	Missing  []string       `json:"missing,omitempty"`
+	WhyShort msg            `json:"why_short"` // the one short exact word the tile/row shows (decision 213)
+	Why      msg            `json:"why"`       // the specifics the "?" reveals on hover
+	Since    time.Time      `json:"since"`     // when the board arrived
+	StepAt   time.Time      `json:"step_at"`   // when the current state began
+	Port     string         `json:"port"`      // control port
+	Sim      bool           `json:"sim"`
+	Records  map[int]string `json:"records,omitempty"` // step -> report file
+	Tpl      tplRef         `json:"tpl"`               // the template version this board runs on
+	Done     int            `json:"done"`              // items finished in the running step
+	Total    int            `json:"total"`             // items the running step will take
+	Cur      string         `json:"cur,omitempty"`     // the item running now: "port|item"
+	EstMS    int64          `json:"est_ms,omitempty"`  // the step's time last run on this PC
+	LED      bool           `json:"led"`               // LED3 as the tile shows it
 }
 
 type lineStation struct {
 	n   int
 	srv *Server
+	st  *Stations // the line this station belongs to; for station 1's ST-Link detection
 	h   http.Handler
 
 	mu      sync.Mutex
@@ -100,6 +103,7 @@ type lineStation struct {
 	lastAge time.Time
 	lastID  time.Time // stillThere's last pt.id
 	missed  int       // pt.id asks in a row with no answer
+	offline string    // station 1's offline-mode reason, decision 227; "" when not offline
 }
 
 // api calls the station's own panel in-process.
@@ -217,8 +221,6 @@ var fixtureImage = func() (path, version string) {
 	}
 }
 
-var idRe = regexp.MustCompile(`uid=([0-9A-Fa-f]{24}).*porttool=(\S+)`)
-
 // idProbe is what asking the control port for pt.id told us. The three ways it
 // can fall short are kept apart so each gets its own words (C.3.10 「接线登记」):
 // the port would not open at all, it opened but stayed silent, or it answered
@@ -228,13 +230,24 @@ type idProbe struct {
 	openErr  error // the port could not be opened (another program holds it, unplugged)
 	answered bool  // bytes came back, whether or not they were a fixture reply
 	fixture  bool  // a fixture pt.id line was recognised
+	// yielded: this PortTool holds the port or someone here (重新检测, 「自动找」,
+	// a connect) waits for it, so the look was skipped this round. Not a
+	// statement about the board: the caller leaves the tile as it is.
+	yielded bool
 }
 
+// probeID asks the control port for pt.id. It is a background look, repeated
+// every second while no board is connected, so it gives way to anyone else in
+// this process who wants the port (serialx gate, the COM3 incident 2026-12-12).
 func (x *lineStation) probeID(port string) idProbe {
+	if serialx.Wanted(port) {
+		return idProbe{yielded: true}
+	}
 	rw, err := x.srv.Open(port, serialx.DefaultBaud)
 	if err != nil {
 		return idProbe{openErr: err}
 	}
+	serialx.AsBrief(rw)
 	// Read raw, not through ptboard: ptboard drops non-protocol lines from a
 	// reply, so a user sketch's chatter would look like silence. Here any bytes
 	// at all count as an answer, and a fixture pt.id line is recognised in them.
@@ -250,10 +263,14 @@ func (x *lineStation) probeID(port string) idProbe {
 				if strings.TrimSpace(string(acc)) != "" {
 					p.answered = true
 				}
-				if mm := idRe.FindStringSubmatch(string(acc)); mm != nil {
-					p.uid, p.fw, p.fixture = strings.ToUpper(mm[1]), mm[2], true
-					done <- p
-					return
+				// Only whole lines: a reply cut mid-version must not be read.
+				whole := string(acc)
+				if k := strings.LastIndexByte(whole, '\n'); k >= 0 {
+					if id, ok := ptproto.FindID(strings.Split(whole[:k], "\n")); ok {
+						p.uid, p.fw, p.fixture = id.UID, id.Version, true
+						done <- p
+						return
+					}
 				}
 			}
 			if rerr != nil {
@@ -370,8 +387,8 @@ func (x *lineStation) stillThere() {
 func boardLeft(uid string, lines []string, err error, missed int) (bool, int) {
 	if err == nil {
 		for _, l := range lines {
-			if mm := idRe.FindStringSubmatch(l); mm != nil {
-				return !strings.EqualFold(mm[1], uid), 0
+			if id, ok := ptproto.ParseID(l); ok {
+				return !strings.EqualFold(id.UID, uid), 0
 			}
 		}
 	}
@@ -409,7 +426,41 @@ func (x *lineStation) rdAttach() {
 		x.set(func(t *lineTile) { t.State, t.UID, t.FW = lnEmpty, "", "" })
 		return
 	}
-	if port == "" || x.view().State == lnFlashing {
+	// Station 1 with an ST-Link registered: the cached detection (stflow.go) owns
+	// step 2's firmware verdict. Detection is an EVENT; here we only notice the
+	// board behind the probe changed and fire one. line.go must never re-read the
+	// chip or overwrite the needflash state on a timer (decision 219, user
+	// 2026-12-07: 「选中 stlink 后，第二步就不停的提示读取芯片上的固件」).
+	stReg := x.srv.STLinkSN != ""
+	if stReg {
+		x.maybeRedetect(x.srv.STLinkSN)
+	}
+	if x.view().State == lnFlashing {
+		return
+	}
+	// Decision 227: R&D goes on only behind the chosen ST-Link with a powered
+	// board; otherwise it is the offline mode - nothing connected. The simulated
+	// board with no ST-Link connects as before; behind a (test) ST-Link it is
+	// treated as a real board throughout (decision 229).
+	asReal := !sim || stReg
+	if x.n == 1 && asReal && rdMode() {
+		if why := x.rdOfflineWhy(); why != "" {
+			x.rdOffline(why)
+			return
+		}
+		x.mu.Lock()
+		was := x.offline
+		x.offline = ""
+		x.mu.Unlock()
+		// Back from the offline mode (powered again, plugged back): the chip is
+		// read afresh - a quick power cycle may have put another chip there, and
+		// the 5-s debounce of maybeRedetect would miss it (decision 229, found by
+		// the simulated world).
+		if was != "" && stReg {
+			go x.runDetection(x.srv.STLinkSN, false)
+		}
+	}
+	if port == "" {
 		return
 	}
 	if x.connected() {
@@ -417,25 +468,80 @@ func (x *lineStation) rdAttach() {
 		uid, fw := x.srv.uid, x.srv.caps.Version
 		x.srv.mu.Unlock()
 		state := lnEmpty
-		if !sim && want != "" && fw != want {
+		// Connected with a fixture that is not this package's (older, newer, or no
+		// readable version): the header offers the flash (decision 225), with or
+		// without an ST-Link registered.
+		if asReal && want != "" && fw != want {
 			state = lnNeedFlash
 		}
 		x.set(func(t *lineTile) { t.UID, t.FW, t.State = uid, fw, state })
 		return
 	}
-	if !sim {
+	if asReal {
 		p := x.probeID(port)
+		if p.yielded {
+			return
+		}
 		if p.openErr != nil {
+			// With a registered ST-Link the cache owns step 2; a control port that
+			// will not open yet is left for the ST-Link verdict, not re-worded here.
+			if stReg {
+				return
+			}
 			x.cantOpen(port, p.openErr)
 			return
 		}
 		if !p.fixture {
+			// Not a fixture on the control port: do NOT read the chip again
+			// (unidentified/chipBlank) when an ST-Link is registered; the cached
+			// detection already decided and owns the tile's state (decision 219).
+			if stReg {
+				return
+			}
 			x.unidentified(port, p.answered)
 			return
 		}
 		x.set(func(t *lineTile) { t.UID, t.FW = p.uid, p.fw })
 	}
 	x.connect(port)
+}
+
+// rdOfflineWhy says why station 1 is in the offline mode (decision 227), or ""
+// when the chosen ST-Link is listed with a powered board behind it.
+func (x *lineStation) rdOfflineWhy() string {
+	sn := x.srv.STLinkSN
+	switch {
+	case sn == "":
+		return "unreg"
+	case !x.srv.probeListed(sn):
+		return "unplugged"
+	case x.srv.probeNoAnswer(sn):
+		return "noanswer"
+	}
+	if powered, _ := x.srv.probeFactsFromList(sn); !powered {
+		return "unpowered"
+	}
+	return ""
+}
+
+// rdOffline is the offline mode: every run stopped, every far end let go and
+// the control port closed - once, on the way in, not every second.
+func (x *lineStation) rdOffline(why string) {
+	x.mu.Lock()
+	first := x.offline != why
+	x.offline = why
+	x.mu.Unlock()
+	x.srv.mu.Lock()
+	held := x.srv.board != nil
+	x.srv.mu.Unlock()
+	if held || first {
+		x.srv.stopLib()
+		x.srv.unbindAllLinks()
+		if held {
+			x.api("POST", "/api/disconnect", nil)
+		}
+	}
+	x.set(func(t *lineTile) { t.State, t.UID, t.FW, t.WhyShort, t.Why = lnEmpty, "", "", msg{}, msg{} })
 }
 
 // connect opens the station's panel on port. Some USB serial drivers report
@@ -481,6 +587,11 @@ func (x *lineStation) cantOpen(port string, err error) {
 // one is reachable. Flashing is a way out here; the words never assert there is
 // no firmware (decision 213, C.3.10 「接线登记」).
 func (x *lineStation) unidentified(port string, answered bool) {
+	// R&D with an ST-Link: step 2 comes from the ST-Link detection (an event,
+	// cached; decision 219). Do not read the chip here and do not touch the tile.
+	if x.n == 1 && x.srv.STLinkSN != "" {
+		return
+	}
 	if answered {
 		x.needFlashState(m("line.st.notfixture"), m("line.why.not_fixture", "port", port), "unknown")
 		return
@@ -495,12 +606,7 @@ func (x *lineStation) unidentified(port string, answered bool) {
 		noAnswer(m("line.why.no_answer", "port", port), "unknown")
 		return
 	}
-	p, err := stlink.OpenSN(x.srv.STLinkSN)
-	if err != nil {
-		noAnswer(m("line.why.no_answer", "port", port), "unknown")
-		return
-	}
-	blank, err := p.Blank()
+	blank, err := chipBlank(x.srv.STLinkSN)
 	if err != nil {
 		noAnswer(m("line.why.no_answer", "port", port), "unknown")
 		return
@@ -512,6 +618,32 @@ func (x *lineStation) unidentified(port string, answered bool) {
 	// The chip is not blank but nothing answers: still 没应答; the "?" says the
 	// ST-Link sees something on it that cannot be told apart from here.
 	noAnswer(m("line.why.chip_other", "port", port), "unknown")
+}
+
+// chipBlank says whether the chip behind the probe is erased. Our own USB code
+// where it runs (milliseconds, the probe held only that long); ST's CLI only
+// where it does not (darwin): the CLI held the probe for seconds every 5 s and
+// made selecting or blinking that probe fail meanwhile (decision 218).
+func chipBlank(sn string) (bool, error) {
+	if stlinkusb.Supported() {
+		shipped, _ := shippedFixtureSegment()
+		if len(shipped) == 0 {
+			shipped = make([]byte, 4) // still tells erased flash from anything else
+		}
+		r, err := detectFixture(sn, shipped)
+		if err != nil {
+			return false, err
+		}
+		if !r.Powered {
+			return false, fmt.Errorf("board not powered")
+		}
+		return r.Class == stlinkusb.ClassBlank, nil
+	}
+	p, err := stlink.OpenSN(sn)
+	if err != nil {
+		return false, err
+	}
+	return p.Blank()
 }
 
 // detect looks for a board on the control port, then behind the ST-Link.
@@ -536,6 +668,9 @@ func (x *lineStation) detect() {
 		return
 	}
 	p := x.probeID(port)
+	if p.yielded {
+		return
+	}
 	if p.openErr != nil {
 		x.cantOpen(port, p.openErr)
 		return
@@ -832,15 +967,60 @@ func (x *lineStation) fail(i int, o ptreport.Outcome, why any) {
 	x.enter(lnFail, w)
 }
 
+// flashedTile is the tile just after a successful flash: back to empty, keeping
+// the station number, control port and the fixture version this PortTool ships,
+// and remembering the version just flashed so R&D's step 2 can show the one-time
+// success notice 「烧录完成，工装固件 <version>」 before the board reconnects
+// (decision 219).
+func flashedTile(t lineTile) lineTile {
+	return lineTile{N: t.N, State: lnEmpty, Want: t.Want, Port: t.Port, Flashed: t.Want}
+}
+
+// rdNeedFlash puts station 1's tile into needflash after the ST-Link-first flow
+// (decision 218) decided the chip cannot be used as is (blank / other firmware /
+// other version), so R&D's step 2 shows 「烧录最新工装固件」 driven by the same tile
+// the big screen uses (decision 219). why is the select-flow message; fw is only
+// the short firmware word (空片 for a blank chip, otherwise 不是工装固件).
+func (x *lineStation) rdNeedFlash(class stlinkusb.FixtureClass, uid string, why msg) {
+	fw, short := "unknown", m("line.st.notfixture")
+	if class == stlinkusb.ClassBlank {
+		fw, short = "blank", m("line.st.blank")
+	}
+	x.set(func(t *lineTile) {
+		t.State, t.UID, t.FW, t.WhyShort, t.Why = lnNeedFlash, uid, fw, short, why
+	})
+}
+
 // do is a button the person pressed.
 func (x *lineStation) do(a string) {
 	t := x.view()
 	switch a {
 	case "flash":
-		if t.State != lnNeedFlash {
+		// R&D with an ST-Link: the cached detection decides (decision 219); the
+		// tile may have been reworded by the control-port look meanwhile.
+		rdNeed := x.n == 1 && x.srv.STLinkSN != "" && x.srv.detView().State == "needflash"
+		// The header offers the flash as soon as the page sees another version
+		// on the control port; the tile may not say needflash yet (a second
+		// later). The press must not be dropped meanwhile (decision 229, found
+		// by the simulated world).
+		if x.n == 1 && x.srv.STLinkSN != "" && rdMode() && x.connected() {
+			x.srv.mu.Lock()
+			fw := x.srv.caps.Version
+			x.srv.mu.Unlock()
+			if _, want := fixtureImage(); want != "" && fw != want {
+				rdNeed = true
+			}
+		}
+		if t.State != lnNeedFlash && !rdNeed {
 			return
 		}
-		img, _ := fixtureImage()
+		// The guard: refuse flashing through an ST-Link wired to a different board
+		// than the control port (decision 218). The LED blink stays allowed.
+		if mm, st, ctl := x.srv.stlinkGuard(); mm {
+			x.set(func(t *lineTile) { t.Why = m("line.why.guard", "st", st, "ctl", ctl) })
+			return
+		}
+		img, want := fixtureImage()
 		if img == "" {
 			x.set(func(t *lineTile) { t.Why = m("line.why.no_image") })
 			return
@@ -850,19 +1030,36 @@ func (x *lineStation) do(a string) {
 		x.enter(lnFlashing, msg{})
 		began := time.Now()
 		go func() {
-			p, err := stlink.OpenSN(x.srv.STLinkSN)
-			if err == nil {
-				err = p.FlashFixture(img)
+			// ST's tool owns the probe for the whole flash: FlashFixture holds
+			// every probe of this process while it runs (decision 219).
+			var err error
+			if fp, ok := fakeProbeBySN(x.srv.STLinkSN); ok {
+				err = fakeFlash(fp, want)
+			} else {
+				var p stlink.Programmer
+				p, err = stlink.OpenSN(x.srv.STLinkSN)
+				if err == nil {
+					err = p.FlashFixture(img)
+				}
 			}
 			if err != nil {
-				x.enter(lnNeedFlash, m("line.why.flash_failed", "detail", err.Error()))
+				why := m("line.why.flash_failed", "detail", err.Error())
+				x.srv.detSet(func(d *stDetect) { d.FlashErr = why })
+				x.enter(lnNeedFlash, why)
 				return
 			}
+			x.srv.detSet(func(d *stDetect) { d.FlashErr = msg{} })
 			setStepTime("flash", time.Since(began))
 			x.mu.Lock()
 			x.lastSWD = time.Now()
 			x.mu.Unlock()
-			x.set(func(t *lineTile) { *t = lineTile{N: t.N, State: lnEmpty, Want: t.Want, Port: t.Port} })
+			x.set(func(t *lineTile) { *t = flashedTile(*t) })
+			// Re-detect right after a flash (decision 219): the chip now carries the
+			// shipped fixture, so the cache should move to switched/shipped without
+			// waiting for a board-change poll. Station 1 only (R&D owns the cache).
+			if x.n == 1 && x.srv.STLinkSN != "" {
+				x.runDetection(x.srv.STLinkSN, false)
+			}
 		}()
 	case "start":
 		if t.State == lnReady {
@@ -902,6 +1099,12 @@ func (x *lineStation) do(a string) {
 	case "remove":
 		x.lost()
 		x.set(func(t *lineTile) { t.Why = m("line.why.removed") })
+	case "redetect":
+		// The explicit 「重新检测」 in R&D step 2 (decision 219): read the chip again
+		// now, not on a timer. Station 1 with a registered ST-Link only.
+		if x.n == 1 && x.srv.STLinkSN != "" {
+			go x.runDetection(x.srv.STLinkSN, false)
+		}
 	}
 }
 
@@ -1079,29 +1282,14 @@ func prefixed(p string, xs []string) []string {
 	return out
 }
 
-var ageReadRe = regexp.MustCompile(`state=(\w+) secs=(\d+) elapsed=(\d+) rounds=(\d+) fails=(\d+)`)
-
-type ageState struct {
-	State                        string
-	Secs, Elapsed, Rounds, Fails int
-}
+type ageState = ptproto.Age
 
 func (x *lineStation) readAging() (ageState, error) {
 	lines, err := x.send("pt.age read")
 	if err != nil {
 		return ageState{}, err
 	}
-	for _, l := range lines {
-		if mm := ageReadRe.FindStringSubmatch(l); mm != nil {
-			a := ageState{State: mm[1]}
-			a.Secs, _ = strconv.Atoi(mm[2])
-			a.Elapsed, _ = strconv.Atoi(mm[3])
-			a.Rounds, _ = strconv.Atoi(mm[4])
-			a.Fails, _ = strconv.Atoi(mm[5])
-			return a, nil
-		}
-	}
-	return ageState{}, errors.New("no pt.age read reply")
+	return ptproto.ParseAge(lines)
 }
 
 // watchAging waits, on the bench, for the board's task to end; then ③.

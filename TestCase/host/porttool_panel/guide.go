@@ -39,9 +39,10 @@ const guideW, guideH = 1440, 900
 func guideScenes() []scene {
 	card := `#itemcards .item[data-item="sdram.probe"]`
 	return []scene{
-		// Step one is station 1's wiring registration (C.3.6 「左 · 接线」).
+		// Station 1's wiring registration opens from the connection column (C.3.6
+		// 「左 · 接线」; the column is now four gated steps, decision 219).
 		{name: "connect", setup: func(p *Page) {
-			p.L("#connbox .step").Click()
+			p.L("#rdstep2 .step").First().Click()
 			p.WaitSel(`#lnbox button[data-gear="control"]`, 0)
 			p.L(`#lnbox button[data-gear="control"]`).Click()
 			p.WaitSel(".popmenu div", 0)
@@ -55,7 +56,7 @@ func guideScenes() []scene {
 			p.View("rd")
 			p.L(lport("sdram")).Click()
 			p.Wait(500)
-		}, marks: []mark{{"#guidelink", 1}, {"#connbox", 2}, {"#connrows", 3}, {"#typechip", 4},
+		}, marks: []mark{{"#guidelink", 1}, {"#rdstep1", 2}, {"#connrows", 3}, {"#typechip", 4},
 			{"#lports", 5}, {"#itemcards", 6}, {"#logcol", 7}}},
 
 		{name: "rows", marks: []mark{{`#connrows .crow[data-conn="usb"]`, 1}, {`#connrows .crow .dot`, 2},
@@ -89,10 +90,10 @@ func guideScenes() []scene {
 			p.L("#cwsend").Click()
 			p.Wait(1500)
 		}, marks: []mark{{"#canwin [data-cwdir]", 1}, {"#cwrep", 2}, {"#cwsend", 3}, {"#cwresult", 4},
-			{"#cwtable", 5}, {"#cwend", 6}}, clip: "#canwin"},
+			{"#cwtable", 5}, {"#cwstart", 6}}, clip: "#canwin"},
 
 		{name: "log", setup: func(p *Page) {
-			p.L("#cwend").Click()
+			p.L("#cwclose").Click()
 			p.Wait(800)
 			if p.L("#canwin").Visible() {
 				p.L("#cwclose").Click()

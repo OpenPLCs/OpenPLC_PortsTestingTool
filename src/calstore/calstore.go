@@ -9,11 +9,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"time"
 
 	"PortTool/src/calarea"
+	"PortTool/src/ptproto"
 )
 
 // Dir overrides where the store lives. Tests set it; a bench never does.
@@ -112,13 +112,11 @@ func SaveReadback(uid string, data []byte, now time.Time) (string, error) {
 	return path, os.WriteFile(path, data, 0o644)
 }
 
-var uidRE = regexp.MustCompile(`^[0-9A-Fa-f]{24}$`)
-
 // ParseUID turns pt.id's uid= value into the area's three words. The firmware
 // prints w0, w1, w2 as %08lX each, in that order.
 func ParseUID(s string) ([3]uint32, error) {
 	var w [3]uint32
-	if !uidRE.MatchString(s) {
+	if !ptproto.ValidUID(s) {
 		return w, fmt.Errorf("uid %q is not 24 hex digits", s)
 	}
 	for i := range w {

@@ -27,7 +27,7 @@ func PortVerdicts(items []ptitems.Item, states []State) map[string]string {
 		if !ok || s.Outcome == "" || s.Outcome == ptreport.OutcomeSkipped {
 			continue
 		}
-		// Whatever their outcome: a watched knx.frames is normally stopped by hand.
+		// Whatever their outcome: a record-only item is never judged.
 		if RecordOnly(it) {
 			continue
 		}

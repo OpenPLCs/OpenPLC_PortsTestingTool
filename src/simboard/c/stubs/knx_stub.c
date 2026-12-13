@@ -15,6 +15,11 @@ int test_knx_framing_bad;
 
 int test_knx_bus = 0;           /* 0 ok, 1 dead, 2 odd */
 uint32_t test_knx_pulses;
+/* Bad frames a second, a noisy receive line (decision 229); 0 for none. */
+uint32_t test_knx_noise_pps;
+static uint32_t noise_next;
+static uint32_t noise_seed = 0x1234567u;
+extern uint32_t HAL_GetTick(void);
 
 static int      q_full;
 static uint8_t  q_byte;
@@ -101,6 +106,22 @@ int KNX_Test_SessionPollFrame(uint8_t *out, uint8_t *out_len, uint8_t cap,
         if (which != NULL)   { *which = KNX_FRAME_CRC_BAD; }
         return 1;
     }
+    /* Noise: a short frame of junk that passes no check, at the set rate, only
+     * while the bus has power. */
+    if ((test_knx_noise_pps != 0u) && (test_knx_bus == 0) && (cap >= 6u)) {
+        uint32_t now = HAL_GetTick();
+        if ((int32_t)(now - noise_next) >= 0) {
+            noise_next = now + 1000u / test_knx_noise_pps;
+            for (uint8_t i = 0; i < 6u; i++) {
+                noise_seed = noise_seed * 1103515245u + 12345u;
+                out[i] = (uint8_t)(noise_seed >> 16);
+            }
+            out[0] |= 0x10u;                   /* never an ack octet */
+            if (out_len != NULL) { *out_len = 6u; }
+            if (which != NULL)   { *which = KNX_FRAME_CRC_BAD; }
+            return 1;
+        }
+    }
     return 0;
 }
 
@@ -140,6 +161,43 @@ uint8_t KNX_Test_SessionSendGroupWrite(uint16_t src, uint16_t ga, uint8_t value,
     if (bus_was_idle != NULL) { *bus_was_idle = (uint8_t)(test_knx_bus_idle ? 1 : 0); }
     if (test_knx_loopback) { f_pending = 1u; }
     return (uint8_t)sizeof(f);
+}
+
+uint8_t KNX_Test_SessionSendGroupWriteData(uint16_t src, uint16_t ga,
+                                           const uint8_t *data, uint8_t n,
+                                           uint8_t *out, uint8_t cap,
+                                           uint8_t *bus_was_idle)
+{
+    uint8_t f[KNX_FRAME_MAX];
+    uint8_t x = 0u, len;
+
+    if ((n == 0u) || (n > KNX_DATA_MAX) || (cap < (uint8_t)(n + 9u))) {
+        return 0u;
+    }
+    /* The same layout the real builder produces. */
+    f[0] = 0xBCu;
+    f[1] = (uint8_t)(src >> 8);
+    f[2] = (uint8_t)(src & 0xFFu);
+    f[3] = (uint8_t)(ga >> 8);
+    f[4] = (uint8_t)(ga & 0xFFu);
+    f[5] = (uint8_t)(0xE0u | ((n + 1u) & 0x0Fu));
+    f[6] = 0x00u;
+    f[7] = 0x80u;
+    for (uint8_t i = 0; i < n; i++) { f[8u + i] = data[i]; }
+    len = (uint8_t)(8u + n);
+    for (uint8_t i = 0; i < len; i++) { x ^= f[i]; }
+    f[len] = (uint8_t)~x;
+    len++;
+
+    for (uint8_t i = 0; i < len; i++) {
+        out[i] = f[i];
+        test_knx_last_frame[i] = f[i];
+    }
+    test_knx_last_frame_len = len;
+    test_knx_pulses += 40u;
+    if (bus_was_idle != NULL) { *bus_was_idle = (uint8_t)(test_knx_bus_idle ? 1 : 0); }
+    if (test_knx_loopback) { f_pending = 1u; }
+    return len;
 }
 
 void KNX_Test_SessionStats(knx_session_stats_t *out)

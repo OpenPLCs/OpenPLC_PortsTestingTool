@@ -10,6 +10,7 @@ package knxusb
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -335,6 +336,48 @@ func ParseTP1(f []byte) (Telegram, error) {
 // GroupWrite is a GroupValueWrite carrying a 6-bit value in the APCI octet.
 func GroupWrite(src, ga uint16, value byte) Telegram {
 	return Telegram{Src: src, Dst: ga, Group: true, TPDU: []byte{0x00, 0x80 | value&0x3F}}
+}
+
+// GroupWriteData is a GroupValueWrite carrying data octets after the APCI
+// octet (DPT 9 and the like).
+func GroupWriteData(src, ga uint16, data []byte) Telegram {
+	return Telegram{Src: src, Dst: ga, Group: true, TPDU: append([]byte{0x00, 0x80}, data...)}
+}
+
+// EncodeDPT9 packs a KNX 2-octet float (DPT 9: 0.01 x mantissa x 2^exponent,
+// 11-bit two's-complement mantissa with its sign in the top bit, 4-bit
+// exponent). ok is false outside -671088.64 .. 670760.96.
+func EncodeDPT9(f float64) ([2]byte, bool) {
+	if math.IsNaN(f) || f < -671088.64 || f > 670760.96 {
+		return [2]byte{}, false
+	}
+	m := math.Round(f * 100)
+	e := 0
+	for m < -2048 || m > 2047 {
+		m = math.Round(m / 2)
+		e++
+	}
+	if e > 15 {
+		return [2]byte{}, false
+	}
+	mi := int(m)
+	var sign uint16
+	if mi < 0 {
+		sign = 0x8000
+		mi += 2048
+	}
+	w := sign | uint16(e)<<11 | uint16(mi)&0x07FF
+	return [2]byte{byte(w >> 8), byte(w)}, true
+}
+
+// DecodeDPT9 is EncodeDPT9's inverse.
+func DecodeDPT9(b [2]byte) float64 {
+	w := uint16(b[0])<<8 | uint16(b[1])
+	m := int(w & 0x07FF)
+	if w&0x8000 != 0 {
+		m -= 2048
+	}
+	return 0.01 * float64(m) * float64(int(1)<<((w>>11)&0x0F))
 }
 
 // APCI names the group service: read, response, write, or "" for others.

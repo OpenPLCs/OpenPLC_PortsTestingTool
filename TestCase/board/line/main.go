@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"PortTool/TestCase/board/lineenv"
-	"PortTool/src/stlink"
 )
 
 var (
@@ -43,7 +42,7 @@ func run() int {
 	}
 	fmt.Printf("test PortTool in %s, fixture image %s\n", e.Dir, e.Want)
 
-	p, err := stlink.OpenSN(*sn)
+	p, err := lineenv.OpenProbe(*sn) // at the probe's recorded clock, or --swd-khz
 	if err != nil {
 		fmt.Println("no ST-Link:", err)
 		lineenv.Action("Plug in the ST-Link and connect it to the board, then run again.")

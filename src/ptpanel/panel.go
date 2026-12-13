@@ -1,6 +1,7 @@
 package ptpanel
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -8,10 +9,14 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"os/exec"
+	"os/signal"
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"PortTool/src/portmap"
@@ -22,6 +27,8 @@ import (
 	"PortTool/src/ptstages"
 	"PortTool/src/serialx"
 	"PortTool/src/simboard"
+	"PortTool/src/stlink"
+	"PortTool/src/stlinkusb"
 )
 
 //go:embed web
@@ -119,6 +126,11 @@ type Server struct {
 	Ports    *portmap.Map
 	STLinkSN string
 	sdfMu    sync.Mutex
+
+	// det is the cached ST-Link detection for this station (decision 218/219):
+	// detection is an EVENT, not a loop (stflow.go). Guarded by detMu.
+	detMu sync.Mutex
+	det   stDetect
 }
 
 // New returns a panel that talks to real serial ports.
@@ -153,6 +165,8 @@ func (s *Server) routes() *http.ServeMux {
 			s.handleIndex(w, r)
 			return
 		}
+		// Asked again on every load, so a rebuilt PortTool's page is never an old cached one.
+		w.Header().Set("Cache-Control", "no-cache")
 		files.ServeHTTP(w, r)
 	})
 	// Browsers ask for this unprompted, and a 404 for it lands in the
@@ -883,7 +897,14 @@ const PanelPort = 65432
 // joins no single-instance lock, writes no address record, and refuses all real
 // bench hardware.
 func Serve(open bool, version string, testInstance bool) int {
+	// Each ST-Link's SWD clock, recorded by its serial number beside the rest
+	// of this panel's state (src/stlink freq.go).
+	stlink.RecordFile = filepath.Join(dataDir(), "stlink_swd.json")
 	isTestInstance = testInstance
+	if !testInstance {
+		// The simulated world is for the test instance only (decision 229).
+		_ = os.Unsetenv(simboard.WorldEnv)
+	}
 	if testInstance {
 		// A test instance must never write a person's stations.json etc.: it
 		// refuses to start without its own data directory (decision 214).
@@ -949,7 +970,7 @@ func Serve(open bool, version string, testInstance bool) int {
 	// The browser and the single-instance record always use loopback; the
 	// address list the page and console show adds every LAN IPv4 (not for a
 	// test instance, which stays loopback-only).
-	localURL := fmt.Sprintf("http://127.0.0.1:%d/", port)
+	localURL := LocalURL(port)
 	panelAddrList = panelURLs(port, testInstance)
 	if !testInstance {
 		// Record where this panel listens so a second start can point a browser at
@@ -980,7 +1001,45 @@ func Serve(open bool, version string, testInstance bool) int {
 		openBrowser(localURL)
 	}
 
-	srv := &http.Server{Handler: st.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	// The criteria plan follows the test template in use (decision 241).
+	applyTemplatePlan()
+	mux := http.NewServeMux()
+	mux.Handle("/", st.Handler())
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	// Quitting waits until no ST-Link is mid-command (decision 232): a process
+	// killed while it talks to a probe leaves the probe stuck until it is
+	// unplugged. Ctrl+C and closing the console window (SIGTERM on Windows,
+	// about 5 s) wait briefly; POST /api/quit from this computer waits for a
+	// flash to finish too. The board's sessions stop by their deadman.
+	quitting := make(chan time.Duration, 1)
+	mux.HandleFunc("/api/quit", func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.RemoteAddr)
+		if r.Method != http.MethodPost || !net.ParseIP(host).IsLoopback() {
+			http.Error(w, "only POST from this computer", http.StatusForbidden)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"quitting": true})
+		select {
+		case quitting <- 90 * time.Second:
+		default:
+		}
+	})
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		wait := 4 * time.Second
+		select {
+		case <-sigs:
+		case wait = <-quitting:
+		}
+		fmt.Println("Stopping: waiting for the ST-Link to be free ...")
+		if !stlinkusb.LockWithin(wait) {
+			fmt.Println("The ST-Link was still busy; stopping anyway.")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	}()
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 		fmt.Printf("Server stopped: %v\n", err)
 		return 1

@@ -20,12 +20,6 @@ const SDF_NAME_BAD = /[\/\\:*?"<>|]/;
 
 function sdfNameOk(n) { return SDF_NAME_OK.test(n) && !SDF_NAME_BAD.test(n) && n !== "." && n !== ".."; }
 
-function sdfSize(n) {
-  if (n >= 1048576) { return (n / 1048576).toFixed(1) + " MB"; }
-  if (n >= 1024) { return (n / 1024).toFixed(1) + " KB"; }
-  return n + " B";
-}
-
 async function sdfCall(what, path, opt) {
   sdfBusy = what; renderRight();
   try {
@@ -54,12 +48,11 @@ function SdfPut({ busy }) {
   const pick = e => { sdfPick = e.currentTarget.files[0] || null; if (sdfPick && !sdfName) { sdfName = sdfPick.name; } renderRight(); };
   const line = (what, want, got, ok) => html`<tr class=${ok ? "ok" : "bad"}><td>${what}</td><td>${want}</td><td>${(ok ? "✅ " : "❌ ") + got}</td></tr>`;
   return html`<div class="anablk">
-    <div class="khead"><b>${T("sdf.put.title")}</b></div>
-    <div class="hint">${T("sdf.put.what")}</div>
+    <div class="khead"><b>${T("sdf.put.title")}</b>${Help(T("sdf.put.what"))}</div>
     <div class="row">
       <span>${T("sdf.put.file")}</span>
       <input type="file" data-sdf="file" onChange=${pick}/>
-      ${sdfPick ? html`<span class="hint">${sdfPick.name + ", " + sdfSize(sdfPick.size)}</span>` : null}
+      ${sdfPick ? html`<span class="hint">${sdfPick.name + ", " + fmtBytes(sdfPick.size)}</span>` : null}
       <span>${T("sdf.put.name")}</span>
       <input data-sdf="name" style="width:180px" value=${sdfName} onInput=${e => { sdfName = e.currentTarget.value; }} onChange=${() => renderRight()}/>
       <button class="primary" data-sdf="put" disabled=${busy || !sdfPick} onClick=${sdfDoPut}>${T("sdf.put.go")}</button>
@@ -71,7 +64,7 @@ function SdfPut({ busy }) {
         ${line(T("sdf.row.bytes"), String(r.bytes), String(r.wrote), r.wrote === r.bytes)}
         ${line(T("sdf.row.crc"), T("sdf.crc.pc", { crc: r.want_crc }), T("sdf.crc.board", { crc: r.got_crc }), r.want_crc === r.got_crc)}
       </tbody></table>`,
-      html`<div class="hint">${T("sdf.put.rate", { kbps: r.kbps.toFixed(1), via: T(SDF_VIA[r.via]) })}</div>`]
+      html`<div class="hint">${T("sdf.put.rate", { rate: fmtRate(r.bytes_per_s), via: T(SDF_VIA[r.via]) })}</div>`]
       : r && r.error ? html`<div class="hint bad">${r.error}</div>` : null}
   </div>`;
 }
@@ -91,22 +84,21 @@ function SdfList({ busy }) {
   return html`<div class="anablk">
     <div class="khead"><b>${T("sdf.ls.title")}</b><span class="sp"></span>
       <button data-sdf="ls" disabled=${busy} onClick=${sdfList}>${T("sdf.ls.refresh")}</button>
-      <button data-sdf="eject" disabled=${busy} onClick=${sdfEject}>${T("sdf.eject")}</button></div>
-    <div class="hint">${T("sdf.ls.what")}</div>
+      <button data-sdf="eject" disabled=${busy} onClick=${sdfEject}>${T("sdf.eject")}</button>${Help(T("sdf.ls.what"))}</div>
     ${sdfFiles && sdfFiles.error ? html`<div class="hint bad">${sdfFiles.error}</div>` : [
       sdfFiles && sdfFiles.ejected ? html`<div class="hint">${T("sdf.ejected")}</div>` : null,
       files && !files.length ? html`<div class="hint">${T("sdf.ls.empty")}</div>` : null,
       files && files.length ? html`<table class="gtab"><tbody>
         <tr>${[T("sdf.col.name"), T("sdf.col.size"), T("sdf.col.time"), T("sdf.col.act")].map(h => html`<th>${h}</th>`)}</tr>
         ${files.map(f => html`<tr data-sdfile=${f.name}>
-          <td>${f.name}</td><td>${sdfSize(f.size)}</td><td>${f.date + " " + f.time}</td>
+          <td>${f.name}</td><td>${fmtBytes(f.size)}</td><td>${f.date + " " + f.time}</td>
           <td><button disabled=${busy} onClick=${() => sdfShow(f.name)}>${T("sdf.view")}</button><button disabled=${busy}
             onClick=${() => sdfSave(f.name)}>${T("sdf.save")}</button><button disabled=${busy} onClick=${() => sdfRemove(f.name)}>${T("sdf.rm")}</button></td>
         </tr>`)}</tbody></table>` : null,
       sdfBusy.startsWith("get:") ? html`<div class="hint">${T("sdf.get.running", { name: sdfBusy.slice(4) })}</div>` : null,
       v && v.error ? html`<div class="hint bad">${v.error}</div>` : null,
       v && !v.error ? [html`<div class=${"hint " + (ok ? "" : "bad")}>${
-          T(ok ? "sdf.view.ok" : "sdf.view.bad", { name: v.name, size: sdfSize(v.size), crc: v.board_crc, got: v.got_crc })}</div>`,
+          T(ok ? "sdf.view.ok" : "sdf.view.bad", { name: v.name, size: fmtBytes(v.size), crc: v.board_crc, got: v.got_crc })}</div>`,
         html`<pre class="mono events" data-sdfview=${v.name}>${v.text !== undefined ? v.text : v.hex}</pre>`,
         v.truncated ? html`<div class="hint">${T("sdf.view.cut")}</div>` : null] : null,
     ]}

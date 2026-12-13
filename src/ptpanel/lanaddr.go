@@ -17,9 +17,11 @@ import (
 	"net"
 	"sort"
 
+	"PortTool/src/knxip"
 	"PortTool/src/knxusb"
 	"PortTool/src/serialx"
 	"PortTool/src/stlink"
+	"PortTool/src/stlinkusb"
 )
 
 // isTestInstance is set by Serve; the page reads it from /api/state and marks
@@ -33,9 +35,11 @@ var panelAddrList []string
 // blockRealHardware turns on the refusal in every package the panel uses to
 // reach bench hardware, so a test instance can touch none of it.
 func blockRealHardware() {
-	serialx.RefuseReal = true // the control port, the USB companion port, a plan's serial peer, the CAN adapter
-	stlink.RefuseReal = true  // flashing, reading the chip, listing probes
-	knxusb.RefuseReal = true  // binding a KNX USB interface
+	serialx.RefuseReal = true   // the control port, the USB companion port, a plan's serial peer, the CAN adapter
+	stlink.RefuseReal = true    // flashing, reading the chip, listing probes (CLI)
+	stlinkusb.RefuseReal = true // reading voltage/UID and blinking a probe over our own USB code
+	knxusb.RefuseReal = true    // binding a KNX USB interface
+	knxip.RefuseReal = true     // finding and tunnelling to a KNXnet/IP interface
 }
 
 // listenHost is the bind address: every interface for the real panel so the LAN
@@ -82,7 +86,7 @@ func lanIPv4s() []string {
 // panelURLs is the loopback URL first, then one per LAN IPv4; the test instance
 // stays loopback-only, so it gets just the first.
 func panelURLs(port int, loopbackOnly bool) []string {
-	urls := []string{fmt.Sprintf("http://127.0.0.1:%d/", port)}
+	urls := []string{LocalURL(port)}
 	if loopbackOnly {
 		return urls
 	}

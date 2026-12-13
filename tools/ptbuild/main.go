@@ -17,9 +17,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 
+	"PortTool/src/stlink"
 	"PortTool/tools/localcfg"
 )
 
@@ -31,7 +31,16 @@ const usage = `usage: start.sh [item] [flags]
   tool [--os P]             build PortTool into Output/bin/<platform>/ (P: windows,
                             linux, darwin, darwin-arm64, all; default all)
   fixture                   build the fixture firmware into Output/fixture/
-  flash                     write Output/fixture/ to the board over SWD
+  flash [--sn S] [--force] [--freq K]
+                            write Output/fixture/ to the board over SWD: picks the
+                            ST-Link (the only powered board, or --sn), sets BOR,
+                            skips a board that already has it, reads it back;
+                            SWD at the probe's recorded clock (the panel's
+                            record), --freq K (1000/4000/8000) for this run only
+  erase --yes [--sn S]      wipe the board's whole flash (calibration too)
+  stop | start | restart    the PortTool in Output/bin/<this machine>: stop asks it to
+                            quit and waits until no ST-Link is mid-command (never
+                            kills it: a killed panel can leave the probe stuck)
   sim [--os P]              build the simulated board (default: this machine)
   deliver [--open] [--internal]
                             pack Output/delivery/; --internal packs even if a
@@ -96,6 +105,10 @@ func run(item string, args []string) error {
 	open := fs.Bool("open", false, "open the folder afterwards")
 	internal := fs.Bool("internal", false, "pack even if a version was not raised")
 	check := fs.Bool("check", false, "report only, write nothing")
+	snFlag := fs.String("sn", "", "the ST-Link's serial number (flash, erase)")
+	force := fs.Bool("force", false, "flash even when the board already has the fixture firmware")
+	yes := fs.Bool("yes", false, "confirm erase")
+	freq := fs.Int("freq", 0, "SWD clock in kHz for this run only (1000, 4000, 8000); default: the probe's record in Output/bin/<this machine>/stlink_swd.json")
 	var sets multiFlag
 	fs.Var(&sets, "set", "KEY=VALUE")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 {
@@ -115,8 +128,16 @@ func run(item string, args []string) error {
 		return buildToolTo(plats, *outDir)
 	case "fixture":
 		return buildFixture()
-	case "flash":
-		return flash()
+	case "flash", "erase":
+		if *freq != 0 && !stlink.ValidKHz(*freq) {
+			return fmt.Errorf("--freq is one of %v (kHz)", stlink.SWDFreqChoices)
+		}
+		stlink.RecordFile = localcfg.SWDRecord(repo)
+		runKHz = *freq
+		if item == "flash" {
+			return flashBoard(*snFlag, *force)
+		}
+		return eraseBoard(*snFlag, *yes)
 	case "sim":
 		plats, err := platforms(*osFlag, hostPlatform())
 		if err != nil {
@@ -128,6 +149,15 @@ func run(item string, args []string) error {
 			}
 		}
 		return nil
+	case "stop":
+		return stopPanel()
+	case "start":
+		return startPanel()
+	case "restart":
+		if err := stopPanel(); err != nil {
+			return err
+		}
+		return startPanel()
 	case "deliver":
 		return deliver(*open, *internal)
 	case "all":
@@ -197,12 +227,7 @@ func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 // on sale is arm64; no ARM Linux build, nobody has asked for one).
 var allPlatforms = []string{"windows", "linux", "darwin", "darwin-arm64"}
 
-func hostPlatform() string {
-	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
-		return "darwin-arm64"
-	}
-	return runtime.GOOS
-}
+func hostPlatform() string { return localcfg.HostPlatform() }
 
 func platforms(v, def string) ([]string, error) {
 	if v == "" {
@@ -234,7 +259,7 @@ func exeSuffix(p string) string {
 	return ""
 }
 
-func binDir(p string) string { return filepath.Join(repo, "Output", "bin", p) }
+func binDir(p string) string { return localcfg.BinDir(repo, p) }
 
 var stdin = bufio.NewReader(os.Stdin)
 
@@ -298,7 +323,7 @@ func menu() error {
 	case 3:
 		return buildFixture()
 	case 4:
-		return flash()
+		return flashBoard("", false)
 	case 5:
 		def := 1
 		for i, p := range allPlatforms {

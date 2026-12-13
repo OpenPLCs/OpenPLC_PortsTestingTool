@@ -360,6 +360,9 @@ var skipWhy = map[ptmatch.Skip]string{
 // classes ptmatch.Classify names and the ports in use (control, reference
 // board, bound links). CANables come back apart.
 func (s *Server) candidatePorts(control string, bound map[string]string) (serial, canable []string, skipped []skippedPort, err error) {
+	if s.MatchPorts == nil {
+		return nil, nil, nil, nil // a test server with no port lister
+	}
 	ports, err := s.MatchPorts()
 	if err != nil {
 		return nil, nil, nil, err

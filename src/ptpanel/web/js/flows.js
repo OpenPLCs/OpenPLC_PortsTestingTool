@@ -29,7 +29,7 @@ function tplSub(k) {
 // A card of greyed rows: label, a disabled field showing what happens now, the reason.
 const TplCard = ({ title, rows }) => html`<div class="tplcard"><b>${T(title)}</b><div class="gr">
   ${rows.map(([label, value, why]) => [html`<span>${T(label)}</span>`,
-    html`<span><input value=${value} disabled style="width:120px"/><span class="why">${" " + T(why)}</span></span>`])}
+    html`<span><input value=${value} disabled style="width:120px"/>${Help(T(why))}</span>`])}
 </div></div>`;
 // What is typed in the aging step's number cells, kept while the save is on its way.
 let tplTyped = {};
@@ -77,8 +77,7 @@ function TplAging() {
         onChange=${e => { if (!saveDur(num(), e.currentTarget.value)) { renderShell(); } }}>${
         [["m", "tpl.age.unit.min"], ["h", "tpl.age.unit.hour"]].map(([v, k]) => html`<option value=${v}>${T(k)}</option>`)}</select></span>
       <span>${T("tpl.age.temp_max")}</span>
-      <span><${TplNum} k="agetemp" cur=${cfgOf("aging").temp_max || ""} min="1" max="100" step="1" style="width:80px" onSave=${saveTemp}/><span
-        class="why">${" " + T("tpl.age.temp_note")}</span></span>
+      <span><${TplNum} k="agetemp" cur=${cfgOf("aging").temp_max || ""} min="1" max="100" step="1" style="width:80px" onSave=${saveTemp}/>${Help(T("tpl.age.temp_note"))}</span>
     </div></div>`,
     ...AGE_GROUPS.map(group),
   ];
@@ -92,20 +91,37 @@ function TplAgeRelay() {
     return true;
   };
   return html`<div class="par">${T("tpl.age.relay") + " "}<${TplNum} k="agerelay" cur=${cfgOf("aging").relay_s || ""} min="1"
-    max=${String(AGE_RELAY_MAX)} step="1" style="width:80px" data-agerelay="1" onSave=${save}/><span class="why">${" " + T("tpl.age.relay_note")}</span></div>`;
+    max=${String(AGE_RELAY_MAX)} step="1" style="width:80px" data-agerelay="1" onSave=${save}/>${Help(T("tpl.age.relay_note"))}</div>`;
 }
 const AGE_RELAY_MAX = 3600;   // agingRelayMax in stagecfg.go
 // USB: not connected, or run alongside a PC outside the oven, which ticks it (decision 202).
 function TplAgeUsb({ label, info }) {
   return html`<div>${T(label) + " "}<select data-ageusb="1" value=${cfgPortOn("aging", "usb") ? "run" : "off"}
     onChange=${e => cfgSetPort("aging", "usb", e.currentTarget.value === "run")}>${
-    [["off", "tpl.age.usb.off"], ["run", "tpl.age.usb.run"]].map(([v, k]) => html`<option value=${v}>${T(k)}</option>`)}</select><div
-    class=${explCls(info, "why")}>${T("tpl.age.usb_note")}</div></div>`;
+    [["off", "tpl.age.usb.off"], ["run", "tpl.age.usb.run"]].map(([v, k]) => html`<option value=${v}>${T(k)}</option>`)}</select>${Help(T("tpl.age.usb_note"))}</div>`;
 }
 // Layer 2: one block per step.
 function TplTiles() {
-  return html`<div class="tplblocks">${TPL_SUBS.map(s => html`<div class=${"tplblk" + (s.k === view ? " cur" : "")} data-tplstep=${s.k}
-    onClick=${() => pickView(s.k)}><b>${T(s.name)}</b><div class="hint">${tplSub(s.k)}</div></div>`)}</div>`;
+  return [html`<${TplPlan}/>`, html`<div class="tplblocks">${TPL_SUBS.map(s => html`<div class=${"tplblk" + (s.k === view ? " cur" : "")} data-tplstep=${s.k}
+    onClick=${() => pickView(s.k)}><b>${T(s.name)}</b><div class="hint">${tplSub(s.k)}</div></div>`)}</div>`];
+}
+
+// The template's criteria plan (decision 241): which pass / fail limits its
+// boards are judged by; in force once the template is used.
+let tplPlans = null;
+function TplPlan() {
+  if (tplPlans === null) { tplPlans = []; api("/api/plans").then(r => { tplPlans = (r.plans || []).map(p => p.name || p); renderRight(); }).catch(() => {}); }
+  const cur = (stageCfgs && stageCfgs.plan) || "";
+  const names = tplPlans.slice();
+  const pick = async e => {
+    const j = await api("/api/stagecfg", { plan: e.currentTarget.value });
+    if (j.error) { showMessage(j.error, true); }
+    if (j.func) { stageCfgs = j; }
+    renderRight();
+  };
+  return html`<div class="row tplplan" data-tplplan="1"><b>${T("tpl.plan")}</b>
+    <select data-tplplanpick="1" value=${cur} onChange=${pick}>
+      <option value="">${T("tpl.plan_default")}</option>${names.map(n => html`<option value=${n}>${n}</option>`)}</select>${Help(T("tpl.plan_hint"))}</div>`;
 }
 
 // Layer 3: the chosen step's settings, then its port's cards.
@@ -125,9 +141,10 @@ function TplCards() {
     view === "user" ? [html`<div class="hint warn" data-userdemo="1">${T("cfg.user_demo")}</div>`,
       html`<${TplCard} title=${"tpl.user.title"} rows=${[["tpl.user.boot", "—", "tpl.why.delivery"], ["tpl.user.demo", "FixtureDemo", "tpl.why.delivery"]]}/>`,
       html`<${TplUserDur}/>`] : null,
-    port ? html`<div class="sechd" data-sechd=${view + "|" + port.port}>${T("full.sechd", { sub: T(sub.name), port: port.label })}</div>` : null,
+    port ? html`<div class="sechd" data-sechd=${view + "|" + port.port}>${T("full.sechd", { sub: T(sub.name), port: port.label })}${Help(T("shell.cfg_note"))}</div>` : null,
     !port ? null : !cfgPortOn(view, port.port) ? html`<div class="hint" data-portoff=${port.port}>${T("full.port_off", { sub: T(sub.name) })}</div>`
-      : [html`<div class="hint">${T("shell.cfg_note")}</div>`, html`<${PortCardsOf} port=${port}/>`],
+      : html`<${PortCardsOf} port=${port}/>`,
+    /* shell.cfg_note now lives in the section heading's "?" above (decision 216). */
   ];
 }
 // ⑤ takes everything but its duration from ① (decision 203; userFollowsFunc in stagecfg.go).
@@ -137,7 +154,7 @@ function TplUserDur() {
     <span>${T("tpl.user.dur")}</span>
     <select data-userdur="1" value=${cfgDuration("user")} onChange=${e => cfgSetDuration("user", e.currentTarget.value)}>${
       USER_DURATIONS.map(d => html`<option value=${d}>${durLabel(d)}</option>`)}</select>
-  </div><div class="hint">${T("tpl.user.follow")}</div></div>`;
+  </div>${Help(T("tpl.user.follow"))}</div>`;
 }
 // What a Preact window's settings are locked by: a run, or ⑤ following ① (decision 203).
 const cfgLocked = v => libRunning() || v === "user";

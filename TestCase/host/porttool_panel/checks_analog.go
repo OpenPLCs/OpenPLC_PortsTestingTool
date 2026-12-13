@@ -117,10 +117,12 @@ func checkAnalogCards(p *Page) {
 	check(sel.Value() == "v", "AO1 starts on the default voltage range (decision 134)", sel.Value())
 	// Decision 136: the range block on top of the card shows jumpers, formula and the warning.
 	blk := card.L(`[data-anablk="range"] [data-rng="AO1"]`)
-	// Decision 137: the details are collapsed; the toggle right of the dropdown opens them.
+	// Decision 137: the details are collapsed; decision 231: one 公式说明 beside the
+	// 档位与换算 title opens every channel's, none per channel.
 	if blk.Count() == 1 {
 		check(blk.L(".rngtab").Hidden(), "the AO1 range block starts collapsed (decision 137)")
-		blk.L(`button[data-rngtoggle="AO1"]`).Click()
+		check(blk.L(`button[data-rngtoggle]`).Count() == 0, "no 公式说明 per channel on the R&D card (decision 231)")
+		card.L(`[data-anablk="range"] .khead button[data-rngtoggle="all"]`).Click()
 	}
 	text := ""
 	if blk.Count() == 1 {
@@ -143,7 +145,7 @@ func checkAnalogCards(p *Page) {
 	check(eqStrings(pts, "0", "10", "20", "", "", ""), "AO1 calibration: six point rows, the default three filled", show(pts))
 	store := card.L(`button[data-ana-store="aout.cal1"]`)
 	burn := card.L(`button[data-ana-burn="aout.cal1"]`)
-	check(store.Count() == 1 && burn.Count() == 1 && store.Disabled() && burn.Disabled(), "存到本地 and 烧进板子 are there and off before a fit")
+	check(store.Count() == 1 && burn.Count() == 1 && store.Disabled() && burn.Disabled(), "暂存 and 烧进板子 are there and off before a fit")
 	burnWhy := card.L(`[data-anachan="aout.cal1"] [data-ana-why="burn"]`).Text()
 	if realBoard {
 		check(burnWhy != "" && !strings.Contains(burnWhy, "模拟板"), "烧进板子 says why it is off", burnWhy)
@@ -204,11 +206,14 @@ func checkAnalogCards(p *Page) {
 	row := p.L(`[data-anachan="aout.cal1"] tr[data-row="1"]`).Text()
 	check(strings.Contains(row, "%"), "the error column fills in by itself", row)
 	// The error is marked against ±1 % FS for AO as for AI, as a reference only;
-	// the column head only names the column, the block's hint says the rest (decision 209).
+	// the column head only names the column, the block's hint says the rest
+	// (decision 209). Decision 216: the hint is no longer shown inline — it lives
+	// in the block heading's "?" tip, and nothing visible in the block repeats it.
 	head := p.L(`[data-anachan="aout.cal1"] table.anapts tr`).First().Text()
-	hint := p.L(`[data-anablk="cal"] .hint`).First().Text()
-	check(strings.Contains(head, "修正前误差") && strings.Contains(head, "修正后误差") && !strings.Contains(head, "±1 %") && strings.Contains(hint, "±1 %") && strings.Contains(row, "✅"),
-		"the cal table has before- and after-correction error columns, against ±1 % FS, said in the hint not the head (decisions 209, 211)", head+" | "+row)
+	hint := p.L(`[data-anablk="cal"] .khead .qtip`).First().TextContent()
+	inlineHasTol := p.Eval(`() => [...document.querySelectorAll('[data-anablk="cal"] .hint, [data-anablk="cal"] .sub, [data-anablk="cal"] .khead')].some(e => (e.innerText || '').includes('±1 %'))`).B()
+	check(strings.Contains(head, "修正前误差") && strings.Contains(head, "修正后误差") && !strings.Contains(head, "±1 %") && strings.Contains(hint, "±1 %") && !inlineHasTol && strings.Contains(row, "✅"),
+		"the cal table's ±1 % FS reference is in the block heading's \"?\" tip, not shown inline (decisions 209, 211, 216)", head+" | "+hint+" | inline="+fmt.Sprint(inlineHasTol))
 	got := p.L(`input[data-anagot="aout.cal1|2"]`)
 	got.Fill("19.70")
 	got.Dispatch("change")
@@ -218,7 +223,8 @@ func checkAnalogCards(p *Page) {
 	p.L(`button[data-anafit="aout.cal1"]`).Click()
 	p.Wait(800)
 	openInfo(p, `#itemcards [data-anacard="aout"]`)
-	box := p.L(`[data-anachan="aout.cal1"]`).Text()
+	// The method's name sits in a "?" now (decision 216): read with textContent.
+	box := p.L(`[data-anachan="aout.cal1"]`).TextContent()
 	check(strings.Contains(box, "k = ") && strings.Contains(box, "b = ") && strings.Contains(box, "最小二乘"), "拟合 gives k and b and names the method", tail(box, 300))
 	// After 拟合 each point row also shows its error after correction, and one
 	// summary line gives largest before → after (decision 211).
@@ -232,11 +238,11 @@ func checkAnalogCards(p *Page) {
 	check(aft && strings.Contains(sum, "修正前") && strings.Contains(sum, "修正后"),
 		"after 拟合 the cal table shows each point's after-correction error and a before→after summary (decision 211)", sum)
 	if realBoard {
-		check(p.L(`button[data-ana-store="aout.cal1"]`).Enabled(), "after the fit, 存到本地 can be pressed (it is not pressed here)")
+		check(p.L(`button[data-ana-store="aout.cal1"]`).Enabled(), "after the fit, 暂存 can be pressed (it is not pressed here)")
 	} else {
 		check(p.L(`button[data-ana-store="aout.cal1"]`).Disabled() &&
 			strings.Contains(p.L(`[data-anachan="aout.cal1"] [data-ana-why="store"]`).Text(), "模拟板"),
-			"after the fit, 存到本地 is still off on the simulated board, saying why")
+			"after the fit, 暂存 is still off on the simulated board, saying why")
 	}
 
 	// ---- AO 实测 (decisions 137, 138): both channels at their own targets, k, b shown,
@@ -452,6 +458,9 @@ func checkAiBlocks(p *Page, sim func(string), calOK bool, kbShown func(string) b
 	vrefBox := "() => (document.querySelector('[data-vref=\"ain\"]') || {}).innerText"
 	anaWait(p, "() => !!document.querySelector('[data-vrefsrc=\"int\"][data-active=\"1\"]') && (document.querySelector('[data-vrefmv]') || {dataset: {}}).dataset.vrefmv === 'ok'",
 		"the AI card head shows the reference on 片内 2.5 V and the measured VREF+", vrefBox, nil, 0)
+	// Decision 236: what the reference means is a "?" beside it (green when fine); no dead 说明 button.
+	check(p.L(`[data-vref="ain"] [data-vrefq="ok"] .qmark`).Count() == 1, "the reference has a green ? beside the measured VREF+")
+	check(p.L(`[data-anacard] > .ih button[data-info]`).Count() == 0, "the AI / AO card has no 说明 button that opens nothing")
 	anaWait(p, "() => Number((document.querySelector('[data-noise=\"1|raw\"] td:nth-child(3)') || {}).innerText) >= 2",
 		"实测 collects AI1's frames for the noise statistics", "() => (document.querySelector('[data-ananoise]') || {}).innerText", nil, 0)
 	p.Eval("() => { window.confirm = () => true; }") // the hint before switching is a confirm box

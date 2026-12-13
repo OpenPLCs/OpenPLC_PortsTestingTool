@@ -49,7 +49,7 @@ function CfgPortCard({ port }) {
     ${reads.length ? [html`<table class="gtab"><tbody>
         <tr>${[T("cfg.col.on"), T("lib.live.col.ch"), T("ana.range"), T("ana.test_points", { unit: "" })].map(h => html`<th>${h}</th>`)}</tr>
         ${reads.map(readRow)}</tbody></table>`,
-      html`<div class=${explCls(id, "hint")}>${T("cfg.range_shared")}</div>`] : null}
+      html`<div data-cfgrangeshared=${p}>${Help(T("cfg.range_shared"))}</div>`] : null}
     ${rest.length ? html`<table class="gtab"><tbody>
         <tr>${[T("cfg.col.on"), T("shell.item.col.item"), T("shell.item.params")].map(h => html`<th>${h}</th>`)}</tr>
         ${rest.map(it => html`<tr data-item=${it.id} key=${it.id}>

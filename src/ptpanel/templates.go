@@ -144,6 +144,15 @@ func tplLoad(r tplRef) (stageCfgs, error) {
 	return f, nil
 }
 
+// applyTemplatePlan puts the template in use's criteria plan in force ("" or a
+// plan that will not load: the default). Decision 241.
+func applyTemplatePlan() {
+	cfg, err := tplLoad(tplCurrent())
+	if err != nil || setCriteriaPlan(cfg.Plan) != nil {
+		_ = setCriteriaPlan("")
+	}
+}
+
 func tplCurrentPath() string { return filepath.Join(templatesDir(), "current.json") }
 
 // tplCurrent is the template in use at its latest version; the first one when
@@ -209,6 +218,10 @@ func (st *Stations) handleTemplates(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			err = writeJSONFile(tplCurrentPath(), tplRef{ID: b.ID})
+			if err == nil {
+				// The template's criteria plan is the one in force from now (decision 241).
+				applyTemplatePlan()
+			}
 		default:
 			writeErr(w, 400, m("go.station.bad_request"))
 			return

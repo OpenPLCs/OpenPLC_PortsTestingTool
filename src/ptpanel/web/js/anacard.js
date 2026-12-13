@@ -28,14 +28,13 @@ function AnaCard({ port }) {
   anaLoad(false);
   const p = port.port, id = "port:" + p;
   const chans = anaState ? [1, 2].filter(ch => anaCalOf(p, ch) || anaReadOf(p, ch)) : [];
-  // 说明 only when the card hides something: the fit method, AI's noise note.
-  const info = !!anaState && (p === "ain" || chans.some(ch => anaCalOf(p, ch) && anaInfo(anaCalOf(p, ch))));
+  // No 说明 button: everything it used to open is a "?" now (decision 216), so
+  // it opened nothing and looked dead (decision 236).
   return html`<div class="item anacard" data-anacard=${p}>
     <div class="ih">
       <b>${port.label}</b>
-      ${p === "ain" || info ? html`<span class="sp"></span>` : null}
+      ${p === "ain" ? html`<span class="sp"></span>` : null}
       ${p === "ain" ? html`<${AnaVrefBox}/>` : null}
-      ${info ? html`<${InfoBtn} id=${id} redraw=${renderRight}/>` : null}
     </div>
     ${p === "ain" ? html`<${AnaVrefNotes}/>` : null}
     ${!anaState ? html`<div class="hint">${T("ana.loading")}</div>` : [
@@ -78,6 +77,11 @@ function AnaVrefBox() {
       onClick=${() => anaVrefSet(src)}>${T(key)}</button>`)}
     <span class=${now && !now.ok ? "mono vrefbad" : "mono"} data-vrefmv=${now ? (now.ok ? "ok" : "bad") : ""}>${
       now ? T("ana.vref.mv", { mv: now.mv }) : T("ana.vref.unread")}</span>
+    ${/* What the reference is and whether this reading is usable: one "?",
+        red when VREF+ is out of range (decision 236). */ ""}
+    <span class=${"vrefq " + (now && !now.ok ? "bad" : "ok")} data-vrefq=${now && !now.ok ? "bad" : "ok"}>${Help(
+      (now && !now.ok ? T("ana.vref.bad") + "\n\n" : "") + T("ana.vref.what") +
+      (anaVref && anaVref.chosen === "ext" ? "\n\n" + T("ana.vref.ext_note") : ""))}</span>
   </span>`;
 }
 
@@ -85,9 +89,7 @@ function AnaVrefBox() {
 function AnaVrefNotes() {
   const now = anaVrefNow();
   return html`<div class="vrefnotes">
-    ${now && !now.ok ? html`<div class="hint vrefbad" data-vrefbad="1">${T("ana.vref.bad")}</div>` : null}
     ${anaVref && anaVref.error ? html`<div class="msg bad" data-vreferr="1">${anaVref.error}</div>` : null}
-    ${anaVref && anaVref.chosen === "ext" ? html`<div class="hint warn">${T("ana.vref.ext_note")}</div>` : null}
   </div>`;
 }
 
@@ -111,10 +113,13 @@ async function anaVrefSet(src) {
 
 // On top of the card, each channel's range block with its picker (decision 136).
 function AnaRangesBlock({ p, chans }) {
+  // Its own state, handed down: the blocks re-draw with it (a global alone did not reach them).
+  const [open, setOpen] = useState(!!rngOpen["rd|all"]);
+  const flip = () => { rngOpen["rd|all"] = !open; setOpen(!open); };
   return html`<div class="anablk" data-anablk="range">
-    <div class="khead"><b>${T("rng.title")}</b></div>
-    <${AnaRangeHint}/>
-    <div class="anachans">${chans.map(ch => html`<${AnaRangeRow} key=${ch} it=${anaCalOf(p, ch) || anaReadOf(p, ch)} v="rd"/>`)}</div>
+    <div class="khead"><b>${T("rng.title")}</b><${AnaRangeHint}/>
+      <button class="rngtgl" type="button" data-rngtoggle="all" onClick=${flip}>${T(open ? "rng.less" : "rng.more")}</button></div>
+    <div class="anachans">${chans.map(ch => html`<${AnaRangeRow} key=${ch} it=${anaCalOf(p, ch) || anaReadOf(p, ch)} v="rd" open=${open}/>`)}</div>
   </div>`;
 }
 
@@ -151,8 +156,7 @@ function anaPtSet(it, i, x) {
 
 function AnaCalBlock({ p, chans, info }) {
   return html`<div class="anablk" data-anablk="cal">
-    <div class="khead"><b>${"1  " + T("ana.blk.cal")}</b>${p === "ain" ? html`<${AnaReadBtn} block="cal"/>` : null}<span class="sp"></span></div>
-    <div class="hint">${T(p === "ain" ? "ana.cal_hint_ai" : "ana.cal_hint_ao")}</div>
+    <div class="khead"><b>${"1  " + T("ana.blk.cal")}</b>${Help(T(p === "ain" ? "ana.cal_hint_ai" : "ana.cal_hint_ao"))}${p === "ain" ? html`<${AnaReadBtn} block="cal"/>` : null}<span class="sp"></span></div>
     ${p === "ain" ? html`<${AnaReadNote} block="cal"/>` : null}
     <div class="anachans">${chans.map(ch => anaCalOf(p, ch) ? html`<${AnaCalChan} key=${ch} it=${anaCalOf(p, ch)} info=${info}/>` : null)}</div>
   </div>`;
@@ -173,7 +177,7 @@ function AnaCalChan({ it, info }) {
     let meas = null;
     if (!ao && typeof r.raw === "number") { meas = anaNominal(r.raw, c); }
     if (ao) { const t = Number(anaTyped[key]); if (anaTyped[key] !== undefined && anaTyped[key] !== "" && isFinite(t)) { meas = t; } }
-    // Reference only: marked against ±1 % FS, never blocks 存到本地.
+    // Reference only: marked against ±1 % FS, never blocks 暂存.
     const errOk = v !== null && meas !== null ? Math.abs((meas - v) / c.fs * 100) <= CAL_REF_TOL_PCT : null;
     // Error before correction, for the summary's left side.
     if (v !== null && meas !== null) { const bp = Math.abs((meas - v) / c.fs * 100); if (beforeMax === null || bp > beforeMax) { beforeMax = bp; } }
@@ -212,8 +216,7 @@ function AnaCalChan({ it, info }) {
     ${res && res.fit && res.fit.known && beforeMax !== null ? html`<div class="sub" data-anaerrsum=${it.id}>${
       T("ana.err_summary", { before: anaMagText(beforeMax), after: anaMagText(res.fit.residual_pct_fs) })}</div>` : null}
     <div class="anafit">
-      <button data-anafit=${it.id} disabled=${busy} onClick=${() => anaFit(it)}>${T("ana.fit")}</button>
-      <span class=${explCls(info, "hint")}>${T("ana.fit_method")}</span>
+      <button data-anafit=${it.id} disabled=${busy} onClick=${() => anaFit(it)}>${T("ana.fit")}</button>${Help(T("ana.fit_method"))}
       ${res && res.fit && res.fit.known ? html`<b class="calkb">${
         T("ui.fitBox.final", { k: res.fit.fit.gain.toFixed(5), b: res.fit.fit.offset.toFixed(4), unit: res.fit.unit })}</b>` : null}
     </div>
@@ -415,8 +418,7 @@ function AnaMeasBlock({ p, chans, info }) {
   // The last round's per-channel results, once the session has ended.
   const st = rdState(p), sit = (catalog.items || []).find(x => x.id === RD_SESSION[p].id);
   return html`<div class="anablk" data-anablk="meas">
-    <div class="khead"><b>${"2  " + T("ana.blk.meas")}</b>${p === "aout" ? html`<${AnaOutBtn}/>` : html`<${AnaReadBtn} block="meas"/>`}<span class="sp"></span></div>
-    <div class="hint">${T(p === "ain" ? "ana.meas_hint_ai" : "ana.meas_hint_ao")}</div>
+    <div class="khead"><b>${"2  " + T("ana.blk.meas")}</b>${Help(T(p === "ain" ? "ana.meas_hint_ai" : "ana.meas_hint_ao"))}${p === "aout" ? html`<${AnaOutBtn}/>` : html`<${AnaReadBtn} block="meas"/>`}<span class="sp"></span></div>
     ${p === "ain" ? html`<${AnaReadNote} block="meas"/>` : null}
     ${lv ? html`<div class="hint" data-frames=${String(lv.frames)}>${T("lib.live.frames", { n: lv.frames })}</div>` : null}
     <table class="gtab anameas"><tbody>
@@ -478,7 +480,7 @@ function AnaMeasRow({ it, lv }) {
     ${mid}
     <td class="mono">${r && typeof r.dev === "number" ? (r.dev >= 0 ? "+" : "") + r.dev.toFixed(2) + " % FS" : "-"}</td>
     <td class=${ok === null ? "mono" : ok ? "mono ok" : "mono bad"} data-cmp=${String(ch)} data-pass=${ok === null ? "" : ok ? "1" : "0"}>${
-      ok === null ? "-" : (ok ? "✅ " : "❌ ") + T(ok ? "lib.live.pass" : "lib.live.fail")}</td>
+      ok === null ? "-" : ok ? "✅" : "❌"}</td>
   </tr>`;
 }
 
@@ -571,11 +573,10 @@ function AnaNoise({ chans, info }) {
   }
   return html`<div class="ananoise" data-ananoise="ain">
     <div class="row">
-      <b>${T("ana.noise.title")}</b>
+      <b>${T("ana.noise.title")}</b>${Help(T("ana.noise.hint"))}
       <label>${T("ana.noise.frames") + " "}<input type="number" min="2" step="1" data-ananoisen="ain" value=${anaNoiseText} onInput=${typed}/></label>
       <button data-ananoiseclear="ain" onClick=${() => { anaNoiseClear(); renderRight(); }}>${T("ana.noise.clear")}</button>
     </div>
-    <div class=${explCls(info, "hint")}>${T("ana.noise.hint")}</div>
     <table class="gtab ananoisetab"><tbody>
       <tr>${[T("ana.col.ch"), "", T("ana.noise.col.n"), T("ana.noise.col.min"), T("ana.noise.col.max"),
         T("ana.noise.col.pp"), T("ana.noise.col.sd")].map(h => html`<th>${h}</th>`)}</tr>

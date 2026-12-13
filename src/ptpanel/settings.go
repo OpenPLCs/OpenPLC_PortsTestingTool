@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"PortTool/src/ptrate"
 )
 
 // The panel's own preferences, beside the executable in porttool_settings.json.
@@ -20,6 +22,16 @@ var settingsMu sync.Mutex
 
 type panelSettings struct {
 	Lang string `json:"lang"`
+	// The SWD clock is not kept here: each ST-Link has its own, recorded by
+	// its serial number in stlink_swd.json (src/stlink freq.go, user
+	// 2026-12-12). An old swd_khz key in this file is ignored.
+	// KNXIface is the KNX interface picked last (decision 221): "usb:<path>"
+	// or "ip:<ip:port>".
+	KNXIface string `json:"knx_iface,omitempty"`
+	// KNXKnown are the KNXnet/IP interfaces seen or added before ("ip:port"):
+	// each search asks them directly too, since a gateway on another subnet
+	// may never hear the multicast search (decision 248).
+	KNXKnown []string `json:"knx_known,omitempty"`
 }
 
 var langs = map[string]string{"zh": "zh-CN", "en": "en", "de": "de"}
@@ -62,11 +74,16 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, m("go.settings.bad_request"))
 			return
 		}
-		if _, ok := langs[body.Lang]; !ok {
-			writeErr(w, 400, m("go.settings.bad_lang", "lang", body.Lang))
-			return
+		// Either field may come alone; the other keeps its stored value.
+		cur := loadSettings()
+		if body.Lang != "" {
+			if _, ok := langs[body.Lang]; !ok {
+				writeErr(w, 400, m("go.settings.bad_lang", "lang", body.Lang))
+				return
+			}
+			cur.Lang = body.Lang
 		}
-		if err := saveSettings(body); err != nil {
+		if err := saveSettings(cur); err != nil {
 			// 200: the choice still applies to this reload, it just will not
 			// be remembered next time; the page says so in words.
 			writeJSON(w, 200, map[string]any{"error": m("go.settings.not_saved", "detail", err)})
@@ -96,6 +113,7 @@ func servePage(w http.ResponseWriter, name string) {
 	de, _ := json.Marshal(deOK)
 	ti, _ := json.Marshal(isTestInstance)
 	addrs, _ := json.Marshal(panelAddrList)
+	rates, _ := json.Marshal(ptrate.FieldBytesPerSec)
 	page = bytes.Replace(page, []byte(`<html lang="zh-CN">`), []byte(`<html lang="`+langs[st.Lang]+`">`), 1)
 	page = bytes.Replace(page, []byte("/*STRINGS*/{}"), words, 1)
 	page = bytes.Replace(page, []byte(`/*LANG*/"zh"`), lang, 1)
@@ -104,6 +122,8 @@ func servePage(w http.ResponseWriter, name string) {
 	// (decision 214, the LAN-access decision).
 	page = bytes.Replace(page, []byte("/*TESTINSTANCE*/false"), ti, 1)
 	page = bytes.Replace(page, []byte("/*ADDRS*/[]"), addrs, 1)
+	// What unit each stored rate field holds, for the page's one rate wording (decision 253).
+	page = bytes.Replace(page, []byte("/*RATES*/{}"), rates, 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(page)

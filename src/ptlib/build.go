@@ -119,6 +119,7 @@ type job struct {
 	load      bool          // AO under load, read per channel (aoload.go)
 	recover   bool          // pulled and plugged back by a person (recover.go)
 	lseFreq   bool          // the crystal frequency, repeated for its minutes (lse.go)
+	knxExt    bool          // the KNX outer loop through this PC's interface (knxext.go)
 	lseMargin bool          // the crystal restarted on every drive, judged by its limit (lse.go)
 	loadSteps []ptplan.Step // the load's criteria, AO1 then AO2
 	expect    bool          // judged against set values in a timed phase (expect.go)
@@ -334,6 +335,10 @@ func build(items []ptitems.Item, plan ptplan.Plan, caps ptproto.Caps, picks []Pi
 		}
 		if it.ID == lseFreqItem {
 			j.lseFreq = true
+			continue
+		}
+		if it.ID == knxExtItem {
+			j.knxExt = true
 			continue
 		}
 		if it.ID == lseMarginItem {

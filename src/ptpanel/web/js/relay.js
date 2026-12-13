@@ -159,8 +159,7 @@ function RelayWave({ v }) {
       ${text((xs[0] + xs[1]) / 2, 56, T("relay.wave.open_hold") + secs(o), true)}
       ${text((xs[1] + xs[2]) / 2, 8, T("relay.wave.close_hold") + secs(c), true)}
       ${text((xs[2] + xs[3]) / 2, 56, T("relay.wave.one"), true)}
-    </svg>
-    <div class="hint">${r ? T("relay.wave.note", { n: r.ch }) : ""}</div>
+    </svg>${r ? Help(T("relay.wave.note", { n: r.ch })) : null}
   </div>`;
 }
 
@@ -274,24 +273,22 @@ function RelayCard() {
     <div class="ih">
       ${cfg ? html`<input type="checkbox" checked=${itemOnIn(v, it)} data-pick=${RELAY_ID} disabled=${locked}
         onChange=${e => cfgTick(v, it, e.currentTarget.checked)}/>` : null}
-      <b>${it.name}</b>
-      <span class="hint">${T("relay.card.hint")}</span>
+      <b>${it.name}</b>${Help(T("relay.card.hint"))}
       <span class="sp"></span>
       ${cfg ? html`<${CfgMethodHead} v=${v} port="relay" locked=${locked}/>` : html`<${LibPill} it=${it}/>`}
+      ${cfg && cfgMethod(v, "relay") === "self" ? html`<span data-relayloop="1">${Help(T("cfg.relay_loop"))}</span>` : null}
       <${InfoBtn} id=${RELAY_ID} redraw=${renderRight}/>
     </div>
-    ${cfg && cfgMethod(v, "relay") === "self" ? html`<div class="hint" data-relayloop="1">${T("cfg.relay_loop")}</div>` : null}
     <div class="rlbody">
       <div class="rlopts">
         <span class="lb">${T("relay.by")}</span>
         <span>${timed ? html`<span class="hint" data-relaybytest="1">${T("relay.by.test", { d: durLabel(cfgDuration(v)) })}</span>` : [
           html`<${RelaySeg} name="by" cur=${by} opts=${[["gap", "relay.by.gap"], ["time", "relay.by.time"]]} disabled=${locked}
             onPick=${x => { relayForget(v); relaySetKey(v, "by", x); renderRight(); }}/>`,
-          html`<span class="hint">${T(by === "gap" ? "relay.by.gap_d" : "relay.by.time_d")}</span>`]}</span>
+          Help(T(by === "gap" ? "relay.by.gap_d" : "relay.by.time_d"))]}</span>
         <span class="lb">${T("relay.order")}</span>
         <span><${RelaySeg} name="order" cur=${order} opts=${[["par", "relay.order.par"], ["ser", "relay.order.ser"]]} disabled=${locked}
-            onPick=${x => { relaySetKey(v, "order", x); renderRight(); }}/>
-          <span class="hint">${T(order === "par" ? "relay.order.par_d" : "relay.order.ser_d")}</span></span>
+            onPick=${x => { relaySetKey(v, "order", x); renderRight(); }}/>${Help(T(order === "par" ? "relay.order.par_d" : "relay.order.ser_d"))}</span>
       </div>
       <${RelayWave} v=${v}/>
       <table class="gtab rltab"><tbody>
@@ -299,9 +296,9 @@ function RelayCard() {
         ${Array.from({ length: RELAY_N }, (_, i) => html`<${RelayRow} key=${i + 1} v=${v} c=${i + 1} by=${by}
           timed=${timed} cfg=${cfg} locked=${locked} lc=${live[i + 1] || {}}/>`)}
       </tbody></table>
-      ${cfg ? null : html`<div class=${explCls(RELAY_ID, "hint")}>${T(RELAY_CRIT[wireOf("relay")])}</div>`}
       <div class="rlfoot">
         <button data-relaycopy="1" disabled=${locked} onClick=${copy}>${T("relay.copy")}</button>
+        ${cfg ? null : html`<span data-relaycrit="1">${Help(T(RELAY_CRIT[wireOf("relay")]))}</span>`}
         <span class="hint" data-relaysum="1">${relaySummary(v)}</span>
         <span class="sp"></span>
         ${cfg ? null : html`<${LibItemStart} ids=${[RELAY_ID]} onStart=${start}/>`}

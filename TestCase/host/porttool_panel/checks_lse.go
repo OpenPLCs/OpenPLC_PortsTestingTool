@@ -54,8 +54,9 @@ func checkLsePage(p *Page) {
 				strings.HasPrefix(rows[2][0], "偏差") && strings.HasPrefix(rows[3][0], "量了多久"),
 				"the frequency card shows 32767.596 Hz, -12.33 ppm, measured over 1000 ms", show(rows))
 		}
-		check(strings.Contains(p.L(card("rtc.lsefreq")+` [data-lse="freq"] .hint`).Text(), "不代表时钟准不准"),
-			"and says the deviation is against the main crystal, not how accurate the clock is")
+		// Decision 216: that note is now behind a "?" (its text is in the hidden tip).
+		check(strings.Contains(p.L(card("rtc.lsefreq")+` [data-lse="freq"] [data-lsefreqnote] .qtip`).First().TextContent(), "不代表时钟准不准"),
+			"and says (behind a \"?\") the deviation is against the main crystal, not how accurate the clock is")
 	}
 	if run("rtc.lsemargin", "pass", "passes under its default limits") {
 		rows := cells(card("rtc.lsemargin") + ` [data-lse="margin"]`)
@@ -105,9 +106,10 @@ func checkLsePage(p *Page) {
 	if realBoard {
 		basis = regexp.MustCompile(`最大 \d+ ms`).ReplaceAllString(basis, "最大 750 ms")
 	}
+	// Decision 216: the switch-back note is behind the basis line's "?" (hidden tip).
 	check(basis == "判定依据：中低档起振用时 最大 750 ms，上限 2000 ms" &&
-		strings.Contains(p.L(mc+" [data-lse=\"margin\"]").Text(), "中低档多的一次是最后切回的"),
-		"and the basis: the slowest mlow start against the limit, with the extra switch-back noted", p.L(mc+" [data-lsebasis]").Text())
+		strings.Contains(p.L(mc+" [data-lseextra] .qtip").First().TextContent(), "中低档多的一次是最后切回的"),
+		"and the basis: the slowest mlow start against the limit, with the extra switch-back noted (in its \"?\")", p.L(mc+" [data-lsebasis]").Text())
 	// The card's own reads of the current drive (a bare pt.run lse) are not part of the run.
 	sent := lseSent(p)
 	if len(sent) > 10 {

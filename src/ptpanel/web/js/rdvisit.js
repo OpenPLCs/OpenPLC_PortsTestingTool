@@ -362,7 +362,7 @@ function RdLastBox({ port }) {
       html`<div><b>${T("rd.last_time") + " "}</b><span class="mono" data-lasttime=${port}>${rdTimeText(s.at)}</span></div>`,
       (s.res || []).length ? html`<div class="chpills" data-lastres=${port}>${s.res.map(r => r.ch && r.ch.length
           ? r.ch.map(([cn, o]) => pill(o, name(r) + " · " + cn)) : pill(r.o, name(r)))}</div>`
-        : html`<div class="hint">${T("rd.no_results")}</div>`,
+        : html`<div class="sub emptynote">—${Help(T("rd.no_results"))}</div>`,
       (s.log || []).length ? html`<details><summary>${T("rd.last_log", { n: s.log.length })}</summary>
         <pre class="mono events" data-lastlog=${port}>${s.log.join(String.fromCharCode(10))}</pre></details>` : null] : null}
   </div>`;

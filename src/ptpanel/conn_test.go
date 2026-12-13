@@ -11,6 +11,7 @@ import (
 	"PortTool/src/simboard"
 	"PortTool/src/stlink"
 	"PortTool/src/stlink/stlinktest"
+	"PortTool/src/stlinkusb"
 )
 
 // The connection block (PORTTOOL-FLOW.md C.3.6, "连接区"). The clock and the
@@ -98,6 +99,11 @@ func TestStlinkNotConnectedViaFake(t *testing.T) {
 		}
 		return inner(cli, args...)
 	}
+	// The panel lists probes over our own USB code; keep the test off the real
+	// ST-Links on this machine by returning none (conn.go usbList).
+	oldUSB := usbList
+	usbList = func() ([]stlinkusb.Probe, error) { return nil, nil }
+	defer func() { usbList = oldUSB }()
 
 	s := New()
 	srv := httptest.NewServer(s.Handler())

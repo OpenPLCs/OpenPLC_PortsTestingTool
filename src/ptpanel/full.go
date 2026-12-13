@@ -114,6 +114,15 @@ func relayParamsAt(p ItemPick, d time.Duration) map[string]string {
 // userLevelStep is step 6 from the delivery's files, its test part being the
 // user-level configuration (PORTTOOL-FLOW.md C.3.5, C.3.6).
 func (s *Server) userLevelStep(uid string) ptstages.Func {
+	// Step 6 writes flash (bootloader, factory reset) through the ST-Link; refuse
+	// it when the registered ST-Link is wired to a different board than the
+	// control port (decision 218 guard). The LED blink is the only write exempt.
+	if mm, st, ctl := s.stlinkGuard(); mm {
+		return func(ctx context.Context) ptreport.StepResult {
+			return ptreport.StepResult{Outcome: ptreport.OutcomeError,
+				Reason: m("line.why.guard", "st", st, "ctl", ctl).Key}
+		}
+	}
 	files, _ := ptstages.LocateUserLevelFiles(deliveryDir())
 	return ptstages.Stage6{
 		Files: files, Demo: files.Demo, Port: func() (string, error) { return ptecho.FindCDCFor(uid) },

@@ -7,22 +7,17 @@
  * PortTool (/api/usbrun); this page only switches it and shows the boards.
  */
 
-function usbBytes(n) {
-  if (n >= 1048576) { return (n / 1048576).toFixed(1) + " MB"; }
-  return (n / 1024).toFixed(1) + " KB";
-}
-
 function UsbPage({ d }) {
   const ports = d.ports || [];
   const flip = async () => { usbRender(await api("/api/usbrun", { on: !d.on })); };
-  return [html`<h2>${T("line.type.usb")}</h2>`, html`<div class="kv">${T("usb.note")}</div>`,
+  return [html`<h2>${T("line.type.usb")}${Help(T("usb.note"))}</h2>`,
     html`<p><button class="act" data-usbrun=${d.on ? "on" : "off"} onClick=${flip}>${T(d.on ? "usb.stop" : "usb.start")}</button>${" "}<span
       class="kv">${T(d.on ? "usb.state_on" : "usb.state_off")}</span></p>`,
     !ports.length ? html`<div class="kv">${T(d.on ? "usb.none" : "usb.off_hint")}</div>` : html`<table><tbody>
       <tr>${["usb.col.serial", "usb.col.com", "usb.col.state", "usb.col.bytes", "usb.col.last"].map(k => html`<th>${T(k)}</th>`)}</tr>
       ${ports.map(p => html`<tr class=${p.stale ? "bad" : ""} data-usbserial=${p.serial || p.com}>${
         // stale: more than 10 s without data, or disconnected (usbRunStale)
-        [p.serial || "—", p.com, T(p.reading ? "usb.reading" : "usb.gone"), usbBytes(p.bytes),
+        [p.serial || "—", p.com, T(p.reading ? "usb.reading" : "usb.gone"), fmtBytes(p.bytes),
           p.idle_ms < 0 ? T("usb.never") : T("usb.ago", { s: Math.round(p.idle_ms / 1000) })].map(v => html`<td>${v}</td>`)}</tr>`)}
     </tbody></table>`];
 }

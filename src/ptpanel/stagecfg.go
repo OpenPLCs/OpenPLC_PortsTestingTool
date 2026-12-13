@@ -19,6 +19,7 @@ import (
 	"PortTool/src/calstore"
 	"PortTool/src/ptboard"
 	"PortTool/src/ptitems"
+	"PortTool/src/ptplan"
 	"PortTool/src/ptlib"
 	"PortTool/src/ptproto"
 	"PortTool/src/ptreport"
@@ -172,6 +173,9 @@ type stageCfgs struct {
 	// Ranges are the AI / AO ranges all three test the board under test on,
 	// one set shared by them (decision 139); missing channels read as the default.
 	Ranges calstore.Ranges `json:"ranges,omitempty"`
+	// Plan is the criteria plan file this template judges by ("" the default):
+	// put in force when the template is used and when PortTool starts (decision 241).
+	Plan string `json:"plan,omitempty"`
 }
 
 // cfgStages are the configurable test types, and their default durations (the prototype's).
@@ -632,7 +636,7 @@ func (c stageCfg) picks(st ptitems.Stage, caps ptproto.Caps, refUnused, refConne
 func (s *Server) stageCfgJSON() map[string]any {
 	f := loadStageCfgs()
 	out := map[string]any{"func": f.Func, "aging": f.Aging, "user": f.User, "ref_unused": f.RefUnused,
-		"ranges": f.Ranges, "channels": chanInfos(f.Ranges)}
+		"ranges": f.Ranges, "channels": chanInfos(f.Ranges), "plan": f.Plan}
 	// What the reference board as registered cannot test, per item (decisions 134, 135).
 	if !f.RefUnused && s.refBoard() != nil {
 		mm := map[string]any{}
@@ -675,6 +679,7 @@ func (s *Server) handleStageCfg(w http.ResponseWriter, r *http.Request) {
 			Cfg       *stageCfg       `json:"cfg"`
 			RefUnused *bool           `json:"ref_unused"`
 			Ranges    calstore.Ranges `json:"ranges"`
+			Plan      *string         `json:"plan"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			writeErr(w, 400, m("go.stagecfg.bad_request"))
@@ -713,6 +718,21 @@ func (s *Server) handleStageCfg(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.RefUnused != nil {
 			f.RefUnused = *body.RefUnused
+		}
+		if body.Plan != nil {
+			if *body.Plan != "" {
+				path, err := safePlanPath(*body.Plan)
+				if err == nil {
+					_, err = ptplan.Load(path)
+				}
+				if err != nil {
+					out := s.stageCfgJSON()
+					out["error"] = m("go.judge.plan_switch_failed", "detail", err)
+					writeJSON(w, 200, out)
+					return
+				}
+			}
+			f.Plan = *body.Plan
 		}
 		if bad := f.setRanges(body.Ranges); bad != nil {
 			out := s.stageCfgJSON()

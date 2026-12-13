@@ -95,7 +95,9 @@ var groupText = map[string][3]string{
 // from the simulated board (the firmware's host build); without one, the
 // catalogue's port names alone.
 var allPortsCaps = sync.OnceValue(func() ptproto.Caps {
-	if rw, err := simboard.OpenPort(simboard.PortName, 0); err == nil {
+	// Open, not OpenPort: the caps are read off a board that is on, whatever
+	// the simulated world says (decision 229).
+	if rw, err := simboard.Open(); err == nil {
 		defer rw.Close()
 		if c, err := ptboard.New(rw, 64).Caps(); err == nil {
 			return c

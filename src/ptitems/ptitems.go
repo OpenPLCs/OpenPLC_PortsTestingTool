@@ -521,8 +521,8 @@ var Catalogue = func() []Item {
 		live(excl(params(item("can", "bus", 0, []Target{session("can", "mode", "bus")}, rdOnly, pc), "baud"), "can.mode")),
 		once(item("knx", "bus", 0, []Target{run("knx.pullup")}, rdOnly, none)),
 		excl(params(item("knx", "loop", 0, []Target{session("knx", "mode", "loopback")}, rdOnly, none, "knx"), "period"), "knx.mode"),
-		// ga / src / val only act in mode=frames ($BOOT TestCase/porttool/porttool_knx.c).
-		watch(excl(params(item("knx", "frames", 0, []Target{session("knx", "mode", "frames")}, rdOnly, none), "ga", "src", "val", "period"), "knx.mode"), 60),
+		// Exchange with the PC (decision 246): board and this PC's KNX interface write to each other over the bus.
+		excl(item("knx", "ext", 0, []Target{session("knx", "mode", "frames", "ga", "none")}, rdOnly, pc), "knx.mode"),
 		// The KNX analyser window: board in mode=frames, this PC's KNX USB interface on the same bus (decision 151 #8).
 		live(excl(item("knx", "live", 0, []Target{session("knx", "mode", "frames", "ga", "none")}, rdOnly, pc), "knx.mode")),
 		// The reference DI the registration wires to each DO, direct or through a

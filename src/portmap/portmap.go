@@ -19,6 +19,7 @@ import (
 
 type portMap struct {
 	Control string             `json:"control"`
+	Board   string             `json:"board,omitempty"` // the board (chip UID) the peers were found on
 	Peers   map[string]peerRef `json:"peers"`
 }
 
@@ -117,6 +118,23 @@ func (mp *Map) SetControl(com string) {
 
 // SetPeer records a link peer once it is bound, keyed by the board port it
 // answers for: the question a person answers is "which adapter is on RS485".
+// ForBoard is called when the panel learns the connected board's UID: adapters
+// found on another board (its RS485 / CAN converters) do not belong to this one,
+// so they are forgotten and this board's are looked for afresh. Before this the
+// rows of a newly connected board showed the previous board's COM ports.
+func (mp *Map) ForBoard(uid string) {
+	if uid == "" {
+		return
+	}
+	m := mp.load()
+	if m.Board == uid {
+		return
+	}
+	m.Board = uid
+	m.Peers = map[string]peerRef{}
+	mp.save(m)
+}
+
 func (mp *Map) SetPeer(boardPort, com string, baud int) {
 	m := mp.load()
 	if cur, ok := m.Peers[boardPort]; ok && cur.COM == com && cur.Baud == baud {

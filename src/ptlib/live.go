@@ -40,6 +40,8 @@ const (
 // PORTTOOL-FLOW.md C.3.6 「研发四张卡的会话」).
 var liveBlockItem = map[string]string{
 	"level": "din.level", "drop": "dout.load", "blink": "dout.blink", "pwm": "dout.square",
+	// 输出低 (decision 239): the same DO output item, the output held off.
+	"low": "dout.load",
 }
 
 // What LiveSet may change, per port; anything else stays as the session opened it.
@@ -67,8 +69,11 @@ type LiveReq struct {
 	Baud  int    `json:"baud,omitempty"`
 
 	// The KNX window (knxwin.go); Side, Every, Count and Value (0-63) as above.
-	GA  string `json:"ga,omitempty"`  // main/middle/sub
-	Src string `json:"src,omitempty"` // board: area.line.device, "" keeps the session's
+	GA string `json:"ga,omitempty"` // main/middle/sub
+	// The KNX window's value type (decision 220): "" or "num" a 6-bit value
+	// 0-63, "sw" 0 / 1 / "t" (alternate), "temp" a DPT 9 value in degrees C.
+	Type string `json:"type,omitempty"`
+	Src  string `json:"src,omitempty"` // board: area.line.device, "" keeps the session's
 }
 
 // LiveRefRow is a typed reference value beside the board's own (decision 108
@@ -277,7 +282,9 @@ func (e *Engine) runLive(ctx context.Context, j *job) (ptreport.Outcome, string,
 	do := make([]int, 8)
 	aoSet := map[int]float64{}
 	refs := map[string]map[int]string{}
-	dropMax := DropDefault(e.Plan) // until the card sends its drop_max
+	// The DO limits in force: drop_max until the card sends its own, and the
+	// supply the measured terminal voltage is taken from (decision 239).
+	dropMax := doLimits{drop: DropDefault(e.Plan), supply: DOSupplyDefault}
 	var blinkCh []int              // the DO channels the card set blinking (decision 206)
 	show := func() { c := st; e.change(j.item.ID, func(s *State) { s.Live = &c }) }
 	show()
@@ -401,12 +408,17 @@ func (e *Engine) runLive(ctx context.Context, j *job) (ptreport.Outcome, string,
 				m.reply <- nil
 			case LiveLimit:
 				v := strings.TrimSpace(m.req.Value)
-				if m.req.Block != "drop" || !LimitOK(v) {
+				if (m.req.Block != "drop" && m.req.Block != "supply") || !LimitOK(v) || (m.req.Block == "supply" && v == "") {
 					m.reply <- errors.New("a limit is a number of 0 or more, or empty to only record")
 					continue
 				}
-				dropMax = v
-				att.SetExtra("drop_max", v)
+				if m.req.Block == "supply" {
+					dropMax.supply = v
+					att.SetExtra("do_supply", v)
+				} else {
+					dropMax.drop = v
+					att.SetExtra("drop_max", v)
+				}
 				e.liveAllRefs(j, &st, refs, cals, dropMax)
 				show()
 				m.reply <- nil
@@ -563,7 +575,7 @@ func bitsOf(v int) []int {
 
 // liveAllRefs sets every table's typed values beside the board's side.
 // dropMax is DO under load's limit in force, "" records only.
-func (e *Engine) liveAllRefs(j *job, st *LiveState, refs map[string]map[int]string, cals map[int]liveCal, dropMax string) {
+func (e *Engine) liveAllRefs(j *job, st *LiveState, refs map[string]map[int]string, cals map[int]liveCal, dropMax doLimits) {
 	st.Ref = e.liveRefs(j, st, refs[""], cals)
 	st.Blocks = nil
 	for b := range liveBlockItem {
@@ -579,7 +591,7 @@ func (e *Engine) liveAllRefs(j *job, st *LiveState, refs map[string]map[int]stri
 
 // blockRefs judges one of a card's other tables (decision 137): DI levels
 // match the board's, a DO drop against dropMax, a blink count by the plan's step.
-func (e *Engine) blockRefs(block string, st *LiveState, refs map[int]string, dropMax string) []LiveRefRow {
+func (e *Engine) blockRefs(block string, st *LiveState, refs map[int]string, dropMax doLimits) []LiveRefRow {
 	var out []LiveRefRow
 	for ch := 1; ch <= 8; ch++ {
 		v, ok := refs[ch]
@@ -597,7 +609,16 @@ func (e *Engine) blockRefs(block string, st *LiveState, refs map[int]string, dro
 				row.Pass = &p
 			}
 		case "drop":
-			row.Pass = judgeDrop(dropMax, want)
+			// 输出高: the person measured the DO terminal; the drop is supply - that (decision 239).
+			supply, err := strconv.ParseFloat(dropMax.supply, 64)
+			if err != nil {
+				supply, _ = strconv.ParseFloat(DOSupplyDefault, 64)
+			}
+			row.Pass = judgeDrop(dropMax.drop, supply-want)
+		case "low":
+			// 输出低: the terminal measured with the output off is at most DOLowMax.
+			p := want <= DOLowMax
+			row.Pass = &p
 		case "blink":
 			b := float64(st.Blink)
 			row.Board = &b
@@ -787,7 +808,7 @@ func (e *Engine) liveTicked(j *job, st LiveState, ticked map[string][]int) ptrep
 		for _, c := range chs {
 			p, typed := pass[c]
 			// DO under load: a row left blank is not judged (decision 151 item 9).
-			if !typed && b == "drop" {
+			if !typed && (b == "drop" || b == "low") {
 				continue
 			}
 			o, why := ptreport.OutcomePass, ""

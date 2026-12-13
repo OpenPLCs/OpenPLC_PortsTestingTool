@@ -412,8 +412,8 @@ func askCaps(com string, open func(string, int) (io.ReadWriteCloser, error), wai
 				}
 				l := strings.TrimRight(string(line), "\r")
 				line = line[:0]
-				if v, ok := strings.CutPrefix(l, "OK porttool="); ok {
-					got <- strings.Fields(v + " ")[0]
+				if v, ok := ptproto.CapsVersion(l); ok {
+					got <- v
 					return
 				}
 			}

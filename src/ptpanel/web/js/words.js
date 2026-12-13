@@ -11,6 +11,8 @@ const PORT_NAME = tr({
   eth: "port_name.eth", usb: "USB", sd: "port_name.sd", sdram: "SDRAM", temp: "port_name.temp",
 });
 function displayName(p, i) {
+  // The two board temperatures say where they sit (decision 243).
+  if (p.name === "temp") { return T("lib.chan.temp_at", { n: i, where: T(Number(i) === 1 ? "gloss.temp.where1" : "gloss.temp.where2") }); }
   if (CHAN_NAME[p.name]) return CHAN_NAME[p.name] + i;
   if (p.channels === 1 && PORT_NAME[p.name]) return PORT_NAME[p.name];
   return p.name + i;
@@ -56,6 +58,7 @@ const VALUE_CN = tr({
 // Frame fields shown on the cards; the log keeps the originals.
 const FIELD_CN = tr({
   t: "field.t", seq: "field.seq", rx: "field.rx", miss: "field.miss",
+  board_to_pc: "field.board_to_pc", pc_to_board: "field.pc_to_board", interface: "field.interface", inverted: "field.inverted",
   tick: "field.tick", mode: "field.mode", period: "field.period",
   duty: "field.duty", freq: "field.freq", baud: "field.baud",
   v: "field.v", vdda: "field.vdda", ok: "field.ok",
@@ -133,12 +136,17 @@ const PARAM_HELP = tr({
   aout: {mv: "param_help.aout.mv", out1: "param_help.aout.out1", out2: "param_help.aout.out2"},
   din:  {period: "param_help.din.period"},
   rs232: {baud: "param_help.rs232.baud"},
+  knx:  {val: "param_help.knx.val"},
 });
 
 // A listed value that needs a word beside it in the dropdown.
 const PARAM_VALUE_NOTE = tr({
   rs232: {baud: {"230400": "param_note.rs232.baud_230400"}},
 });
+
+// A dropdown's options show the bare values, so its width stays that of the
+// longest value; what a value means goes in the "?" beside it (decision 217).
+function paramValueNotes(port, name) { return Object.values((PARAM_VALUE_NOTE[port] || {})[name] || {}); }
 
 function paramHelp(port, name) { return (PARAM_HELP[port] || {})[name] || ""; }
 
@@ -157,6 +165,26 @@ function paramLabel(it, k) {
 }
 function valueCN(v)    { return VALUE_CN[v] || v; }
 function fieldCN(k)    { return FIELD_CN[k] || k; }
+
+/* ---- rates (decision 253): every transfer rate is shown in bytes, KB/s or MB/s ----
+ * RATE_UNITS (from the server, src/ptrate) says what unit each stored rate field
+ * holds; rateText converts and words it with fmtRate. A field it does not list
+ * is not a transfer rate. RATE_HINT is the "?" beside each rate's name. */
+const RATE_HINT = tr({
+  kbps: "rate.hint.kbps", down_kbps: "rate.hint.down_kbps", up_kbps: "rate.hint.up_kbps", peer_kbps: "rate.hint.peer_kbps",
+  write_mbps: "rate.hint.write_mbps", read_mbps: "rate.hint.read_mbps", write_bps: "rate.hint.write_bps", read_bps: "rate.hint.read_bps",
+  speed: "rate.hint.speed", bps: "rate.hint.bps",
+});
+const rateBase = f => String(f || "").replace(/\[\d+\]$/, "");
+function rateText(field, v) {
+  const per = (typeof RATE_UNITS !== "undefined" && RATE_UNITS || {})[rateBase(field)];
+  const n = Number(v);
+  return per && v !== "" && v !== null && v !== undefined && isFinite(n) ? fmtRate(n * per) : null;
+}
+// fieldValue: a reported field's value as the page shows it.
+function fieldValue(field, v) { return rateText(field, v) || valueCN(v); }
+// rateHint: the "?" for a rate field's name, null for any other field.
+function rateHint(field) { const t = RATE_HINT[rateBase(field)]; return t ? Help(t) : null; }
 
 // A criterion as a sentence. ptcheck judges; this only words its structured
 // result, because the CLI and CSV report keep Go's English (decision 82).
@@ -180,7 +208,7 @@ const DECI_C = "0.1C";
 const isDeciC = c => !!c && c.unit === DECI_C;
 function checkGot(c, got) {
   const n = Number(got);
-  return isDeciC(c) && got !== "" && isFinite(n) ? (n / 10).toFixed(1) + " °C" : valueCN(got);
+  return isDeciC(c) && got !== "" && isFinite(n) ? (n / 10).toFixed(1) + " °C" : fieldValue(c && c.field, got);
 }
 
 function checkField(port, c, step) {
@@ -201,6 +229,10 @@ function checkCNOf(port, c, step) {
   if (isDeciC(c)) {
     const d = v => (v === undefined || v === null ? v : v / 10);
     c = Object.assign({}, c, { min: d(c.min), max: d(c.max), unit: "°C" });
+  } else if (rateText(c.field, 0) !== null) {
+    // A rate's limits are said in bytes like its value; the plan keeps its own unit.
+    const r = v => (v === undefined || v === null ? v : rateText(c.field, v));
+    c = Object.assign({}, c, { min: r(c.min), max: r(c.max), value: r(c.value) === null ? c.value : r(c.value), unit: "" });
   }
   const unit = c.unit ? " " + c.unit : "";
   const has = v => v !== undefined && v !== null;
@@ -274,7 +306,7 @@ function frameGloss(line) {
       for (let i = 0; i < 8; i++) { if (bits & (1 << i)) { high.push(p ? displayName(p, i + 1) : "DI" + (i + 1)); } }
       out.push(fieldCN("v") + " " + v + " = " + (high.length ? T("gloss.din_high", {list: high.join(sep)}) : T("gloss.din_none")));
     } else if (FIELD_CN[k] || PARAM_CN[k]) {
-      const yn = GLOSS_YESNO.has(k) && (v === "0" || v === "1") ? T(v === "1" ? "gloss.yes" : "gloss.no") : valueCN(v);
+      const yn = GLOSS_YESNO.has(k) && (v === "0" || v === "1") ? T(v === "1" ? "gloss.yes" : "gloss.no") : fieldValue(k, v);
       out.push((FIELD_CN[k] ? fieldCN(k) : paramCN(k)) + " " + yn);
     } else {
       out.push(tok);

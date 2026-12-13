@@ -7,15 +7,120 @@
 
 const tail8 = uid => (uid ? "…" + uid.slice(-8) : "");
 
-// Qmark: a small "?" next to a short exact state word that hides the specifics;
-// a hover, a keyboard focus or a tap shows them (touch screens are on the line).
-// tip is the already-worded detail (decision 213, user 2026-12-04 「边上可以用一个
-// 小问号将具体原因隐藏，鼠标移上去才显示」). Reused on tiles and rows.
+// Qmark: a small "?" that hides a detail (decision 213, extended to the whole
+// panel by decision 216). A short exact state word, a parameter label, a block
+// heading, a column head or a button keeps the "?" next to it; a hover, a keyboard
+// focus or a tap shows the detail (touch screens are on the line). tip is the
+// already-worded text (user 2026-12-04 「边上可以用一个小问号将具体原因隐藏，鼠标移
+// 上去才显示」; 「这种小的灰色字全部做成自动隐藏的，用一个问号…所有的位置都是」).
+// One shared implementation; no per-card tooltip code.
+function closeAllQtips() {
+  document.querySelectorAll(".qmark.open").forEach(q => q.classList.remove("open"));
+  document.querySelectorAll(".qtip[style*='display']").forEach(t => { t.style.display = ""; });
+}
+// Tap elsewhere closes an open tip. A Preact Qmark stops its own click from
+// reaching here (it toggles itself); a static "?" in a page's shell HTML (e.g.
+// index.html's raw-send help) has no handler, so toggle it here instead.
+if (!window.__qtipDocClose) {
+  window.__qtipDocClose = true;
+  document.addEventListener("click", e => {
+    const q = e.target.closest(".qmark");
+    if (!q) { closeAllQtips(); return; }
+    const on = q.classList.contains("open");
+    closeAllQtips();
+    if (!on) { q.classList.add("open"); }
+  });
+}
+// Keep the whole tip in sight (decision 231): measured while shown, inside
+// the window and every box around it that clips (a dialog, a scrolled list).
+// Near the top it opens below the "?"; near a side it moves toward the middle.
+function qtipPlace(el) {
+  if (!el) { return; }
+  el.style.display = "block";
+  el.style.top = ""; el.style.bottom = "";
+  el.style.transform = "translateX(-50%)";
+  const m = 8;
+  let L = m, R = window.innerWidth - m, Tp = m, B = window.innerHeight - m;
+  for (let a = el.parentElement.parentElement; a && a !== document.body; a = a.parentElement) {
+    const cs = getComputedStyle(a);
+    if (cs.overflowX === "visible" && cs.overflowY === "visible") { continue; }
+    const rr = a.getBoundingClientRect();
+    L = Math.max(L, rr.left + 4); R = Math.min(R, rr.right - 4); Tp = Math.max(Tp, rr.top + 4); B = Math.min(B, rr.bottom - 4);
+  }
+  let r = el.getBoundingClientRect();
+  if (r.top < Tp) {
+    el.style.bottom = "auto"; el.style.top = "calc(100% + 7px)";
+    r = el.getBoundingClientRect();
+    // Below does not fit either: whichever side has more room.
+    if (r.bottom > B && (el.parentElement.getBoundingClientRect().top - Tp) > (B - el.parentElement.getBoundingClientRect().bottom)) {
+      el.style.top = ""; el.style.bottom = "";
+    }
+    r = el.getBoundingClientRect();
+  }
+  let dx = 0;
+  if (r.right > R) { dx = R - r.right; }
+  if (r.left + dx < L) { dx = L - r.left; }
+  if (dx) { el.style.transform = `translateX(calc(-50% + ${Math.round(dx)}px))`; }
+}
+// The "?" written straight into a page's HTML (index.html's raw-command help)
+// is placed the same way when the pointer comes onto it (decision 231).
+if (!window.__qtipHover) {
+  window.__qtipHover = true;
+  document.addEventListener("mouseover", e => {
+    const q = e.target.closest && e.target.closest(".qmark");
+    if (q && !q.contains(e.relatedTarget)) { qtipPlace(q.querySelector(".qtip")); }
+  });
+  document.addEventListener("mouseout", e => {
+    const q = e.target.closest && e.target.closest(".qmark");
+    if (q && !q.contains(e.relatedTarget) && !q.classList.contains("open")) { const t = q.querySelector(".qtip"); if (t) { t.style.display = ""; } }
+  });
+}
 function Qmark({ tip }) {
   if (!tip) { return null; }
-  const toggle = e => { e.stopPropagation(); e.currentTarget.classList.toggle("open"); };
-  return html`<span class="qmark" tabindex="0" role="button" title=${tip} aria-label=${tip}
-    onClick=${toggle} onKeyDown=${e => { if (e.key === "Enter" || e.key === " ") { toggle(e); } }}>?<span class="qtip">${tip}</span></span>`;
+  const tipRef = useRef(null);
+  const place = () => qtipPlace(tipRef.current);
+  const close = e => {
+    e.currentTarget.classList.remove("open");
+    const el = tipRef.current;
+    if (el) { el.style.display = ""; }
+  };
+  const toggle = e => {
+    e.stopPropagation();
+    const on = e.currentTarget.classList.contains("open");
+    closeAllQtips();
+    if (!on) { e.currentTarget.classList.add("open"); place(); }
+  };
+  return html`<span class="qmark" tabindex="0" role="button" aria-label=${tip}
+    onClick=${toggle} onMouseEnter=${place} onMouseLeave=${close} onFocus=${place} onBlur=${close}
+    onKeyDown=${e => { if (e.key === "Enter" || e.key === " ") { toggle(e); } else if (e.key === "Escape") { close(e); } }}
+    >?<span class="qtip" ref=${tipRef}>${tip}</span></span>`;
+}
+// fmtBytes and fmtRate: every size and every transfer rate on every page is
+// worded here, in bytes - B, KB, MB, 1 KB = 1024 bytes (decision 253).
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n >= 1048576) { return (n / 1048576).toFixed(1) + " MB"; }
+  if (n >= 1024) { return (n / 1024).toFixed(1) + " KB"; }
+  return Math.round(n) + " B";
+}
+function fmtRate(bytesPerSec) { return fmtBytes(bytesPerSec) + "/s"; }
+
+// Help: the "?" for a grey explanatory hint (decision 216). Same component as
+// Qmark; a distinct name marks "this used to be a small grey hint line". Accepts
+// either a string or {tip} so cards can write ${Help("...")} or <${Help} tip=.../>.
+function Help(arg) { const tip = typeof arg === "string" ? arg : (arg && arg.tip); return tip ? html`<${Qmark} tip=${tip}/>` : null; }
+// selWidth: the fixed width of a parameter dropdown, one character more than
+// its longest option (a CJK character counts two), plus room for the arrow
+// (decision 217). Used as style=${selWidth(labels)}.
+function selWidth(labels) {
+  const n = Math.max(1, ...labels.map(t => [...String(t)].reduce((a, c) => a + (c.charCodeAt(0) > 0x2e7f ? 2 : 1), 0)));
+  return "width:calc(" + (n + 1) + "ch + 30px)";
+}
+// inWidth: a parameter box longer than the standard one (it holds 100000) when
+// its default is longer: one character more than the default (decision 217).
+function inWidth(def) {
+  const n = String(def ?? "").length;
+  return n > 6 ? "width:calc(" + (n + 1) + "ch + 16px)" : undefined;
 }
 // titleMark prefixes the browser tab title with the test-instance mark so a
 // test instance is told apart at a glance (decision 214). Pages that set their
@@ -81,6 +186,22 @@ function modal(vnode, fit) {
 }
 function closeModal() { $("#lnmodal").classList.remove("open"); pvRender(null, $("#lnbox")); }
 
+// The window closes when the person clicks the dimmed backdrop (outside the box)
+// or presses Esc; a click inside #lnbox never closes it (decision 219, user
+// 2026-12-07: 「接线登记，可以做到我点击窗口外，自动关闭么？」). All three pages
+// share this gear.js modal. Set up once; the backdrop is #lnmodal, the box #lnbox.
+if (!window.__modalOutside) {
+  window.__modalOutside = true;
+  document.addEventListener("mousedown", e => {
+    const md = document.getElementById("lnmodal");
+    if (md && md.classList.contains("open") && e.target === md) { closeModal(); }
+  });
+  document.addEventListener("keydown", e => {
+    const md = document.getElementById("lnmodal");
+    if (e.key === "Escape" && md && md.classList.contains("open")) { closeModal(); }
+  });
+}
+
 // The test type chip every page starts its top bar with (C.3.6, C.3.9 「USB 陪跑页」, C.3.10).
 const TYPE_PAGES = { rd: "/st/1/", line: "/", usb: "/usb.html" };
 const TYPE_NAMES = { rd: "line.type.rd", line: "line.type.line", usb: "line.type.usb" };
@@ -108,6 +229,7 @@ function gearRows(d) {
   const ip = cn.boardIP || {};
   const ref = cn.ref || {};
   const probes = ((cn.stlink || {}).probes || []);
+  const knxCur = ((d.knx || {}).ifaces || []).find(x => x.id === (d.knx || {}).pick) || null;
   return [
     { blk: "line.gear.blk.dut", name: "line.gear.control", on: !!st.connected || (!!tile.state && tile.state !== "empty"),
       val: rec.control === "sim" ? T("line.set.sim") : rec.control || "", reg: "control" },
@@ -118,6 +240,9 @@ function gearRows(d) {
     { blk: "line.gear.blk.ref", name: "line.gear.ref", on: !!ref.connected,
       val: ref.port || (d.refUnused ? T("conn.ref_unused") : ""), reg: "ref" },
     { blk: "line.gear.blk.pc", name: "line.gear.stlink", on: probes.some(p => !rec.stlink || p.sn === rec.stlink), val: rec.stlink || "", reg: "stlink" },
+    // The PC's KNX interface: a KNX USB one or a KNXnet/IP one on the network (decisions 221, 234).
+    { blk: "line.gear.blk.pc", name: "line.gear.knx", on: !!knxCur && !knxCur.secure, reg: "knx",
+      val: knxCur ? knxCur.label : (d.knx || {}).missing ? T("knxwin.iface.missing", { id: d.knx.missing.replace(/^ip:|:3671$/g, "") }) : "" },
     { blk: "line.gear.blk.pc", name: "line.gear.safety", reserved: true },
     { blk: "line.gear.blk.pc", name: "line.gear.scanner", reserved: true },
   ];
@@ -126,10 +251,11 @@ function gearRows(d) {
 // gearData fetches what gearRows needs for station n.
 async function gearData(n, stlink) {
   const b = "/st/" + n;
-  const [conn, st, ports, list, line, cfg] = await Promise.all([api(b + "/api/conn", stlink ? { stlink: true } : undefined),
-    api(b + "/api/state"), api(b + "/api/ports"), api("/api/stations"), api("/api/line"), api(b + "/api/stagecfg")]);
+  const [conn, st, ports, list, line, cfg, knx] = await Promise.all([api(b + "/api/conn", stlink ? { stlink: true } : undefined),
+    api(b + "/api/state"), api(b + "/api/ports"), api("/api/stations"), api("/api/line"), api(b + "/api/stagecfg"),
+    api(b + "/api/knxusb").catch(() => ({}))]);
   return { conn, state: st, ports: ports.ports || [], rec: (list.stations || []).find(s => s.n === n) || {},
-    tile: (line.tiles || []).find(t => t.n === n) || {}, refUnused: !!cfg.ref_unused };
+    tile: (line.tiles || []).find(t => t.n === n) || {}, refUnused: !!cfg.ref_unused, knx: knx || {} };
 }
 
 // gearModal opens station n's registration window; after runs once something was changed.
@@ -138,7 +264,9 @@ async function gearModal(n, after, redraw) {
   const d = await gearData(n, true);
   if (redraw && !$("#lnmodal").classList.contains("open")) { return; }
   const rows = gearRows(d);
-  modal(html`<div class="mhd"><h2>${T("line.gear.title", { n })}</h2>
+  // The R&D page (it has the connection column) tests one board: no station number.
+  const rdPage = !!document.getElementById("connzone");
+  modal(html`<div class="mhd"><h2>${rdPage ? T("line.gear.title_rd") : T("line.gear.title", { n })}${Help(T("line.gear.serial_note"))}</h2>
       <button class="x" title=${T("line.detail.close")} onClick=${closeModal}>✕</button></div>
     <table class="reg"><tbody>${rows.map((r, i) => {
       const first = !i || rows[i - 1].blk !== r.blk;
@@ -147,8 +275,7 @@ async function gearModal(n, after, redraw) {
         <td class="g">${first ? T(r.blk) : ""}</td><td>${T(r.name)}</td><td class="d">${val}</td>
         <td>${r.reg ? html`<button data-gear=${r.reg} onClick=${e => gearPick(n, r.reg, d, e.currentTarget, after)}>${T("line.gear.change")}</button>` : null}</td>
       </tr>`;
-    })}</tbody></table>
-    <div class="hint">${T("line.gear.serial_note")}</div>`, true);
+    })}</tbody></table>`, true);
 }
 
 // gearPick lists this kind's candidates and stores the one picked.
@@ -156,8 +283,20 @@ function gearPick(n, reg, d, anchor, after) {
   const base = "/st/" + n, items = [];
   async function store(v) {
     let r = {};
-    if (reg === "control") { r = await api("/api/stations/set", { n, control: v }); }
-    else if (reg === "stlink") { r = await api("/api/stations/set", { n, sn: v }); }
+    if (reg === "knx") {
+      r = await api(base + "/api/knxusb", v === KNX_RESCAN ? { rescan: true } : { pick: v });
+      // A search runs in the background: wait for it, then show the window again.
+      for (let i = 0; i < 20 && r && r.scanning; i++) { await new Promise(t => setTimeout(t, 500)); r = await api(base + "/api/knxusb"); }
+      if (typeof knxUsbLoad === "function") { knxUsbLoad(); }
+    } else if (reg === "control") { r = await api("/api/stations/set", { n, control: v }); }
+    else if (reg === "stlink") {
+      // Selecting an ST-Link registers it and answers at once (decision 219); the
+      // detection and the LED blink run in the background on the server (blinking
+      // holds the probe 8 s, so it follows the read). The registration window only
+      // starts the flow on station 1 (R&D tests one board).
+      if (v && n === 1) { r = await api("/api/stlink/select", { n, sn: v }); }
+      else { r = await api("/api/stations/set", { n, sn: v }); if (!r.error && v) { blinkPicked(v); } }
+    }
     else if (reg === "ref") {
       // "Not used" is kept with the configurations (decision 135); connecting one clears it.
       r = await api(base + "/api/ref", { port: v === REF_NOT_USED ? "" : v });
@@ -172,8 +311,20 @@ function gearPick(n, reg, d, anchor, after) {
     // Closed while the choice was being saved: it stays closed.
     if ($("#lnmodal").classList.contains("open")) { gearModal(n, after, true); }
   }
-  if (reg === "stlink") {
-    for (const p of ((d.conn.stlink || {}).probes || [])) { items.push([p.sn + (p.board ? " · " + p.board : ""), () => store(p.sn)]); }
+  if (reg === "knx") {
+    // Every interface found, USB and IP alike, then a new search (decision 234).
+    for (const x of (d.knx.ifaces || [])) { items.push([x.label + (x.secure ? " · Secure" : ""), () => store(x.id)]); }
+    items.push([T("knxwin.iface.rescan"), () => store(KNX_RESCAN)]);
+  } else if (reg === "stlink") {
+    // Each probe with the board behind it (decision 218): the serials alone look
+    // alike. A 闪灯 button per item blinks that probe's LED so the person can see
+    // which physical probe it is before choosing (its click does not select).
+    for (const p of ((d.conn.stlink || {}).probes || [])) {
+      const word = p.powered ? (p.target ? T("conn.stlink_board", { uid: tail8(p.target) }) : T("conn.stlink_no_target")) : T("conn.stlink_no_power");
+      const label = html`<span>${tail8(p.sn)} · ${word}</span><button class="blinkmini" title=${T("conn.stlink_blink_hint")}
+        onClick=${e => { e.stopPropagation(); api("/api/stlink/blink", { sn: p.sn, seconds: 8 }); }}>${T("conn.stlink_blink")}</button>`;
+      items.push([label, () => store(p.sn)]);
+    }
   } else {
     const want = reg === "can" ? (p => p.canable) : (p => !p.canable && !p.bt);
     if (reg === "control") {
@@ -199,6 +350,7 @@ function gearPick(n, reg, d, anchor, after) {
   popMenu(anchor, items);
 }
 const REF_NOT_USED = "-";
+const KNX_RESCAN = "\u0000rescan";
 
 // A hint, never a choice: the label is all there is, and adapters can share a VID/PID.
 function looksLikeRs232(label) {

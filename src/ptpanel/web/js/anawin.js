@@ -1,53 +1,41 @@
 "use strict";
 
-// The KNX analyser window's shell (knxwin.js): head with stop-all / end /
-// close, the error line, status, the two send forms, the pause / clear /
-// filter bar and the table. A Preact window outside the cards (decision 207).
-// The CAN window draws its own (canwin.js, decision 172); the error line,
-// opening, the repeat check and the card are shared.
-//
-// cfg: win (the window's state object), id (element id), p (id prefix),
-// title, hint, filter, endTip (string keys), stop / clear (ops), draw.
-// children: status, forms, table.
-function AnaWinShell({ cfg, run, status, forms, table }) {
-  const win = cfg.win, act = body => anaWinAct(win, cfg.draw, body);
-  // Stops both sides' repeats; the session stays up (decision 151 #7).
-  const stopAll = async () => { if (await act({ op: cfg.stop, side: "board" })) { await act({ op: cfg.stop, side: "pc" }); } };
-  const close = () => { win.shown = false; $("#" + cfg.id).hidden = true; };
-  const why = anaWinWhy(win, run);
-  return [
-    html`<div class="cwhead">
-      <b>${T(cfg.title)}</b>
-      <button id=${cfg.p + "stopall"} title=${T("anawin.tip.stop_all")} disabled=${!run} onClick=${stopAll}>${T("canwin.stop_all")}</button>
-      <button class="stop" id=${cfg.p + "end"} title=${T(cfg.endTip)} disabled=${!run} onClick=${() => act({ op: "end" })}>${T("lib.live.end")}</button>
-      <button id=${cfg.p + "close"} title=${T("anawin.tip.close")} onClick=${close}>${T("canwin.close")}</button>
-    </div>`,
-    // Why the last action failed or why nothing can be sent (decision 171):
-    // the main page's message box is behind this window.
-    html`<div class="cwerr" id=${cfg.p + "err"} hidden=${!why}>${why}</div>`,
-    html`<div class="hint">${T(cfg.hint)}</div>`,
-    html`<div class="cwstatus" id=${cfg.p + "status"}>${status}</div>`,
-    html`<div class="cwforms">${forms}</div>`,
-    html`<div class="cwbar">
-      <span class="cwsum" id=${cfg.p + "sum"}>${cfg.sum}</span>
-      <button id=${cfg.p + "pause"} onClick=${() => { win.paused = !win.paused; cfg.draw(); }}>${T(win.paused ? "canwin.resume" : "canwin.pause")}</button>
-      <button id=${cfg.p + "clear"} disabled=${!run} onClick=${() => act({ op: cfg.clear })}>${T("canwin.clear")}</button>
-      <input id=${cfg.p + "filter"} placeholder=${T(cfg.filter)} value=${win.filterText || ""}
-        onInput=${e => { win.filterText = e.currentTarget.value; win.filter = win.filterText.trim(); cfg.draw(true); }}/>
-    </div>`,
-    html`<div class="cwtable" id=${cfg.p + "table"}>${table}</div>`,
-  ];
-}
+// What the CAN and KNX analyser windows share (canwin.js, knxwin.js; each
+// draws its own body, decisions 172, 220): the window host, its actions and
+// error line, opening it, the repeat check and the card.
 
 // The window's host: made once, closed with Escape; the Preact tree draws into it.
-function anaWinHost(id, win) {
+function anaWinHost(id, win, onClose) {
   let w = document.getElementById(id);
   if (!w) {
     w = document.createElement("div"); w.id = id; w.hidden = true;
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && !w.hidden) { win.shown = false; w.hidden = true; } });
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || w.hidden) { return; }
+      if (onClose) { onClose(); return; }
+      win.seq = (win.seq || 0) + 1; win.shown = false; w.hidden = true;
+    });
     document.body.appendChild(w);
   }
   return w;
+}
+
+// anaWinsSync: an open analyser window follows its item's state on every
+// refresh of the library state, not only while its card is drawn - the card is
+// gone when the port page is (the offline mode, another port), and the window
+// then froze on its last frame: 「KNX 高级不刷新」 (decision 229, found by the
+// simulated world).
+function anaWinsSync() {
+  const pairs = [];
+  if (typeof knxWin !== "undefined") { pairs.push([knxWin, knxWinDraw]); }
+  if (typeof canWin !== "undefined") { pairs.push([canWin, canWinDraw]); }
+  for (const [win, draw] of pairs) {
+    if (!win.shown || !win.id) { continue; }
+    const st = libState(win.id);
+    if (st) { win.st = st; }
+    else if (win.st && win.st.running) { win.st = Object.assign({}, win.st, { running: false }); }
+    win.wasRunning = !!(win.st && win.st.running);
+    draw();
+  }
 }
 
 // One window action: its error goes on the window's error line. True when taken.
@@ -80,6 +68,27 @@ async function anaWinOpen(win, id, draw) {
   draw(true);
 }
 
+// anaWinFresh: 打开高级窗口 (and the KNX window's 开始) always start over
+// (decision 228), for CAN and KNX alike: a running session is ended first and
+// waited for, the table cleared, then the item starts again and checks the
+// board, the bus and the PC's side. A close or 结束 pressed meanwhile wins
+// (win.seq): the start-over is dropped.
+async function anaWinFresh(win, id, draw) {
+  const my = win.seq = (win.seq || 0) + 1;
+  win.id = id; win.shown = true; win.err = ""; win.v = null; win.paused = false;
+  win.starting = true; draw(true);
+  if ((libState(id) || {}).running) {
+    await api("/api/lib/live", { id, op: "end" });
+    for (let i = 0; i < 30 && (libState(id) || {}).running; i++) { await new Promise(r => setTimeout(r, 200)); await libRefresh(); }
+  }
+  // The old session's table is not shown again: the window waits for the new one.
+  win.st = null; win.v = null;
+  win.starting = false;
+  if (my !== win.seq) { draw(true); return; }
+  await anaWinOpen(win, id, draw);
+  await libRefresh();
+}
+
 // The send form's own check before anything is sent (decision 171): a count
 // of 1 sends once and ignores the interval; more needs at least min ms.
 // Returns the refused field and why, null when fine.
@@ -89,18 +98,6 @@ function anaWinRepeatField(every, count, min) {
   const e = every.trim() === "" ? 0 : Number(every);
   if (c > 1 && (!Number.isFinite(e) || e < min)) { return { field: "every", msg: T("anawin.err.every", { min }) }; }
   return null;
-}
-
-// The same check, as the refusal alone: "" when fine.
-function anaWinCheckRepeat(every, count, min) {
-  const r = anaWinRepeatField(every, count, min);
-  return r ? r.msg : "";
-}
-
-// A send press: the page's check first, then the server.
-function anaWinSend(win, draw, act, bad, body) {
-  if (bad) { win.err = bad; draw(true); return; }
-  act(body);
 }
 
 // The card LibLive draws for an analyser item, and LibResult before the item
@@ -118,11 +115,25 @@ function AnaWinCard({ win, kind, summary, draw, it, st }) {
     draw();
   });
   return html`<div class="live" data-live=${it.id}>
-    <div class="hint">${T("canwin.card_hint")}</div>
     ${st ? html`<div>${summary({ ok: v.matched || 0, miss: v.missing || 0, bad: v.bad || 0 })}</div>` : null}
-    <button class="primary" ...${{ ["data-" + kind + "win-open"]: it.id }} onClick=${() => anaWinOpen(win, it.id, draw)}>${T("canwin.open")}</button>
+    <button class="primary" ...${{ ["data-" + kind + "win-open"]: it.id }} onClick=${() => anaWinOpen(win, it.id, draw)}>${T("canwin.open")}</button>${Help(T("canwin.card_hint"))}
     ${run ? html`<button data-liveend=${it.id} onClick=${() => liveAct(it.id, { op: "end" })}>${T("lib.live.end")}</button>` : null}
   </div>`;
+}
+
+// The bare open button an analyser card may be reduced to (decision 222): it
+// keeps the window following the item's state as AnaWinCard does.
+function AnaWinOpenBtn({ win, kind, draw, it, st }) {
+  const run = !!(st && st.running);
+  useLayoutEffect(() => {
+    win.id = it.id;
+    win.st = st;
+    if (run && !win.wasRunning) { win.shown = true; }
+    win.wasRunning = run;
+    draw();
+  });
+  const open = () => anaWinFresh(win, it.id, draw);
+  return html`<button class="primary" ...${{ ["data-" + kind + "win-open"]: it.id }} onClick=${open}>${T("canwin.open")}</button>`;
 }
 
 // The analyser items whose card has the open button even before a first run.

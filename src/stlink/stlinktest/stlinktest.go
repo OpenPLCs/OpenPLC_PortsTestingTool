@@ -82,7 +82,16 @@ func (f *Flash) run(cli string, args ...string) (string, error) {
 	if len(args) < 4 || args[0] != "-c" {
 		return "Error: no connect", fmt.Errorf("exit status 1")
 	}
-	op := args[3:]
+	// The connect parameters (port=, freq=, sn=, mode=) follow -c; the operation
+	// starts at the next argument beginning with "-".
+	i := 1
+	for i < len(args) && !strings.HasPrefix(args[i], "-") {
+		i++
+	}
+	op := args[i:]
+	if len(op) == 0 {
+		return "Error: no operation", fmt.Errorf("exit status 1")
+	}
 	f.Regs[stlink.PwrCR1] &^= stlink.PwrDBP // connect under reset
 	switch op[0] {
 	case "-r32":

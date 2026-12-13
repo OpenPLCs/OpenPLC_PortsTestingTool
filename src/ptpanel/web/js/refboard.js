@@ -84,8 +84,8 @@ function RefPage() {
       <b>${T("refpg.title")}</b>
       <span class="tag">${"UID " + (st.uid || "-")}</span>
       <span class="tag">${(st.port || "") + (st.firmware ? " · " + st.firmware : "")}</span>
+      ${Help(T("refpg.by_uid"))}
       <span class="sp"></span>
-      <span class="hint">${T("refpg.by_uid")}</span>
       <button data-refclose="1" onClick=${closeRefPage}>${T("refpg.close")}</button>
     </div>`,
     html`<${RefAnalogCard} st=${st} w=${w} p=${p}/>`,
@@ -131,13 +131,11 @@ function RefAnalogCard({ st, w, p }) {
     }
   }
   return html`<div class="rpcard">
-    <h3>${T("refpg.analog")}</h3>
+    <h3>${T("refpg.analog")}${Help(T("refpg.analog_same_kind") + "\n\n" + T("rng.ref_open"))}</h3>
     <table class="gtab"><tbody>
       ${refHeads(["refpg.col.refch", "ana.range", "refpg.col.to_dut", "refpg.col.cal", "refpg.col.state"])}
       ${rows}
     </tbody></table>
-    <div class="hint">${T("refpg.analog_same_kind")}</div>
-    <div class="hint">${T("rng.ref_open")}</div>
     <div class="row rpparams">
       <label>${T("refpg.ai_period") + " "}<${RefNum} cur=${p.ai_period_ms} on=${v => { p.ai_period_ms = v; }} k="ai_period_ms" min=${1}/></label>
       <label>${T("refpg.ai_frames") + " "}<${RefNum} cur=${p.ai_frames} on=${v => { p.ai_frames = v; }} k="ai_frames" min=${1}/></label>
@@ -258,8 +256,8 @@ function RefSaveBar() {
     <button class="primary" data-refsave="1" onClick=${save}>${T("refpg.save")}</button>
     <button data-refrestore="1" onClick=${back}>${T("refpg.restore")}</button>
     ${refPage.msg ? refPill(refPage.msg[0], refPage.msg[1], { "data-refmsg": refPage.msg[0] }) : null}
+    ${Help(T("refpg.save_all"))}
     <span class="sp"></span>
-    <span class="hint">${T("refpg.save_all")}</span>
     ${(refPage.problems || []).map(p => html`<div class="chk bad" data-refproblem="1">${p}</div>`)}
   </div>`;
 }

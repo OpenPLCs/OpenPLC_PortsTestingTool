@@ -153,8 +153,13 @@ func checkItemRunner(p *Page) {
 	p.L(lport("led")).Click()
 	p.Wait(300)
 	openInfo(p, `#itemcards .item[data-item="led.blink"]`)
-	card := p.L(`#itemcards .item[data-item="led.blink"]`).Text()
+	// The explanations sit in the card's "?" (decision 237): read them, shown or not.
+	card := p.L(`#itemcards .item[data-item="led.blink"]`).TextContent()
 	check(strings.Contains(card, "LED3") && strings.Contains(card, "BOOT0"), "the indicator card names LED3 and the power lamps by BOOT0", cut(card, 160))
+	tip := p.Eval(`(() => { const q = document.querySelector('#itemcards .item[data-item="led.blink"] .ih .qmark[data-info]'); if (!q) return "no ?";
+		q.dispatchEvent(new MouseEvent('mouseenter')); const t = q.querySelector('.qtip').textContent; q.dispatchEvent(new MouseEvent('mouseleave')); return t; })()`).S()
+	check(strings.Contains(tip, "LED3") && p.L(`#itemcards .item[data-item="led.blink"] .ih button[data-info]`).Count() == 0,
+		"the card's 说明 is a ? in its head that shows the explanation (decision 237)", cut(tip, 160))
 	p.L("#clear").Click() // sdram.hold above is a session; this checks only the run-only LED item
 	pressStart(p, "", "led.blink")
 	p.WaitSel("#libask:not([hidden])", 30000)
@@ -181,7 +186,7 @@ func checkRunLogShown(p *Page) {
 		p.L(lport("eth")).Click()
 		p.Wait(200)
 		openInfo(p, `#itemcards .item[data-item="eth.xfer"]`)
-		check(strings.Contains(p.L(`#itemcards .item[data-item="eth.xfer"]`).Text(), "网段"),
+		check(strings.Contains(p.L(`#itemcards .item[data-item="eth.xfer"]`).TextContent(), "网段"),
 			"the network data item says to check the subnet first")
 	}
 	p.L(lport("temp")).Click()
@@ -430,7 +435,7 @@ func checkAbsentField(p *Page) {
         const st = {checks: [{check: {field: 'overrun', op: 'count_zero', if_present: true}, got: '', pass: true, absent: true}], values: []};
         const d = document.createElement("div");
         pvRender(html` + "`<${LibCritTable} it=${it} st=${st}/>`" + `, d);
-        return [d.innerText]; }`).Strings()
+        return [d.innerText + " " + [...d.querySelectorAll('[title]')].map(e => e.title).join(" ")]; }`).Strings()
 	check(len(got) == 1 && strings.Contains(got[0], "板子报了才判") && strings.Contains(got[0], "板子没报，不判"),
 		"RS485 「无溢出」 says it is judged only when reported, and that it was not", strings.Join(got, " | "))
 }

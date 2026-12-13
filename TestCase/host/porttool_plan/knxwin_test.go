@@ -90,6 +90,37 @@ func TestKNXWindowBoardHalfWithoutAnInterface(t *testing.T) {
 		}
 	}
 	waitKNX(t, e, "the board's counters", func(v *ptlib.KNXView) bool { return v.Board.Tx >= 1 && v.Board.Acks >= 1 })
+
+	// Decision 220: a DPT 9 value from the board, the read-back marked on the
+	// sent row, acknowledges kept apart from the telegrams.
+	if err := e.Live("knx.live", ptlib.LiveReq{Op: ptlib.LiveKNXSend, Side: ptlib.CANBoard, GA: "7/5/4", Type: "temp", Value: "23.7"}); err != nil {
+		t.Fatal(err)
+	}
+	v = waitKNX(t, e, "the temperature telegram and its echo", func(v *ptlib.KNXView) bool {
+		for _, r := range v.Rows {
+			if r.Dir == "tx" && r.Dst == "7/5/4" && r.Heard {
+				return true
+			}
+		}
+		return false
+	})
+	for _, r := range v.Rows {
+		if r.Dst == "7/5/4" && (r.Value != "0C A1" || !r.Long) {
+			t.Errorf("temperature row %+v, want value 0C A1 as data", r)
+		}
+	}
+	if v.Good < 2 || v.AckTotal < 1 || len(v.Acks) != v.AckTotal || v.BadTotal != 0 {
+		t.Errorf("good %d, acks %d (%d kept), bad %d; want both echoes good, the acks apart, none bad", v.Good, v.AckTotal, len(v.Acks), v.BadTotal)
+	}
+	for _, bad := range []ptlib.LiveReq{
+		{Op: ptlib.LiveKNXSend, Side: ptlib.CANBoard, GA: "1/2/3", Type: "temp", Value: "warm"},
+		{Op: ptlib.LiveKNXSend, Side: ptlib.CANBoard, GA: "1/2/3", Type: "sw", Value: "2"},
+		{Op: ptlib.LiveKNXSend, Side: ptlib.CANBoard, GA: "1/2/3", Type: "dpt5", Value: "1"},
+	} {
+		if err := e.Live("knx.live", bad); err == nil {
+			t.Errorf("%+v was accepted", bad)
+		}
+	}
 	if err := e.Live("knx.live", ptlib.LiveReq{Op: ptlib.LiveEnd}); err != nil {
 		t.Fatal(err)
 	}

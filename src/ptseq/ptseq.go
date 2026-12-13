@@ -202,11 +202,9 @@ func identify(b *ptboard.Board, caps *ptproto.Caps) (firmware, uid string) {
 	if caps != nil {
 		firmware = caps.Version
 	}
-	if lines, err := b.Send("pt.id", ptboard.ExpectOne, ptboard.DefaultTimeout); err == nil && len(lines) > 0 {
-		if kind, body := ptproto.Classify(lines[0]); kind == ptproto.LineOK {
-			if v, ok := ptproto.Get(ptproto.Fields(body), "uid"); ok {
-				uid = v
-			}
+	if lines, err := b.Send("pt.id", ptboard.ExpectOne, ptboard.DefaultTimeout); err == nil {
+		if id, ok := ptproto.FindID(lines); ok {
+			uid = id.UID
 		}
 	}
 	return firmware, uid

@@ -81,7 +81,7 @@ function GroupRow({ it, c, locked }) {
     <td><${PeerPick} it=${it} locked=${isCfgView(v) && locked}/></td>
     <td>
       ${c.group === "ain.read" && it.channel ? html`<div class="hint" data-peek=${it.channel}>${anaPeekText(it.channel)}</div>` : null}
-      ${it.load && v !== "rd" ? html`<div class="hint">${T("ana.load_with_repeat")}</div>` : null}
+      ${it.load && v !== "rd" ? Help(T("ana.load_with_repeat")) : null}
       ${ib ? html`<${ib.result} it=${it} v=${v}/>` : html`<${LibResult} it=${it}/>`}
     </td>
   </tr>`;

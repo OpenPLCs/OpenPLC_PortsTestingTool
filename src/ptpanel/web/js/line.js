@@ -57,7 +57,7 @@ function stationRows(n) {
   return gearRows({ conn: c.conn, state: c.state, ports: c.ports, rec: stations[n], tile: tiles.find(t => t.n === n) });
 }
 function Side() {
-  return [html`<h3>${T("line.side.wiring")}</h3>`, html`<div class="hint">${T("line.side.wiring_hint")}</div>`,
+  return [html`<h3>${T("line.side.wiring")}${Help(T("line.side.wiring_hint"))}</h3>`,
     tiles.map(t => html`<div class="sblk" key=${t.n} onClick=${() => gearModal(t.n, refreshSlow)}>
       <div class="st-hd"><span>${T("line.station", { n: t.n })}</span><span class="mono">${tail8(t.uid)}</span><span class="sp"></span></div>
       ${t.state === "empty" ? html`<div class="hint">${T("line.side.empty")}</div>` : stationRows(t.n).filter(r => !r.reserved).map(r => html`<div class="srow" title=${r.val}>
@@ -153,7 +153,7 @@ function Wall() {
     if (!free.length) { alert(T("line.del_none")); return; }
     popMenu(e.currentTarget, free.map(t => [T("line.del_one", { n: t.n }), () => removeStation(t.n)]));
   };
-  return [html`<h2>${T("line.wall.title")}</h2>`, html`<div class="hint">${T("line.wall.hint")}</div>`,
+  return [html`<h2>${T("line.wall.title")}${Help(T("line.wall.hint"))}</h2>`,
     html`<div class="row" style="margin:8px 0"><span class="kv">${T("line.shipped", { n: shippedUIDs.size })}</span></div>`,
     html`<div class="wallgrid">
       <div><div class="grid">${tiles.map(t => html`<${Tile} key=${t.n} t=${t}/>`)}</div>
@@ -169,12 +169,12 @@ function stepName(id) { return STEP_OF_ID[id] ? T(STEP_KEY[STEP_OF_ID[id]]) : id
 const hms = d => [d.getHours(), d.getMinutes(), d.getSeconds()].map(v => String(v).padStart(2, "0")).join(":");
 function SideCards() {
   return html`<div>
-    <div class="card"><b>${T("line.side.oven")}</b>
-      <div class="hint">${T(hist.oven.length ? "line.side.oven_hint" : "line.side.oven_none")}</div>
-      ${hist.oven.map(o => html`<div class="th"><span class="mono">${tail8(o.uid)}</span><span class="time">${T("line.side.oven_away", { t: fmt(histNow - Date.parse(o.since)) })}</span></div>`)}
+    <div class="card"><b>${T("line.side.oven")}</b>${Help(T("line.side.oven_hint"))}
+      ${hist.oven.length ? hist.oven.map(o => html`<div class="th"><span class="mono">${tail8(o.uid)}</span><span class="time">${T("line.side.oven_away", { t: fmt(histNow - Date.parse(o.since)) })}</span></div>`)
+        : html`<div class="sub emptynote">—${Help(T("line.side.oven_none"))}</div>`}
     </div>
     <div class="card" style="margin-top:12px"><b>${T("line.side.subs")}</b>
-      ${!hist.subs.length ? html`<div class="hint">${T("line.side.subs_none")}</div>` : html`<div class="sub"><table><tbody>
+      ${!hist.subs.length ? html`<div class="sub emptynote">—${Help(T("line.side.subs_none"))}</div>` : html`<div class="sub"><table><tbody>
         <tr>${["line.col.time", "line.col.station", "line.col.board", "line.col.step", "line.detail.outcome"].map(k => html`<th>${T(k)}</th>`)}</tr>
         ${hist.subs.map(x => html`<tr style="cursor:pointer" onClick=${() => showRecord(x.uid, x.file)}>
           <td class="mono">${hms(new Date(x.at))}</td><td>${x.station ? String(x.station) : "—"}</td><td class="mono">${tail8(x.uid)}</td>
@@ -212,7 +212,7 @@ function readingText(r) {
     out.push(checkField(r.port, c.check || {}) + " " + (c.missing ? T("ui.failCN.3") : checkGot(c.check, c.got)));
   }
   if (!out.length && r.value) { out.push(r.value); }
-  if (!out.length && r.values) { for (const [k, v] of r.values.slice(0, 3)) { out.push(fieldLabel(r.port, k) + " " + valueCN(v)); } }
+  if (!out.length && r.values) { for (const [k, v] of r.values.slice(0, 3)) { out.push(fieldLabel(r.port, k) + " " + fieldValue(k, v)); } }
   return out.join(T("shell.list_sep")) || "—";
 }
 // itemTable lists a step's numbered items: port, item, parameters, criterion, reading, result.
@@ -271,7 +271,7 @@ function StepPage({ t, i }) {
   if (i === 3) {
     const o = hist.oven.find(x => x.uid === t.uid);
     out.push(html`<div class="big">${t.state === "agego" ? T("line.age.big_go") : o ? T("line.age.big_away", { t: fmt(histNow - Date.parse(o.since)) }) : (t.passed || {})[2] ? T("line.age.big_back") : T("line.bst.later")}</div>`,
-      html`<h3>${T("line.age.leds_title")}</h3>`, html`<div class="hint">${T("line.age.leds")}</div>`);
+      html`<h3>${T("line.age.leds_title")}${Help(T("line.age.leds"))}</h3>`);
   }
   if (i < 2) { return out; }
   const run = boardFull && boardFull.run;
@@ -282,7 +282,7 @@ function StepPage({ t, i }) {
       if (st.reason) { out.push(html`<div class="hint">${T("line.detail.reason", { r: st.reason })}</div>`); }
       if ((st.items || []).length) { out.push(html`<${ItemTable} rows=${st.items}/>`); }
     }
-  } else if (i !== 3) { out.push(html`<div class="hint">${T("line.detail.none")}</div>`); }
+  } else if (i !== 3) { out.push(html`<div class="sub emptynote">—${Help(T("line.detail.none"))}</div>`); }
   return out;
 }
 function ShipSheet({ t }) {
@@ -407,18 +407,19 @@ function TplWindow({ loads }) {
     pick.click();
   };
   return [
-    html`<div class="row"><h2>${T("line.tpl.title")}</h2><span class="sp"></span><button onClick=${() => { closeModal(); refresh(); }}>${T("line.detail.close")}</button></div>`,
-    html`<div class="hint">${T("line.tpl.hint")}</div>`,
+    // The template's name and its buttons sit in the title row (decision 231).
+    html`<div class="row tplhead"><h2>${T("line.tpl.title")}${Help(T("line.tpl.hint"))}</h2>
+      <b>${T("line.tpl.name")}</b>
+      <input data-tplname="" style="width:220px" value=${tplTyped !== null ? tplTyped : tplName(cur)} onInput=${e => { tplTyped = e.currentTarget.value; }}/>
+      <span class="hint">${"v" + (cur.ver || "")}</span><span class="sp"></span>
+      <button onClick=${exportNow}>${T("line.tpl.export")}</button><button onClick=${importNow}>${T("line.tpl.import")}</button>
+      <button onClick=${saveNow}>${T("line.tpl.save")}</button><button class="primary" data-tpluse="" onClick=${useNow}>${T("line.tpl.use")}</button>
+      <button onClick=${() => { closeModal(); refresh(); }}>${T("line.detail.close")}</button></div>`,
     html`<div class="tplwrap">
       <div class="tpllist">${(tpls.list || []).map(r => html`<div class=${r.id === tplEdit ? "on" : ""} onClick=${() => pickTpl(r)}>
           <span>${tplName(r)}</span><small>${"v" + r.ver + ((tpls.using || {}).id === r.id ? T("line.tpl.using") : "")}</small></div>`)}
         <div class="new" onClick=${newTpl}>${T("line.tpl.new")}</div></div>
       <div>
-        <div class="layer1"><b>${T("line.tpl.name")}</b>
-          <input style="width:220px" value=${tplTyped !== null ? tplTyped : tplName(cur)} onInput=${e => { tplTyped = e.currentTarget.value; }}/>
-          <span class="hint">${"v" + (cur.ver || "")}</span><span class="sp"></span>
-          <button onClick=${exportNow}>${T("line.tpl.export")}</button><button onClick=${importNow}>${T("line.tpl.import")}</button>
-          <button onClick=${saveNow}>${T("line.tpl.save")}</button><button class="primary" onClick=${useNow}>${T("line.tpl.use")}</button></div>
         <iframe class="tplframe" key=${loads} src="/st/1/?embed=template"></iframe>
       </div>
     </div>`,
@@ -487,6 +488,9 @@ async function boot() {
   await refresh();
   await refreshSlow();
   route();
+  // Entering the fixture test asks first which template it runs (decision 231):
+  // 用这个模板 confirms it, 关闭 keeps the one in use.
+  openTemplates();
   setInterval(refresh, 1000);
   setInterval(refreshSlow, 5000);
   setInterval(refreshBoard, 2000);

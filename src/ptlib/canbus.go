@@ -39,6 +39,9 @@ const (
 	LiveCANStop  = "can_stop"  // stop Side's repeated send
 	LiveCANBaud  = "can_baud"  // both ends to Baud
 	LiveCANClear = "can_clear" // forget the table and the counts
+	// LiveCANUpdate changes Side's running repeat to the form's ID, data,
+	// interval and count, without stopping it (decision 231).
+	LiveCANUpdate = "can_update"
 )
 
 // CAN analyser sides.
@@ -94,7 +97,24 @@ type CANView struct {
 	Bad     int      `json:"bad"`
 	Rows    []CANRow `json:"rows"`
 	Dropped int      `json:"dropped,omitempty"` // older rows let go to keep canRowsMax
+	// Began is when the session started (Unix ms, this PC's clock), for the
+	// window's date-and-time column; Errs the error frames either side
+	// reported, the last canErrsMax kept, ErrTotal all of them (decision 245).
+	Began    int64    `json:"began"`
+	Errs     []CANErr `json:"errs"`
+	ErrTotal int      `json:"err_total"`
 }
+
+// CANErr is one error a side reported: the board's FDCAN last error code
+// (LEC 1-6) or the PC adapter's bus-error bell.
+type CANErr struct {
+	MS   int64  `json:"ms"`
+	Side string `json:"side"` // board | pc
+	LEC  int    `json:"lec,omitempty"`
+	N    int    `json:"n,omitempty"` // pc: how many bells since the last one listed
+}
+
+const canErrsMax = 100
 
 type canFrame struct {
 	id   uint32
@@ -173,6 +193,7 @@ type canRepeat struct {
 	f     canFrame
 	every time.Duration
 	left  int
+	done  int // sent so far, the first included
 	next  time.Time
 }
 
@@ -244,7 +265,16 @@ func (e *Engine) runCANBus(ctx context.Context, j *job) (ptreport.Outcome, strin
 	}()
 
 	began := time.Now()
-	v := CANView{Baud: baud, Rows: []CANRow{}}
+	v := CANView{Baud: baud, Rows: []CANRow{}, Errs: []CANErr{}, Began: began.UnixMilli()}
+	addErr := func(x CANErr) {
+		x.MS = time.Since(began).Milliseconds()
+		v.ErrTotal++
+		v.Errs = append(v.Errs, x)
+		if over := len(v.Errs) - canErrsMax; over > 0 {
+			v.Errs = v.Errs[over:]
+		}
+	}
+	bellsSeen := 0
 	match := frameMatcher{wait: canMatchWait}
 	rep := map[string]*canRepeat{}
 
@@ -263,7 +293,13 @@ func (e *Engine) runCANBus(ctx context.Context, j *job) (ptreport.Outcome, strin
 		}
 		if peer != nil {
 			c.PC.Bells = peer.Bells()
+			if c.PC.Bells > bellsSeen {
+				addErr(CANErr{Side: CANPC, N: c.PC.Bells - bellsSeen})
+				bellsSeen = c.PC.Bells
+				c.Errs, c.ErrTotal = v.Errs, v.ErrTotal
+			}
 		}
+		c.Errs = append([]CANErr(nil), c.Errs...)
 		e.change(j.item.ID, func(s *State) { s.Live = &LiveState{Kind: "can", CAN: &c} })
 	}
 	add := func(r CANRow) int {
@@ -374,6 +410,7 @@ func (e *Engine) runCANBus(ctx context.Context, j *job) (ptreport.Outcome, strin
 				v.Board.LEC, _ = strconv.Atoi(get(ev.Frame, "lec"))
 				if v.Board.LEC >= 1 && v.Board.LEC <= 6 {
 					v.Board.LastLEC = v.Board.LEC
+					addErr(CANErr{Side: CANBoard, LEC: v.Board.LEC})
 				}
 				v.Board.State = get(ev.Frame, "bus")
 			default:
@@ -400,6 +437,7 @@ func (e *Engine) runCANBus(ctx context.Context, j *job) (ptreport.Outcome, strin
 				}
 				_ = sendFrom(side, r.f)
 				r.left--
+				r.done++
 				r.next = now.Add(r.every)
 				if r.left <= 0 {
 					delete(rep, side)
@@ -415,7 +453,7 @@ func (e *Engine) runCANBus(ctx context.Context, j *job) (ptreport.Outcome, strin
 			case LiveEnd:
 				m.reply <- nil
 				return end(Recorded)
-			case LiveCANSend:
+			case LiveCANSend, LiveCANUpdate:
 				id, data, err := ParseCANFrame(r.CANID, r.Data)
 				if err == nil && r.Side != CANBoard && r.Side != CANPC {
 					err = errors.New("no such side " + r.Side)
@@ -428,12 +466,29 @@ func (e *Engine) runCANBus(ctx context.Context, j *job) (ptreport.Outcome, strin
 					continue
 				}
 				f := canFrame{id: id, data: data}
+				if r.Op == LiveCANUpdate {
+					if cur := rep[r.Side]; cur != nil {
+						cur.f = f
+						if every := time.Duration(r.Every) * time.Millisecond; every > 0 && every != cur.every {
+							cur.every = every
+							if n := time.Now().Add(every); n.Before(cur.next) {
+								cur.next = n
+							}
+						}
+						if cur.left = r.Count - cur.done; cur.left <= 0 {
+							delete(rep, r.Side)
+						}
+					}
+					show()
+					m.reply <- nil
+					continue
+				}
 				delete(rep, r.Side)
 				v.Board.LastLEC = 0
 				err = sendFrom(r.Side, f)
 				if err == nil && r.Every > 0 && r.Count > 1 {
 					every := time.Duration(r.Every) * time.Millisecond
-					rep[r.Side] = &canRepeat{f: f, every: every, left: r.Count - 1, next: time.Now().Add(every)}
+					rep[r.Side] = &canRepeat{f: f, every: every, left: r.Count - 1, done: 1, next: time.Now().Add(every)}
 				}
 				show()
 				m.reply <- err
@@ -442,7 +497,7 @@ func (e *Engine) runCANBus(ctx context.Context, j *job) (ptreport.Outcome, strin
 				show()
 				m.reply <- nil
 			case LiveCANClear:
-				v = CANView{Baud: v.Baud, Board: CANSide{State: v.Board.State}, Rows: []CANRow{}}
+				v = CANView{Baud: v.Baud, Board: CANSide{State: v.Board.State}, Rows: []CANRow{}, Errs: []CANErr{}, Began: v.Began}
 				match.clear()
 				show()
 				m.reply <- nil

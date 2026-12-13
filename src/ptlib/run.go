@@ -445,6 +445,9 @@ func (e *Engine) once(ctx context.Context, j *job) (ptreport.Outcome, string, st
 	if j.lseFreq {
 		return e.runLseFreq(ctx, j)
 	}
+	if j.knxExt {
+		return e.runKNXExt(ctx, j)
+	}
 	if j.lseMargin {
 		return e.runLseMargin(ctx, j)
 	}

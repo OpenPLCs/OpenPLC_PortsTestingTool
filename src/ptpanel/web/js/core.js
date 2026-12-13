@@ -3,7 +3,8 @@
 // A station's panel lives under /st/<n>/; its API calls carry the same prefix.
 const API_BASE = (location.pathname.match(/^\/st\/\d+(?=\/)/) || [""])[0];
 // The stations, the line and the templates are one per PortTool, not per station.
-const GLOBAL_API = /^\/api\/(stations|line|templates)(\/|$)/;
+// /api/stlink/select is served once for the whole panel (stations.go), not per station.
+const GLOBAL_API = /^\/api\/(stations|line|templates|stlink\/select)(\/|$)/;
 function apiURL(p) { return p.startsWith("/api") && !GLOBAL_API.test(p) ? API_BASE + p : p; }
 // The big screen's template window shows only the configuration (C.3.10 「模板」).
 const EMBED = new URLSearchParams(location.search).get("embed") || "";
@@ -68,6 +69,24 @@ function colGrip(key, sel, tip, width) {
 colGrip("leftw", "#leftgrip", "html.leftgrip", (e, box) => e.clientX - box.left);
 colGrip("logw", "#loggrip", "html.loggrip", (e, box) => box.right - e.clientX);
 
+// The R&D log column folds to a strip (decision 217). It folds by itself while
+// the window is too narrow for all four columns (LOG_FOLD_BELOW px) and opens
+// again when it is wide enough; once the person presses 收起 or the strip,
+// their choice holds until the page is reloaded.
+const LOG_FOLD_BELOW = 1400;
+let logFoldChosen = null;   // null: by window width; true / false: the person's choice
+function applyLogFold() {
+  const fold = logFoldChosen !== null ? logFoldChosen : innerWidth < LOG_FOLD_BELOW;
+  $("main.shell").classList.toggle("logfolded", fold);
+}
+if ($("#logfold")) {
+  $("#logopen").title = T("html.log_open");
+  $("#logfold").onclick = () => { logFoldChosen = true; applyLogFold(); };
+  $("#logopen").onclick = () => { logFoldChosen = false; applyLogFold(); };
+  addEventListener("resize", applyLogFold);
+  applyLogFold();
+}
+
 // The language menu's names, each in its own language (conn.js Header).
 const LANG_NAMES = [["zh", "中文"], ["en", "English"], ["de", "Deutsch"]];
 
@@ -93,8 +112,9 @@ function isEchoTraffic(kind, line) {
 function isCaps(kind, line) {
   // OK rtc.read is the connection block's once-a-second board time (PORTTOOL-FLOW.md C.3.6);
   // the commands that ask for both fold with their replies.
-  return (kind === "ok" && /^OK ((porttool|port|vals|limits|terms|run)=|rtc\.read )/.test(line)) ||
-         (kind === "tx" && /^> pt\.(caps|run rtc\.read)$/.test(line));
+  // The idle control port's pt.id every 3 s (decision 223) folds the same way.
+  return (kind === "ok" && /^OK ((porttool|port|vals|limits|terms|run|uid)=|rtc\.read )/.test(line)) ||
+         (kind === "tx" && /^> pt\.(caps|id|run rtc\.read)$/.test(line));
 }
 
 function addLog(kind, line, at) {
@@ -125,20 +145,39 @@ function logNode(e) {
   return n;
 }
 
-// One line, appended live. Reading scrollTop/scrollHeight here is what keeps
-// the view stuck to the bottom only while the person is already at the bottom.
+// Lines are appended once per animation frame, all together: appending one at
+// a time read the layout for every line, and a noisy port (KNX at ~50 frames
+// a second) or the backlog a page replays when it opens (up to 20000 lines)
+// then froze the page (user 2026-12-09: 「knx 这个高级窗口总死掉」).
+let logPending = [], logFlushQueued = false;
 function appendLine(e) {
   if (!filters.has(e.kind)) return;
+  logPending.push(e);
+  // A hidden tab runs no animation frames: keep only what the pane can show.
+  if (logPending.length > 8000) { logPending.splice(0, logPending.length - 4000); }
+  if (!logFlushQueued) { logFlushQueued = true; requestAnimationFrame(flushLog); }
+}
+// Reading scrollTop/scrollHeight once here keeps the view stuck to the bottom
+// only while the person is already at the bottom.
+function flushLog() {
+  logFlushQueued = false;
+  const batch = logPending.slice(-4000);
+  logPending = [];
+  if (!batch.length) { return; }
   const box = $("#log");
   const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
-  box.appendChild(logNode(e));
-  while (box.childElementCount > 4000) box.removeChild(box.firstChild);
-  if (stick) box.scrollTop = box.scrollHeight;
+  const frag = document.createDocumentFragment();
+  for (const e of batch) { frag.appendChild(logNode(e)); }
+  box.appendChild(frag);
+  let extra = box.childElementCount - 4000;
+  while (extra-- > 0) { box.removeChild(box.firstChild); }
+  if (stick) { box.scrollTop = box.scrollHeight; }
 }
 
 // The whole pane through one fragment, not appendLine in a loop: each
 // appendLine forces a layout, and 4000 of them freeze the page for seconds.
 function redrawLog() {
+  logPending = [];
   const box = $("#log");
   const frag = document.createDocumentFragment();
   for (const e of logBuf.slice(-4000)) {

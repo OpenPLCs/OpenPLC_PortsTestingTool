@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"PortTool/src/knxip"
 	"PortTool/src/knxusb"
 	"PortTool/src/serialx"
 	"PortTool/src/simboard"
@@ -24,6 +25,7 @@ func restoreHardware(t *testing.T) {
 		serialx.RefuseReal = false
 		stlink.RefuseReal = false
 		knxusb.RefuseReal = false
+		knxip.RefuseReal = false
 	})
 }
 
@@ -43,6 +45,9 @@ func TestTestInstanceRefusesRealOpensTCP(t *testing.T) {
 	}
 	if _, err := knxusb.OpenHID("whatever"); err == nil {
 		t.Fatal("a KNX USB adapter must be refused in the test instance")
+	}
+	if _, err := knxip.Dial("127.0.0.1", "x"); err == nil {
+		t.Fatal("a KNXnet/IP interface must be refused in the test instance")
 	}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

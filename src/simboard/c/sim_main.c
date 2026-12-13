@@ -24,7 +24,19 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+/* The version pt.id / pt.caps report: SIM_VERSION when the simulated world
+ * asks for older firmware (decision 229), else the one built in. */
+#include <stdlib.h>
+static const char *sim_version(void);
+#define PORTTOOL_SIM_VERSION sim_version()
+
 #include "porttool.c"
+
+static const char *sim_version(void)
+{
+    const char *v = getenv("SIM_VERSION");
+    return (v != NULL && v[0] != '\0') ? v : porttool_version_built;
+}
 
 #include "relay.h"
 #include "port_dout.h"
@@ -70,6 +82,8 @@ extern uint32_t test_ain_raw[PORT_AIN_COUNT];
 extern uint32_t test_ain_mv[PORT_AIN_COUNT];
 extern uint32_t test_temp_mv[PORT_TEMP_COUNT];
 extern uint32_t test_uid_words[3];
+extern int      test_knx_bus;
+extern uint32_t test_knx_noise_pps;
 
 extern uint32_t test_dout_duty[PORT_DOUT_COUNT];
 
@@ -636,6 +650,8 @@ static int sim_command(const char *line)
                "SIM  sim.cal <0|1>      calibration area erased, or written for this UID\r\n"
                "SIM  sim.canloop <0|1>  0: what the CAN sends does not come back to it\r\n"
                "SIM  sim.canrx <id> <hex> a CAN frame arrives, e.g. sim.canrx 123 1122\r\n"
+               "SIM  sim.knxbus <0|1|2> the KNX bus: 0 powered, 1 dead, 2 odd\r\n"
+               "SIM  sim.knxnoise <pps>  bad KNX frames per second (up to 200)\r\n"
                "SIM  sim.cut <port> <ms> eth|usb|rs232|rs485|can|knx: cable out for ms, then back\r\n"
                "SIM  sim.tok <adapter> <text>  a PC adapter (SIM-A, SIM-B, SIM-CAN) sends text\r\n"
                "SIM  sim.wiring SIM-A=rs485 SIM-B=none SIM-CAN=can  which terminal each adapter is on\r\n"
@@ -731,6 +747,17 @@ static int sim_command(const char *line)
         sim_wiring(line + 10);
         return 1;
     }
+    /* The KNX bus's own power, apart from the board's (decision 229). */
+    if (sscanf(line, "sim.knxbus %u", &a) == 1 && a <= 2u) {
+        test_knx_bus = (int)a;
+        printf("SIM  knxbus=%u\r\n", a);
+        return 1;
+    }
+    if (sscanf(line, "sim.knxnoise %u", &a) == 1) {
+        test_knx_noise_pps = a > 200u ? 200u : a;
+        printf("SIM  knxnoise=%u\r\n", (unsigned)test_knx_noise_pps);
+        return 1;
+    }
     if (sscanf(line, "sim.cal %u", &a) == 1) {
         sim_calib(a != 0u);
         printf("SIM  cal=%u\r\n", a != 0u);
@@ -768,6 +795,23 @@ int main(int argc, char **argv)
     test_uid_words[0] = 0x00FACADEu;
     test_uid_words[1] = 0x00FACADEu;
     test_uid_words[2] = 0x00FACADEu;
+    /* The simulated world may swap the board (decision 229): SIM_UID, 24 hex digits. */
+    {
+        const char *u = getenv("SIM_UID");
+        unsigned long w0, w1, w2;
+        if (u != NULL && strlen(u) == 24u && sscanf(u, "%8lx%8lx%8lx", &w0, &w1, &w2) == 3) {
+            test_uid_words[0] = (uint32_t)w0;
+            test_uid_words[1] = (uint32_t)w1;
+            test_uid_words[2] = (uint32_t)w2;
+        }
+    }
+    {
+        const char *k = getenv("SIM_KNX_BUS");
+        if (k != NULL && k[0] >= '0' && k[0] <= '2') { test_knx_bus = k[0] - '0'; }
+        k = getenv("SIM_KNX_NOISE");
+        if (k != NULL) { test_knx_noise_pps = (uint32_t)strtoul(k, NULL, 10); }
+        if (test_knx_noise_pps > 200u) { test_knx_noise_pps = 200u; }
+    }
 
     /* Calibrated, so the PC's "calibration present" path runs by default;
      * sim.cal 0 erases it. */

@@ -33,7 +33,8 @@ function WirePicker({ port }) {
   return html`<span class="wirebox"><span class="hint">${T("wire.label")}</span>
     <select data-wire=${pair} title=${T(WIRE_SHARED[pair])} value=${rdWire[pair]} disabled=${libRunning()}
       onChange=${e => { setWire(pair, e.currentTarget.value); renderRight(); }}>${
-      WIRES.map(w => html`<option value=${w}>${T(WIRE_NAME[w])}</option>`)}</select></span>`;
+      WIRES.map(w => html`<option value=${w}>${T(WIRE_NAME[w])}</option>`)}</select><span data-wirehow=${pair}>${
+      Help(T(WIRE_HOW[pair][rdWire[pair]]) + T("wire.shared_note", { who: T(WIRE_SHARED[pair]) }))}</span></span>`;
 }
 const DURATIONS = ["once", "1", "2", "3", "4", "forever"];   // R&D's repeatable group
 
@@ -199,9 +200,7 @@ function RightTop({ port }) {
 
 // An R&D or configuration port page: the shared wiring note, then the cards.
 function PortPage({ port }) {
-  const pair = WIRE_PAIR[port.port];
   return [
-    pair ? html`<div class="hint wirehow" data-wirehow=${pair}>${T(WIRE_HOW[pair][rdWire[pair]]) + T("wire.shared_note", { who: T(WIRE_SHARED[pair]) })}</div>` : null,
     html`<${PortCardsOf} port=${port}/>`,
   ];
 }
@@ -248,7 +247,7 @@ function PortCards({ port }) {
     // The top group has no heading: nothing on the panel says 「只测一次」 (decision 151).
     return html`<div class="kgroup" data-kind=${kind} key=${kind}>
       ${kind !== "once" ? html`<div class="khead">
-        <b>${T(isCfgView(v) ? "cfg.kind.repeat" : "shell.kind.repeat")}</b><span class="sp"></span>
+        <b>${T(isCfgView(v) ? "cfg.kind.repeat" : "shell.kind.repeat")}</b>${Help(T(isCfgView(v) ? "cfg.kind.repeat_help" : "shell.kind.repeat_help"))}<span class="sp"></span>
         ${kind === "repeat" && v === "rd" ? html`<${DurationPicker}/>` : null}
         ${v === "rd" && !solo ? html`<${LibGroupStart} kind=${kind} ticked=${ticked}/>` : null}
       </div>` : null}
@@ -299,19 +298,30 @@ function ItemTick({ it, on, locked, attr }) {
 // What a configuration's settings are locked by; R&D's by a run of this page.
 const cardLocked = v => isCfgView(v) ? cfgLocked(v) : libRunning();
 
+// Cards that are only a name and a button in R&D (decision 222): the KNX
+// analyser does everything in its window.
+const BARE_CARDS = { "knx.live": props => KnxWinOpen(props) };
+
 function ItemCard({ it, solo }) {
   const v = view, cfg = isCfgView(v), on = solo || itemOnIn(v, it), ib = ITEM_BODIES[it.id];
   const locked = cardLocked(v);
+  const Bare = cfg ? null : BARE_CARDS[it.id];
+  if (Bare) {
+    return html`<div class=${"item bare" + (on ? "" : " off")} data-item=${it.id}>
+      <div class="ih">
+        <b>${it.name}</b><${Bare} it=${it}/>
+      </div>
+    </div>`;
+  }
   const peers = peersIn(v, it);
   const others = it.exclusive && !solo ? itemsOf(v, it.port).filter(o => excludes(v, o, it)) : [];
   const params = (it.params || []).length || ib;
   const left = html`<div>
     <div class=${explCls(it.id, "")}><${GoalHow} goal=${it.goal} how=${it.how} headings=${true}/></div>
-    <h3>${T("shell.item.peer")}</h3>
+    <h3>${T("shell.item.peer")}${peers.includes("ref") ? Help(T("shell.item.ref_note")) : null}${
+      it.human && !cfg ? Help(T(it.human === "number" ? "shell.item.human_number" : "shell.item.human_yesno")) : null}</h3>
     <${PeerPick} it=${it} locked=${cfg && locked} redraw=${true}/>
-    ${peers.includes("ref") ? html`<div class=${explCls(it.id, "hint")}>${T("shell.item.ref_note")}</div>` : null}
     ${cfg ? html`<${CfgSubstNote} v=${v} it=${it}/>` : null}
-    ${it.human && !cfg ? html`<div class=${explCls(it.id, "hint")}>${T(it.human === "number" ? "shell.item.human_number" : "shell.item.human_yesno")}</div>` : null}
     ${params ? [html`<h3>${T("shell.item.params")}</h3>`,
       (it.params || []).length ? (cfg ? html`<${CfgParams} v=${v} it=${it} locked=${locked}/>` : html`<${LibParams} it=${it}/>`) : null,
       ib ? html`<${AnaParams} it=${it} v=${v} locked=${cfg && locked}/>` : null] : null}

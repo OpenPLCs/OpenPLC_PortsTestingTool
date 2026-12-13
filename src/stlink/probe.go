@@ -10,6 +10,18 @@ type Probe struct {
 	SN    string `json:"sn"`
 	FW    string `json:"fw"`
 	Board string `json:"board"`
+	// Target is the UID of the chip this probe is wired to, read without a
+	// reset (ReadUID); empty with TargetErr set when none answered (no board,
+	// board unpowered, probe busy elsewhere). It tells two probes apart.
+	Target    string `json:"target,omitempty"`
+	TargetErr string `json:"target_err,omitempty"`
+	// Volts is the target voltage this probe reads, and Powered whether the board
+	// behind it is powered (> 1.5 V). Filled by the stlinkusb path (conn.go); the
+	// CLI fallback leaves them zero/false. Decision 218.
+	Volts   float64 `json:"volts,omitempty"`
+	Powered bool    `json:"powered,omitempty"`
+	// NoAnswer: the probe itself did not answer - stuck, not unpowered (decision 232).
+	NoAnswer bool `json:"noanswer,omitempty"`
 }
 
 // ListProbes asks STM32_Programmer_CLI which ST-Links are plugged in. Read
@@ -20,7 +32,7 @@ func ListProbes() ([]Probe, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := Run(cli, "--list", "st")
+	out, err := exclusive(func() (string, error) { return Run(cli, "--list", "st") })
 	probes := parseProbes(out)
 	// The CLI may exit non-zero when nothing is plugged in, so an error only
 	// counts when the output never reached the ST-Link section.

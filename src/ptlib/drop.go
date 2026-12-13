@@ -60,6 +60,16 @@ func dropChecks(limit string) []ptcheck.Check {
 }
 
 // judgeDrop is a typed drop against limit; nil when the limit is cleared.
+// doLimits are a DO card's limits in force (decision 239): drop_max ("" only
+// records) and the supply voltage a measured terminal voltage is taken from.
+type doLimits struct{ drop, supply string }
+
+// DOSupplyDefault is the DO supply assumed until the card sends its own (V).
+const DOSupplyDefault = "24"
+
+// DOLowMax is the most an output held off (输出低) may read at its terminal (V).
+const DOLowMax = 1.0
+
 func judgeDrop(limit string, v float64) *bool {
 	checks := dropChecks(limit)
 	if checks == nil {

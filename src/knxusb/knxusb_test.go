@@ -248,3 +248,26 @@ func (s *silentHID) ReadReport() ([]byte, error) {
 }
 func (s *silentHID) WriteReport([]byte) error { return nil }
 func (s *silentHID) Close() error             { close(s.in); return nil }
+
+// DPT 9 as ETS shows it: 0C A1 is 23.7 (decision 220).
+func TestDPT9(t *testing.T) {
+	for _, c := range []struct {
+		f    float64
+		want [2]byte
+	}{{23.7, [2]byte{0x0C, 0xA1}}, {0, [2]byte{0x00, 0x00}}, {-1, [2]byte{0x87, 0x9C}}, {20.48, [2]byte{0x0C, 0x00}}} {
+		got, ok := EncodeDPT9(c.f)
+		if !ok || got != c.want {
+			t.Errorf("EncodeDPT9(%v) = % X %v, want % X", c.f, got, ok, c.want)
+		}
+		if back := DecodeDPT9(got); back < c.f-0.02 || back > c.f+0.02 {
+			t.Errorf("DecodeDPT9(% X) = %v, want about %v", got, back, c.f)
+		}
+	}
+	if _, ok := EncodeDPT9(700000); ok {
+		t.Error("700000 is out of DPT 9's range and was accepted")
+	}
+	tg := GroupWriteData(0, 0x3D04, []byte{0x0C, 0xA1})
+	if tg.Value() != "0C A1" || tg.APCI() != "write" {
+		t.Errorf("GroupWriteData: value %q apci %q", tg.Value(), tg.APCI())
+	}
+}

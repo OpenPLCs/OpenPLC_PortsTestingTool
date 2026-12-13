@@ -32,6 +32,7 @@ async function libRefresh() {
   rdOnRefresh();
   libDrawAsk();
   renderShell();
+  anaWinsSync();
   const busy = j.running || j.ask || Object.keys(j.runs || {}).length;   // every port page's run polls (decision 205)
   if (busy && !libTimer) { libTimer = setInterval(libRefresh, 500); }
   if (!busy && libTimer) { clearInterval(libTimer); libTimer = null; }
@@ -86,6 +87,10 @@ async function libStart(kind) {
     } finally { libPageBusy = false; renderShell(); }
   }
   const picks = libPicks(kind);
+  // An analyser (the KNX / CAN window) starts only from its own 打开高级窗口,
+  // never with the page's 只测一次 / 按时长跑 (decision 226, user 2026-12-09:
+  // 「打开高级窗口，关掉，按时长跑就会启动」).
+  for (const p of picks) { if (ANAWIN_CARDS[p.id]) { p.on = false; } }
   if (walks.length && !picks.some(p => p.on)) { return; }
   const j = await api("/api/lib/start", { stage: view, duration: dur, items: picks });
   showMessage(j.error || "", !!j.error);
@@ -154,7 +159,7 @@ function LibRunNote() {
 let libRoundSeen = {};   // item id -> the round already logged
 
 // A round's key values in words.
-const libRoundVals = (port, r) => (r.values || []).map(([k, v]) => fieldLabel(port, k) + " " + valueCN(v)).join(T("shell.list_sep"));
+const libRoundVals = (port, r) => (r.values || []).map(([k, v]) => fieldLabel(port, k) + " " + fieldValue(k, v)).join(T("shell.list_sep"));
 const libVerdict = o => T(LIB_OUTCOME[o] || "lib.o.error");
 
 // One log line per finished round, not per frame (PORTTOOL-FLOW.md C.3.6 「时长测试看得懂」).
@@ -201,7 +206,7 @@ const LIB_PILL = { PASS: "pass", FAIL: "fail", TIMEOUT: "fail", ERROR: "fail", S
   STOPPED: "skip", RECORDED: "rec" };
 
 // Same names as ptlib.ChanName.
-const chanName = (port, ch) => port === "temp" ? T("lib.chan.temp", { n: ch })
+const chanName = (port, ch) => port === "temp" ? T("lib.chan.temp_at", { n: ch, where: T(String(ch) === "1" ? "gloss.temp.where1" : "gloss.temp.where2") })
   : ({ din: "DI", dout: "DO", relay: "RY", aout: "AO", ain: "AI" }[port] || "") + ch;
 
 function LibPill({ it }) {
@@ -211,7 +216,10 @@ function LibPill({ it }) {
   if (st.running) { return html`<span class="pill run">${T("lib.o.running")}</span>`; }
   // A multi-channel item has no result of its own, only one per channel (decision 129).
   if (st.chans && st.chans.length) {
-    return html`<span class="chpills" data-chpills=${it.id}>${st.chans.map(c => html`<span class=${"pill " + (LIB_PILL[c.outcome] || "")}
+    // A channel stopped or skipped for want of an expectation is not listed (decision 237).
+    const chans = st.chans.filter(c => c.outcome !== "STOPPED" && c.outcome !== "SKIPPED");
+    if (!chans.length) { return null; }
+    return html`<span class="chpills" data-chpills=${it.id}>${chans.map(c => html`<span class=${"pill " + (LIB_PILL[c.outcome] || "")}
       data-chan=${c.name} data-outcome=${c.outcome}>${(it.port === "temp" ? chanName("temp", c.ch) : c.name) + " "
       + T(LIB_OUTCOME[c.outcome] || "lib.o.error") + (c.why ? " · " + c.why : "")}</span>`)}</span>`;
   }
@@ -238,15 +246,17 @@ function LibParams({ it, keys, onSet }) {
     const help = paramHelp(it.port, k) || undefined, src = (LIMIT_SOURCE[it.id] || {})[k];
     const opts = libParamOptions(it, k, now);
     const field = opts
-      ? html`<select data-libparam=${it.id + "." + k} title=${help} disabled=${off} value=${String(now)}
+      ? html`<select data-libparam=${it.id + "." + k} title=${help} disabled=${off} value=${String(now)} style=${selWidth(opts.map(o => o[1]))}
           onChange=${e => { keep(e.currentTarget.value); after(); }}>${opts.map(([v, t]) => html`<option value=${v}>${t}</option>`)}</select>`
       : html`<${MemoInput} mkey=${"par|" + it.id + "|" + k} get=${() => (libEdits[it.id] || {})[k] ?? def[k] ?? ""} set=${keep}
-          onGood=${after} data-libparam=${it.id + "." + k} title=${help} disabled=${off}/>`;
+          onGood=${after} data-libparam=${it.id + "." + k} title=${help} disabled=${off}
+          style=${inWidth(def[k])}/>`;
     // The crystal cards' Start / Stop sits beside the parameter that sets what it does (decision 166).
     const start = INLINE_START[it.id] === k ? html`<${LibItemStart} ids=${[it.id]}
       label=${it.id === "rtc.lsemargin" && lseChosenDrv() !== "all" ? T("lse.set") : undefined}/>` : null;
+    const notes = opts ? paramValueNotes(it.port, k) : [];
     return [html`<span class="pl">${paramLabel(it, k)}</span>`,
-      html`<span>${field}${start}${src ? html`<div class="hint">${T(src)}</div>` : null}</span>`];
+      html`<span>${field}${start}${help ? Help(help) : null}${src ? Help(T(src)) : null}${notes.length ? Help(notes.join(" ")) : null}</span>`];
   })}</div>`;
   // The margin card says which drive the board is on, above its parameters (decision 166).
   return it.id === "rtc.lsemargin" ? html`<div><${LseCurrentLine}/>${box}</div>` : box;
@@ -260,8 +270,7 @@ function libParamOptions(it, k, now) {
   const p = (state.ports || []).find(x => x.name === it.port);
   const en = p && p.limits && p.limits[k] && p.limits[k].enum;
   if (!en || !en.length) { return null; }
-  const note = (PARAM_VALUE_NOTE[it.port] || {})[k] || {};
-  const out = en.map(v => [v, note[v] || valueCN(v)]);
+  const out = en.map(v => [v, valueCN(v)]);
   if (now !== "" && !en.includes(String(now))) { out.push([String(now), String(now)]); }
   return out;
 }
@@ -308,25 +317,34 @@ function LibCritTable({ it, st, plain, peer, cls }) {
       const r = done.find(x => x.check && x.check.field === ch.field && x.check.op === ch.op && !x.used);
       if (r) { r.used = true; }
       judged.add(ch.field);
-      rows.push([checkField(it.port, ch, cr.step), expectCN(it.port, ch), r || null]);
+      rows.push([checkField(it.port, ch, cr.step), expectCN(it.port, ch), r || null, ch.field]);
     }
   }
   // Checks the run reported that the catalogue did not list (a plan step changed).
   for (const r of done) {
-    if (!r.used) { judged.add((r.check || {}).field); rows.push([checkField(it.port, r.check || {}), expectCN(it.port, r.check || {}), r]); }
+    if (!r.used) { judged.add((r.check || {}).field); rows.push([checkField(it.port, r.check || {}), expectCN(it.port, r.check || {}), r, (r.check || {}).field]); }
   }
   for (const r of done) { delete r.used; }
   if (st && !st.live) {
-    for (const [k, v] of st.values || []) { if (!judged.has(k)) { rows.push([fieldLabel(it.port, k), "", { raw: v }]); } }
+    for (const [k, v] of st.values || []) {
+      if (judged.has(k)) { continue; }
+      // A board temperature's raw "763/263": sensor mV and tenths of a degree, said in words (decision 244).
+      const tv = it.port === "temp" && /^ch\d$/.test(k) ? /^(\d+)\/(-?\d+)$/.exec(String(v)) : null;
+      rows.push([fieldLabel(it.port, k), "", { raw: tv ? T("lib.temp.raw", { raw: v, mv: tv[1], c: (Number(tv[2]) / 10).toFixed(1) }) : fieldValue(k, v) }, k]);
+    }
   }
   if (!rows.length) { return html`<div class=${"hint" + (cls || "")}>${it.live || it.watch_s ? "" : T("shell.item.crit_none")}</div>`; }
+  // Met: a green tick, the value on hover; missed: the value in red (decision 237).
+  const val = r => r.got === "" ? T("ui.failCN.3") : checkGot(r.check, r.got);
   const got = r => !r ? "" : r.raw !== undefined ? valueCN(r.raw) : r.missing ? "❌ " + T("ui.failCN.3")
-    : r.absent ? "✅ " + T("ui.check.absent")
-    : (r.pass ? "✅ " : "❌ ") + (r.got === "" ? T("ui.failCN.3") : checkGot(r.check, r.got));
-  return html`<table class=${"crit" + (cls || "")}><tbody>
+    : r.absent ? html`<span class="tick" title=${T("ui.check.absent")}>✅</span>`
+    : r.pass ? html`<span class="tick" title=${val(r)}>✅</span>` : "❌ " + val(r);
+  // Fixed column widths (项目 / 预期 / 结果), the same on every card, so the
+  // columns do not shift as readings arrive (decision 217).
+  return html`<table class=${"crit fixcols" + (cls || "")}><colgroup><col class="c-item"/><col class="c-want"/>${plain ? null : html`<col/>`}</colgroup><tbody>
     <tr>${["shell.item.col.item", "shell.item.col.want", "shell.item.col.got"].slice(0, plain ? 2 : 3).map(k => html`<th>${T(k)}</th>`)}</tr>
-    ${rows.map(([name, want, r]) => html`<tr class=${r && r.raw === undefined ? (r.pass ? "ok" : "bad") : ""}>
-      <td>${name}</td><td>${want}</td>${plain ? null : html`<td class="mono">${got(r)}</td>`}</tr>`)}
+    ${rows.map(([name, want, r, field]) => html`<tr class=${r && r.raw === undefined ? (r.pass ? "ok" : "bad") : ""}>
+      <td>${name}${rateHint(field)}</td><td>${want}</td>${plain ? null : html`<td class="mono">${got(r)}</td>`}</tr>`)}
   </tbody></table>`;
 }
 
@@ -339,7 +357,7 @@ function LibResultHead({ it, st }) {
     // Only the picked peer's criteria, as on a configuration card.
     Lse ? html`<${Lse} it=${it} st=${st}/>` : html`<${LibCritTable} it=${it} st=${st} plain=${false} peer=${itemPeer["rd|" + it.id] || defaultPeer(it)}/>`,
     // An analyser opens its window from the card before any run (decision 171).
-    !st ? (Win ? html`<${Win} it=${it} st=${null}/>` : html`<div class="hint">${T("shell.item.empty")}</div>`) : null,
+    !st ? (Win ? html`<${Win} it=${it} st=${null}/>` : html`<div class="sub emptynote">—${Help(T("shell.item.empty"))}</div>`) : null,
     st && st.running ? html`<div class="hint">${T("lib.res.running")}</div>` : null,
     a ? html`<div>${T("lib.res.answer", { a: a === "yes" ? T("lib.res.yes") : a === "no" ? T("lib.res.no") : a })}</div>` : null,
   ];
@@ -397,7 +415,7 @@ function LseFreqCard({ st }) {
         [T("lse.freq.hz"), lseGet(v, "hz")], [T("lse.freq.ppm"), lseGet(v, "ppm")], [T("lse.freq.ms"), lseGet(v, "ms")]]}/>` : null}
     ${lf && lf.minutes !== 0 && lf.count ? [html`<${LseRunTable} lf=${lf} running=${st.running}/>`,
       (lf.series || []).length > 1 ? html`<${LseLine} series=${lf.series}/>` : null] : null}
-    <div class="hint">${T("lse.freq.note")}</div>
+    <div data-lsefreqnote="1">${Help(T("lse.freq.note"))}</div>
   </div>`;
 }
 
@@ -480,7 +498,7 @@ function LseMarginCard({ st }) {
     <${LseTable} head=${[T("lse.col.drv"), T("lse.col.times"), T("lse.col.started"), T("lse.col.failed"), T("lse.col.ms3"), T("lse.col.ppm3")]} rows=${rows}/>
     ${lm.skipped ? html`<div class="chk bad">${T("lse.margin.skipped")}</div>` : null}
     <div class="hint" data-lsebasis="1">${ml ? T("lse.margin.basis", { max: ml.started ? ml.max_ms : "—", limit: lim }) : T("lse.margin.basis_none")}</div>
-    ${!lm.single && ml ? html`<div class="hint">${T("lse.margin.extra")}</div>` : null}
+    ${!lm.single && ml ? html`<span data-lseextra="1">${Help(T("lse.margin.extra"))}</span>` : null}
   </div>`;
 }
 

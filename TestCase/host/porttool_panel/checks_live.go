@@ -55,8 +55,8 @@ func checkDoutBlink(p *Page) {
 		"the DO card has one 输出 table, no separate PWM table (decision 212)")
 	check(card.L(`[data-dioblk="out"] input[data-rdtick="out|1"]`).Count() == 1 &&
 		card.L(`[data-dioblk="out"] select[data-diomode]`).Count() == 8 &&
-		card.L(`[data-dioblk="out"] select[data-diomode="1"] option`).Count() == 3,
-		"the 输出 table has a tick and a three-way mode (带负载/翻转/PWM) per row (decision 212)")
+		card.L(`[data-dioblk="out"] select[data-diomode="1"] option`).Count() == 4,
+		"the 输出 table has a tick and a four-way mode (输出高/输出低/翻转/PWM) per row (decisions 212, 239)")
 	check(p.Eval("!(libRunning() || (libData.open || []).length)").Truthy(), "opening the DO page outputs nothing")
 	// A PWM row carries its own frequency and duty, checked on the page.
 	p.L(`#itemcards select[data-diomode="2"]`).Select("pwm")
@@ -183,9 +183,11 @@ func checkLiveCards(p *Page, com string) {
 	check(card.L(`input[data-rdtick^="level|"]`).Count() == 0 && card.L(`[data-dioblk="level"] tr[data-ch]`).Count() == 8,
 		"逐路电平 has no ticks: all eight rows are read (decision 151 item 4)")
 	quad := card.L(`[data-dioblk="quad"]`)
+	// Decision 216: "two neighbouring DI form one A/B pair" is now in the block
+	// heading's "?" tip, not an inline line.
 	check(strings.Contains(quad.Text(), "编码器计数") && !strings.Contains(card.Text(), "正交") &&
-		quad.L("[data-quadwhat]").Count() == 1 && strings.Contains(quad.L("[data-quadwhat]").Text(), "DI1+DI2"),
-		"the block is called 编码器计数 and says two neighbouring DI form one A / B pair (decision 151 item 4)")
+		strings.Contains(quad.L(".khead .qtip").First().TextContent(), "DI1+DI2"),
+		"the block is called 编码器计数 and says (in its \"?\") two neighbouring DI form one A / B pair (decision 151 item 4)")
 	for _, ch := range []int{1, 2} {
 		p.L(fmt.Sprintf(`#itemcards select[data-diostd="level|%d"]`, ch)).Select("1")
 	}
@@ -276,16 +278,16 @@ func checkLiveCards(p *Page, com string) {
 		p.L(`#itemcards button[data-rdout="dout:pwm"]`).Count() == 0,
 		"the button turns to 停止输出; there is no separate PWM table (decision 212)")
 	heads := func(b string) string { return strings.Join(p.L(`#itemcards [data-dioblk="`+b+`"] th`).AllTexts(), " ") }
-	check(strings.Contains(heads("out"), "模式") && strings.Contains(heads("out"), "标准值") && strings.Contains(heads("out"), "频率"),
+	check(strings.Contains(heads("out"), "模式") && strings.Contains(heads("out"), "实测值") && strings.Contains(heads("out"), "频率"),
 		"输出 has mode, frequency and a standard/check column (decisions 206, 212)", heads("out"))
 	v := p.L(`#itemcards input[data-diostd="load|3"]`)
 	// A half-typed decimal survives the live card's redraws.
 	v.Fill("0.")
 	time.Sleep(2500 * time.Millisecond)
 	check(v.Value() == "0.", "typing 0. into 测量值 during 输出 keeps the dot across redraws", v.Value())
-	v.Fill("0.5")
+	v.Fill("23.5")
 	v.Dispatch("change")
-	waitJS(p, "() => ("+cmp+")(['out', 3]) === '1'", nil, "a 0.5 V drop is within the criterion", "() => (rdLive('dout') || {}).blocks")
+	waitJS(p, "() => ("+cmp+")(['out', 3]) === '1'", nil, "measured 23.5 V on a 24 V supply (a 0.5 V drop) meets the criterion (decision 239)", "() => (rdLive('dout') || {}).blocks")
 	// 压降上限 is a parameter on the card (decision 164): default 1 V from the plan; changed during 输出, DO3 is judged again.
 	lim := func() *Loc { return p.L(`#itemcards input[data-libparam="dout.load.drop_max"]`) }
 	check(lim().Count() == 1 && lim().Value() == "1",
@@ -296,6 +298,16 @@ func checkLiveCards(p *Page, com string) {
 	lim().Fill("1")
 	lim().Dispatch("change")
 	waitJS(p, "() => ("+cmp+")(['out', 3]) === '1'", nil, "back to 1 V it passes again", "() => (rdLive('dout') || {}).blocks")
+	// 输出低 (decision 239): DO5 held off while ticked; its measured terminal ≤ 1 V meets it.
+	p.L(`#itemcards select[data-diomode="5"]`).Select("low")
+	p.L(`#itemcards input[data-rdtick="out|5"]`).SetChecked(true)
+	lo := p.L(`#itemcards input[data-diostd="low|5"]`)
+	lo.Fill("0.2")
+	lo.Dispatch("change")
+	waitJS(p, "() => { const lv = rdLive('dout'); return ("+cmp+")(['out', 5]) === '1' && !!lv && !!lv.duty && lv.duty[4] === 0; }", nil,
+		"输出低 keeps DO5 off and a measured 0.2 V meets it", "() => (rdLive('dout') || {}).blocks")
+	p.L(`#itemcards input[data-rdtick="out|5"]`).SetChecked(false)
+	p.L(`#itemcards select[data-diomode="5"]`).Select("drop")
 	// Ticking DO4 while it outputs turns DO4 on at once; left blank, it is not judged.
 	p.L(`#itemcards input[data-rdtick="out|4"]`).SetChecked(true)
 	waitJS(p, "() => { const lv = rdLive('dout'); return !!lv && !!lv.duty && lv.duty[3] > 0 && lv.duty[4] === 0; }", nil,

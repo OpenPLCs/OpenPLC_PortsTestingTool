@@ -64,6 +64,7 @@ func (s *Server) connUIDs() (board, ref string) {
 		}
 		s.mu.Unlock()
 		uid = u
+		s.Ports.ForBoard(u)
 	}
 	return uid, ref
 }

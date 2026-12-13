@@ -24,7 +24,9 @@ const CANWIN_BAUDS = [125000, 250000, 500000, 1000000];
 // bad: field -> why it was refused; ran: running at the last draw; f: the
 // send form as typed; rep: 连续发 ticked.
 let canWin = { id: null, st: null, shown: false, filter: "", wasRunning: false,
-  dir: "board", last: null, bad: {}, ran: false,
+  dir: "board", last: null, bad: {}, ran: false, seq: 0,
+  // The record (decision 245): which filter, one row per ID, the table held while paused.
+  view: "all", merge: false, paused: false, v: null,
   f: { id: "123", data: "11 22 33", every: "500", count: "10" }, rep: false };
 
 // A labelled field of the send form: label, input, tip, the red line under it.
@@ -33,10 +35,32 @@ function CanField({ name, label, tip, size, run }) {
   return html`<div class="cwfld">
     <label>${T(label)}</label>
     <input class=${"mono" + (why ? " bad" : "")} data-cw=${name} size=${size} disabled=${!run}
-      value=${canWin.f[name]} onInput=${e => { canWin.f[name] = e.currentTarget.value; }}/>
+      value=${canWin.f[name]} onInput=${e => { canWin.f[name] = e.currentTarget.value; canLiveUpdate(); }}/>
     ${tip ? html`<span class="cwtip">${T(tip)}</span>` : null}
     <span class="cwfe" data-cwerr=${name}>${why}</span>
   </div>`;
+}
+
+// canLiveUpdate: while the chosen direction repeats, an edit of the form goes
+// to the running repeat a moment after the last keystroke - ID, data,
+// interval, count - without stopping it (decision 231).
+let canUpdTimer = null;
+function canLiveUpdate() {
+  const v = (canWin.st && canWin.st.live && canWin.st.live.can) || {};
+  const mine = (canWin.dir === "board" ? v.board : v.pc) || {};
+  if (!mine.every) { return; }
+  clearTimeout(canUpdTimer);
+  canUpdTimer = setTimeout(() => {
+    const f = canWin.f, bad = canWinCheck(f.id, f.data, true, f.every, f.count);
+    canWin.bad = bad;
+    if (Object.keys(bad).length) { canWinDraw(); return; }
+    if (canWin.last) {
+      const hex = f.data.replace(/[\s,:]/g, "").toUpperCase();
+      canWin.last.id = "0x" + parseInt(f.id.trim().replace(/^0x/i, ""), 16).toString(16).toUpperCase().padStart(3, "0");
+      canWin.last.data = (hex.match(/../g) || []).join(" ");
+    }
+    canWinAct({ op: "can_update", side: canWin.dir, can_id: f.id, data: f.data, every: Number(f.every) || 0, count: Number(f.count) || 1 });
+  }, 400);
 }
 
 function CanNode({ side, name, bad, children }) {
@@ -47,9 +71,11 @@ function CanNode({ side, name, bad, children }) {
 }
 
 function CanWin({ st, run }) {
-  const v = st.live.can || {};
+  const v = (st.live && st.live.can) || {};   // no live part after the offline mode (decision 229)
   const b = v.board || {}, p = v.pc || {};
-  const close = () => { canWin.shown = false; $("#canwin").hidden = true; };
+  // 开始 starts afresh; 暂停 ends the session - the board stops, the PC lets its
+  // adapter go - and the table stays (decision 245, as the KNX window).
+  const goRun = () => run ? canWinAct({ op: "end" }) : anaWinFresh(canWin, canWin.id || "can.bus", canWinDraw);
   const lec = canWinLec(b), bad = b.state === "off" || b.state === "passive" || !!lec;
   const repeating = !!(b.every || p.every), r = b.every ? b : p;
   const mine = canWin.dir === "board" ? b : p;
@@ -63,12 +89,10 @@ function CanWin({ st, run }) {
   return [
     html`<div class="cwhead">
       <b>${T("canwin.title")}</b>
-      <span class="cwlive" id="cwlive" hidden=${!run}>${T("canwin.live")}</span>
-      <button class="cwx" id="cwclose" title=${T("anawin.tip.close")} onClick=${close}>×</button>
+      <span class="cwerr" id="cwerr" hidden=${!why}>${why}</span><span class="cwsp"></span>
+      <button class=${run ? "stop" : "primary"} id="cwstart" data-cwgo=${run ? "pause" : "start"} disabled=${!!canWin.starting} onClick=${goRun}>${T(run ? "knxwin.pause" : "knxwin.start")}</button>
+      <button class="cwx" id="cwclose" title=${T("canwin.tip.close")} onClick=${canWinClose}>×</button>
     </div>`,
-    // Refusals that are not one box's fault (decision 171): the main page's
-    // message box is behind this window.
-    html`<div class="cwerr" id="cwerr" hidden=${!why}>${why}</div>`,
     // ① both ends, the bit rate between them
     html`<div class="cwsec">
       <h2>${T("canwin.sec.nodes")}</h2>
@@ -83,8 +107,7 @@ function CanWin({ st, run }) {
           <div class=${"cwline" + (bad ? " cut" : "")} id="cwline"></div>
           <select id="cwbaud" title=${T("anawin.tip.baud_set")} disabled=${!run} value=${!baudBusy && v.baud ? String(v.baud) : undefined}
             onChange=${e => { canWin.last = null; canWinAct({ op: "can_baud", baud: Number(e.currentTarget.value) }); }}>${
-            CANWIN_BAUDS.map(x => html`<option value=${String(x)}>${x / 1000 + " kbit/s"}</option>`)}</select>
-          <span class="cwtip">${T("canwin.baud_hint")}</span>
+            CANWIN_BAUDS.map(x => html`<option value=${String(x)}>${x / 1000 + " kbit/s"}</option>`)}</select>${Help(T("canwin.baud_hint"))}
         </div>
         <${CanNode} side="pc" name=${"canwin.node.pc"}>
           <div>${T("canwin.node.counts", { tx: p.tx || 0, rx: p.rx || 0 })}</div>
@@ -109,7 +132,7 @@ function CanWin({ st, run }) {
             T(mine.every ? "canwin.stop_rep" : "canwin.send")}</button></div>
       </div>
       <div class="cwrep">
-        <label><input type="checkbox" id="cwrep" checked=${canWin.rep} disabled=${!run}
+        <label title=${mine.every ? T("canwin.rep.locked") : undefined}><input type="checkbox" id="cwrep" checked=${canWin.rep} disabled=${!run || !!mine.every}
           onChange=${e => { canWin.rep = e.currentTarget.checked; canWinDraw(); }}/>${" " + T("canwin.rep")}</label>
         <span class="cwrepf" id="cwrepf" hidden=${!canWin.rep}>
           <${CanField} name="every" label=${"canwin.rep.every"} size="6" run=${run}/>
@@ -119,29 +142,131 @@ function CanWin({ st, run }) {
       </div>
       <${CanResult} v=${v} b=${b} p=${p}/>
     </div>`,
-    // ③ the record: a list of fixed height, so the window does not grow
-    html`<div class="cwsec">
-      <div class="cwbar">
-        <h2>${T("canwin.sec.log")}</h2>
-        <span class="cwpill ok" id="cwsum-ok">${T("canwin.pill.ok", { n: v.matched || 0 })}</span>
-        <span class="cwpill miss" id="cwsum-miss">${T("canwin.pill.miss", { n: v.missing || 0 })}</span>
-        <span class="cwpill bad" id="cwsum-bad">${T("canwin.pill.bad", { n: v.bad || 0 })}</span>
-        <span class="cwsp"></span>
-        <input id="cwfilter" size="12" placeholder=${T("canwin.filter")} value=${canWin.filterText || ""}
-          onInput=${e => { canWin.filterText = e.currentTarget.value; canWin.filter = canWin.filterText.trim(); canWinDraw(); }}/>
-        <button id="cwclear" disabled=${!run} onClick=${() => { canWin.last = null; canWinAct({ op: "can_clear" }); }}>${T("canwin.clear")}</button>
-      </div>
-      <div class="cwlist" id="cwtable"><table>
-        <thead><tr>${["canwin.col.time", "canwin.col.way", "canwin.col.id", "canwin.col.data", "canwin.col.result"]
-          .map(h => html`<th>${T(h)}</th>`)}</tr></thead>
-        <tbody id="cwrows">${canWinRows(v)}</tbody>
-      </table></div>
-      <div class="cwtip" id="cwdropped">${v.dropped ? T("canwin.dropped", { n: v.dropped }) : ""}</div>
+    // ③ the record, one frame a row (decision 245)
+    html`<div class="cwsec"><h2>${T("canwin.sec.log")}${Help(T("canwin.log_tip"))}</h2><${CanTable} v=${canWin.v || v}/></div>`,
+  ];
+}
+
+// canWinClose: × or Esc ends the session, so the board's CAN and the PC's
+// adapter are let go (decision 245).
+function canWinClose() {
+  canWin.seq = (canWin.seq || 0) + 1;
+  canWin.shown = false;
+  const w = $("#canwin");
+  if (w) { w.hidden = true; }
+  const id = canWin.id;
+  if (id && (libState(id) || {}).running) { api("/api/lib/live", { id, op: "end" }).then(() => libRefresh()); }
+}
+window.addEventListener("pagehide", () => {
+  const id = canWin.id;
+  if (id && (libState(id) || {}).running && navigator.sendBeacon) {
+    navigator.sendBeacon(apiURL("/api/lib/live"), JSON.stringify({ id, op: "end" }));
+  }
+});
+
+// ---- the record: one frame a row, both sides beside each other (decision 245) ----
+
+const CANWIN_VIEWS = { all: "knxwin.view.all", board_tx: "knxwin.view.board_tx", pc_tx: "knxwin.view.pc_tx",
+  board_only: "knxwin.view.board_only", pc_only: "knxwin.view.pc_only", err: "canwin.view.err" };
+const CANWIN_FROM = { board: "knxwin.from.board", pc: "knxwin.from.pc", bus: "knxwin.from.bus" };
+const CANWIN_SAME_MS = 1000;
+
+// canMsgs folds the two sides' rows into one entry per frame on the bus.
+function canMsgs(rows) {
+  const out = [];
+  for (const r of rows.slice().sort((a, b) => a.ms - b.ms)) {
+    const key = r.id + "|" + (r.data || "");
+    let m = null;
+    for (let i = out.length - 1; i >= 0 && r.ms - out[i].ms <= CANWIN_SAME_MS; i--) {
+      if (out[i].key === key && !out[i][r.side]) { m = out[i]; break; }
+    }
+    if (!m) { m = { key, ms: r.ms, id: r.id, data: r.data || "", from: "bus", board: null, pc: null }; out.push(m); }
+    if (r.dir === "tx") { m.from = r.side; }
+    m[r.side] = r;
+  }
+  return out;
+}
+
+function canSideWord(m, side, now) {
+  const r = m[side];
+  if (r && r.dir === "tx") { return r.match === "unsent" ? { w: T("knxwin.s.unsent"), cls: "bad" } : { w: T("knxwin.s.sent"), cls: "ok" }; }
+  if (r) { return { w: T("knxwin.s.got"), cls: "ok" }; }
+  if (now - m.ms < 1500) { return { w: T("canwin.match.wait"), cls: "" }; }
+  return { w: T("knxwin.s.miss"), cls: m.from === "bus" ? "warn" : "bad" };
+}
+
+// canBusSay: are the board and the PC on one working bus?
+function canBusSay(msgs, v, now) {
+  const old = msgs.filter(m => now - m.ms >= 1500);
+  const bMiss = old.filter(m => m.from === "board" && !m.pc && m.board && m.board.match !== "unsent").length;
+  const pMiss = old.filter(m => m.from === "pc" && !m.board && m.pc && m.pc.match !== "unsent").length;
+  const both = msgs.filter(m => m.board && m.pc).length;   // received by both: no need to wait
+  if ((v.err_total || 0) > 0) { return { cls: "bad", w: T("canwin.bus.errs", { n: v.err_total }) }; }
+  if (bMiss >= 2 && bMiss >= both) { return { cls: "bad", w: T("canwin.bus.pc_miss", { n: bMiss }) }; }
+  if (pMiss >= 2 && pMiss >= both) { return { cls: "bad", w: T("canwin.bus.board_miss", { n: pMiss }) }; }
+  if (both > 0) { return { cls: "ok", w: T("canwin.bus.ok", { n: both, baud: (v.baud || 0) / 1000 }) }; }
+  return null;
+}
+
+function CanTable({ v }) {
+  const now = Date.now() - (v.began || Date.now());
+  const want = canWin.filter.toLowerCase().replace(/^0x0*/, "");
+  const keep = m => !want || m.id.toLowerCase().replace(/^0x0*/, "").startsWith(want);
+  const all = canMsgs(v.rows || []), msgs = all.filter(keep), errs = v.errs || [];
+  const pick = { all: () => true, board_tx: m => m.from === "board", pc_tx: m => m.from === "pc",
+    board_only: m => !!m.board && !m.pc, pc_only: m => !!m.pc && !m.board };
+  const counts = {};
+  for (const k of Object.keys(pick)) { counts[k] = msgs.filter(pick[k]).length; }
+  counts.err = v.err_total || 0;
+  const view = canWin.view in counts ? canWin.view : "all";
+  const tm = ms => knxTime(v.began, ms);
+  const chip = k => html`<button class=${"kwchip" + (view === k ? " on" : "") + (k === "err" ? " badc" : "")} data-cwview=${k}
+    onClick=${() => { canWin.view = k; canWinDraw(); }}>${T(CANWIN_VIEWS[k])}<span class="n">${counts[k]}</span></button>`;
+  let head = [], body = [];
+  if (view === "err") {
+    head = ["knxwin.col.time", "canwin.col.side", "canwin.col.err"];
+    body = errs.slice().reverse().map(e => html`<tr class="badr" data-cwrow="err"><td class="mono">${tm(e.ms)}</td>
+      <td>${T(CANWIN_FROM[e.side] || "knxwin.from.bus")}</td>
+      <td>${e.side === "board" ? T(CANWIN_LEC[e.lec] || "canwin.lec.7") : T("canwin.node.bells", { n: e.n || 1 })}</td></tr>`);
+  } else if (canWin.merge) {
+    const g = new Map();
+    for (const m of msgs.filter(pick[view])) {
+      const o = g.get(m.id), rb = m.board && m.board.dir === "rx" ? 1 : 0, rp = m.pc && m.pc.dir === "rx" ? 1 : 0;
+      if (o) { o.n++; o.nb += rb; o.np += rp; if (m.ms >= o.m.ms) { o.m = m; } } else { g.set(m.id, { m, n: 1, nb: rb, np: rp }); }
+    }
+    head = ["knxwin.col.last", "canwin.col.id", "canwin.col.data_last", "knxwin.col.from", "knxwin.col.count", "knxwin.col.n_board", "knxwin.col.n_pc"];
+    body = [...g.values()].sort((a, b) => b.m.ms - a.m.ms).map(({ m, n, nb, np }) => html`<tr data-cwrow="msg" data-from=${m.from}>
+      <td class="mono">${tm(m.ms)}</td><td class="mono">${m.id}</td><td class="mono">${m.data || "-"}</td><td>${T(CANWIN_FROM[m.from])}</td>
+      <td>${n}</td><td>${nb}</td><td>${np}</td></tr>`);
+  } else {
+    head = ["knxwin.col.time", "canwin.col.id", "canwin.col.data", "knxwin.col.from", "knxwin.col.board", "knxwin.col.pc", "knxwin.col.note"];
+    body = msgs.filter(pick[view]).reverse().map(m => {
+      const b = canSideWord(m, "board", now), p = canSideWord(m, "pc", now);
+      const tx = m.from === "board" ? m.board : m.from === "pc" ? m.pc : null;
+      const res = tx && CANWIN_RES[tx.match] ? T(CANWIN_RES[tx.match][m.from], { id: m.id, data: m.data || "-", got: tx.got || "-" }) : "";
+      const rcls = tx ? (tx.match === "ok" ? "ok" : tx.match && tx.match !== "wait" ? "bad" : "") : "";
+      return html`<tr data-cwrow="msg" data-from=${m.from} data-board=${m.board ? "1" : "0"} data-pc=${m.pc ? "1" : "0"} data-match=${tx ? tx.match || "" : ""}>
+        <td class="mono">${tm(m.ms)}</td><td class="mono">${m.id}</td><td class="mono">${m.data || "-"}</td><td>${T(CANWIN_FROM[m.from])}</td>
+        <td class=${b.cls} data-cwside="board">${b.w}</td><td class=${p.cls} data-cwside="pc">${p.w}</td><td class=${rcls}>${res}</td></tr>`;
+    });
+  }
+  const say = canBusSay(all, v, now);
+  return [
+    html`<div class="kwbar">${Object.keys(CANWIN_VIEWS).map(chip)}${say
+      ? html`<span class=${"kwlineq " + (say.cls === "ok" ? "ok" : "bad")} data-cwbus=${say.cls}>${Help(say.w + "\n\n" + T("canwin.bus.tip"))}</span>` : null}</div>`,
+    html`<div class="kwbar">
+      <label>${T("canwin.col.id")} <input id="cwfilter" size="9" placeholder=${T("canwin.filter")} value=${canWin.filterText || ""}
+        onInput=${e => { canWin.filterText = e.currentTarget.value; canWin.filter = canWin.filterText.trim(); canWinDraw(); }}/></label>
+      ${view === "err" ? null : html`<label><input type="checkbox" data-cwmerge="" checked=${canWin.merge}
+        onChange=${e => { canWin.merge = e.currentTarget.checked; canWinDraw(); }}/> ${T("knxwin.merge")}</label>`}
+      <span class="kwsp"></span>
+      <button id="cwpause" onClick=${() => { canWin.paused = !canWin.paused; canWinDraw(); }}>${T(canWin.paused ? "canwin.resume" : "canwin.pause")}</button>
+      <button id="cwclear" disabled=${!(canWin.st && canWin.st.running)} onClick=${() => { canWin.last = null; canWinAct({ op: "can_clear" }); }}>${T("canwin.clear")}</button>
     </div>`,
-    html`<div class="cwfoot">
-      <span class="cwtip">${T("canwin.foot")}</span>
-      <button class="stop" id="cwend" title=${T("anawin.tip.end_can")} disabled=${!run} onClick=${() => canWinAct({ op: "end" })}>${T("canwin.end")}</button>
-    </div>`,
+    html`<div class="cwlist" id="cwtable">${body.length
+      ? html`<table class="kwtbl"><thead><tr>${head.map(h => html`<th>${T(h)}</th>`)}</tr></thead><tbody id="cwrows">${body}</tbody></table>`
+      : html`<div class="cwempty">${T("canwin.none")}</div>`}</div>`,
+    v.dropped ? html`<div class="cwtip" id="cwdropped">${T("canwin.dropped", { n: v.dropped })}</div>` : null,
   ];
 }
 
@@ -214,26 +339,12 @@ function CanResult({ v, b, p }) {
   </div>`;
 }
 
-function canWinRows(v) {
-  const want = canWin.filter.toLowerCase().replace(/^0x/, "");
-  const rows = (v.rows || []).filter(r => !want || r.id.toLowerCase().replace(/^0x0*/, "").includes(want.replace(/^0*/, "")));
-  if (!rows.length) { return html`<tr><td class="cwempty" colSpan="5">${T("canwin.none")}</td></tr>`; }
-  return rows.slice().reverse().map(r => html`<tr data-cwrow=${r.side + "-" + r.dir} data-match=${r.match || ""}>
-    <td class="mono">${(r.ms / 1000).toFixed(3)}</td>
-    <td>${T(CANWIN_WAY[r.side + "-" + r.dir] || "canwin.row.pc_rx")}</td>
-    <td class="mono">${r.id}</td>
-    <td class="mono">${r.data || "-"}</td>
-    <td class=${r.match === "ok" ? "ok" : (r.match && r.match !== "wait") ? "bad" : undefined}>${
-      r.match ? T(CANWIN_MATCH[r.match] || "canwin.match.wait", { got: r.got || "-" }) : ""}</td>
-  </tr>`);
-}
-
 // The window is its own Preact window (decision 207), outside the cards.
 function canWinDraw() {
   let w = $("#canwin");
   if (!w) {
     w = document.createElement("div"); w.id = "canwin"; w.hidden = true;
-    document.addEventListener("keydown", e => { if (e.key === "Escape" && !w.hidden) { canWin.shown = false; w.hidden = true; } });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !w.hidden) { canWinClose(); } });
     document.body.appendChild(w);
   }
   // st is null before the item's first run: an empty window that says why it cannot send.
@@ -245,5 +356,8 @@ function canWinDraw() {
   w.hidden = !canWin.shown;
   if (w.hidden) { return; }
   w.dataset.running = run ? "1" : "0";
+  // Paused: the table keeps what it had, the rest follows.
+  const live = (st.live && st.live.can) || {};
+  if (!canWin.paused || !canWin.v) { canWin.v = live; }
   pvRender(html`<${CanWin} st=${st} run=${run}/>`, w);
 }

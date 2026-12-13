@@ -80,7 +80,7 @@ func (st *Stations) open(n int, sn, control string) {
 	s.STLinkSN = sn
 	s.Station = n
 	h := s.Handler()
-	ln := &lineStation{n: n, srv: s, h: h, control: control, act: make(chan string, 4), stop: make(chan struct{})}
+	ln := &lineStation{n: n, srv: s, st: st, h: h, control: control, act: make(chan string, 4), stop: make(chan struct{})}
 	ln.tile = lineTile{N: n, State: lnEmpty}
 	st.list[n] = &station{srv: s, h: h, line: ln}
 	if !st.NoLine {
@@ -122,6 +122,7 @@ func (st *Stations) Handler() http.Handler {
 	mux.HandleFunc("/api/stations/add", st.handleAdd)
 	mux.HandleFunc("/api/stations/remove", st.handleRemove)
 	mux.HandleFunc("/api/stations/set", st.handleSet)
+	mux.HandleFunc("/api/stlink/select", st.handleStlinkSelect)
 	mux.HandleFunc("/api/line", st.handleLine)
 	mux.HandleFunc("/api/line/act", st.handleLineAct)
 	mux.HandleFunc("/api/line/history", st.handleLineHistory)
@@ -340,4 +341,4 @@ func (st *Stations) handleLineAct(w http.ResponseWriter, r *http.Request) {
 }
 
 var lineActs = map[string]bool{"flash": true, "start": true, "continue": true, "restart": true, "pause": true, "resume": true,
-	"remove": true, "keepaging": true, "reage": true, "cancelage": true}
+	"remove": true, "keepaging": true, "reage": true, "cancelage": true, "redetect": true}

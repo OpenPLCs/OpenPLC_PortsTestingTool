@@ -7,6 +7,7 @@ package ptseq
 import (
 	"strconv"
 
+	"PortTool/src/ptrate"
 	"PortTool/src/ptcheck"
 	"PortTool/src/ptproto"
 	"PortTool/src/ptreport"
@@ -33,8 +34,7 @@ func setRate(att *ptreport.Attempt, name string, first, last ptproto.Frame, coun
 	if !ok0 || !ok1 || dt == 0 || b1 < b0 {
 		return
 	}
-	// bytes * 8 / ms = kbit/s
-	att.SetExtra(name, strconv.FormatUint((b1-b0)*8/dt, 10))
+	att.SetExtra(name, strconv.FormatUint(ptrate.Kbit(b1-b0, dt), 10))
 }
 
 // setSweepRates is MB/s of the sweep's writes and reads: patterns x words x 4
@@ -53,11 +53,10 @@ func setSweepRates(att *ptreport.Attempt, look ptcheck.Lookup) {
 	if !ok1 || !ok2 {
 		return
 	}
-	bytes := float64(pat * words * 4)
+	bytes := pat * words * 4
 	for _, x := range [][2]string{{RateSDRAMWr, "write_ms"}, {RateSDRAMRd, "verify_ms"}} {
 		if ms, ok := u(x[1]); ok && ms > 0 {
-			// bytes / ms / 1000 = MB/s
-			att.SetExtra(x[0], strconv.FormatFloat(bytes/float64(ms)/1000, 'f', 1, 64))
+			att.SetExtra(x[0], strconv.FormatFloat(ptrate.MB(bytes, float64(ms)), 'f', 1, 64))
 		}
 	}
 }

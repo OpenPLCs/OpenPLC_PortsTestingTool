@@ -148,13 +148,13 @@ function Header() {
     status,
     // The user guide in this page's language; German reads the English one (decision 175).
     html`<a id="guidelink" target="_blank" href=${"guide/" + (LANG === "zh" ? "zh" : "en") + ".html"}>${T("html.guide")}</a>`,
+    // R&D: a firmware that is not this package's is handled here (decision 225).
+    typeof FwHeadAction === "function" && !EMBED ? html`<${FwHeadAction}/>` : null,
     html`<span class="sp"></span>`,
     // Which limits produced the verdicts on screen; in the header because it qualifies every one.
-    html`<label id="critbox" hidden=${!st.connected} style="font-size:12.5px;display:flex;align-items:center;gap:5px">
-      <span class="sub">${T("html.criteria")}</span>
-      <select id="critplan" value=${want} onChange=${critPick}>${names.map(n => html`<option value=${n}>${n}</option>`)}</select>
-      <span id="critver" class="sub" style=${{ color: verColor }}>${ver}</span>
-    </label>`,
+    // The plan is chosen in the test template (decision 241); here only which one judges, in a "?".
+    html`<span id="critbox" hidden=${!st.connected} class=${"critq" + (st.criteriaProblem ? " bad" : verColor ? " warn" : "")}
+      data-critplan=${want}>${Help(T("html.crit_tip", { plan: want || "-", ver: ver || "-" }))}</span>`,
     // Language of this page only; logs and files stay English (decision 82).
     // German is offered before review, marked as such (decision 82, 2026-10-13).
     html`<select id="lang" title=${T("html.lang")} value=${LANG} onChange=${langPick}>${LANG_NAMES.map(([code, name]) =>

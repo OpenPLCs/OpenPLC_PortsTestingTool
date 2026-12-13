@@ -87,18 +87,18 @@
  ],
  "strings": {
   "dio.blk.out": {
-   "zh": "输出（带负载 / 翻转 / PWM）",
-   "en": "Output (under load / toggle / PWM)",
-   "en_of": "24c94850",
-   "de": "Ausgang (unter Last / Umschalten / PWM)",
-   "de_of": "24c94850"
+   "zh": "输出（输出高 / 输出低 / 翻转 / PWM）",
+   "en": "Output (high / low / toggle / PWM)",
+   "en_of": "431a4820",
+   "de": "Ausgang (High / Low / Umschalten / PWM)",
+   "de_of": "431a4820"
   },
   "dio.out_hint_live": {
-   "zh": "勾要测的路，每路选「带负载」「翻转」或「PWM」，点「输出」一起出。\n带负载：一直开着，「填的值」= 供电电压 − DO 端子电压（例：供电 20 V、端子 19.9 V 填 0.1），≤「压降上限」算过，上限清空就只记录。\n翻转：翻够次数后自己关，开→关、关→开各算 1 次（灯亮 3 次 = 6 次），「填的值」填数到几次。\nPWM：填频率和占空比（位数八路共用），用示波器看，选对不对；改了值失去焦点就跟着变。\n没填的路不判；点「停止输出」或「全部停止」时八路全关，勾了的路记结果。",
-   "en": "Tick the channels, pick 'Under load', 'Toggle' or 'PWM' for each and press 'Output': all run at once.\nUnder load: stays on; 'Typed value' = supply voltage − DO terminal voltage (supply 20 V, terminal 19.9 V: type 0.1). It passes when ≤ 'Drop limit'; an empty limit only records.\nToggle: turns off after the set number of toggles; each on→off or off→on counts 1 (lit 3 times = 6); type how many you counted.\nPWM: give a frequency and duty (resolution shared by all eight), look on the scope and pick right or wrong; a changed value follows once you leave the box.\nA blank channel is not judged; 'Stop output' or 'Stop all' turns all eight off and records the ticked channels.",
-   "en_of": "8be325f3",
-   "de": "Kanäle ankreuzen, je Kanal „Unter Last“, „Umschalten“ oder „PWM“ wählen und „Ausgeben“ drücken: alles läuft gleichzeitig.\nUnter Last: bleibt an; „Eingetragener Wert“ = Versorgungsspannung − DO-Klemmenspannung (Versorgung 20 V, Klemme 19,9 V: 0,1 eintragen). Bestanden bei ≤ „Spannungsabfall-Grenze“; leere Grenze zeichnet nur auf.\nUmschalten: schaltet nach der eingestellten Zahl von Wechseln ab; jedes an→aus oder aus→an zählt 1 (3-mal an = 6); die gezählte Zahl eintragen.\nPWM: Frequenz und Tastgrad eintragen (Auflösung für alle acht gemeinsam), am Oszilloskop ansehen und richtig oder falsch wählen; ein geänderter Wert folgt beim Verlassen des Felds.\nLeere Kanäle werden nicht bewertet; „Ausgabe stoppen“ oder „Alle stoppen“ schaltet alle acht ab und speichert die angekreuzten Kanäle.",
-   "de_of": "8be325f3"
+   "zh": "勾要测的路，每路选「输出高」「输出低」「翻转」或「PWM」，点「输出」一起出。\n输出高：一直输出，用表量 DO 端子电压填进「实测值」；供电电压 − 实测值 ≤「压降上限」算符合（上限清空就只记录）。\n输出低：这一路关着，量端子电压填进「实测值」，≤ 1 V 算符合。\n翻转：翻够次数后自己关，开→关、关→开各算 1 次（灯亮 3 次 = 6 次），「实测值」填数到几次。\nPWM：填频率和占空比（位数八路共用），用示波器看，「实测值」里选对不对。\n实测值没填的路不判；点「停止输出」时八路全关，填了实测值的路记结果。",
+   "en": "Tick the outputs to test, pick 输出高, 输出低, 翻转 or PWM for each, press 输出.\n输出高: stays on; measure the DO terminal and enter it under 实测值; supply − measured up to the drop limit meets it (an empty limit only records).\n输出低: the output is off; measure its terminal under 实测值; up to 1 V meets it.\n翻转: stops by itself after the count; on→off and off→on each count 1 (3 flashes = 6); enter the count.\nPWM: set frequency and duty (resolution shared), look with a scope, pick right or wrong.\nRows without a 实测值 are not judged; 停止输出 turns all eight off and records the rows with one.",
+   "en_of": "5ce002f9",
+   "de": "Zu prüfende Ausgänge ankreuzen, je 输出高, 输出低, 翻转 oder PWM wählen, 输出 drücken.\n输出高: bleibt an; DO-Klemme messen, unter 实测值 eintragen; Versorgung − Messwert bis zur Grenze erfüllt (leere Grenze nur Aufzeichnung).\n输出低: Ausgang aus; Klemme messen; bis 1 V erfüllt.\n翻转: stoppt nach der Anzahl; Ein→Aus und Aus→Ein je 1 (3 Blinken = 6); Anzahl eintragen.\nPWM: Frequenz und Tastgrad setzen, mit Oszilloskop prüfen, richtig oder falsch wählen.\nZeilen ohne 实测值 werden nicht beurteilt; 停止输出 schaltet alle acht ab und hält die Zeilen mit Wert fest.",
+   "de_of": "5ce002f9"
   },
   "ana.col.conv": {
    "zh": "换算（标称 / 按 k、b）",
@@ -129,11 +129,11 @@
    "de_of": "01518d43"
   },
   "dio.col.std_judge": {
-   "zh": "标准值 / 判据",
-   "en": "Standard / check",
-   "en_of": "2f969913",
-   "de": "Standard / Prüfung",
-   "de_of": "2f969913"
+   "zh": "实测值",
+   "en": "Measured",
+   "en_of": "27352490",
+   "de": "Gemessen",
+   "de_of": "27352490"
   },
   "ana.col.err_before": {
    "zh": "修正前误差",
@@ -297,11 +297,11 @@
    "de_of": "34dcabb5"
   },
   "field.bps": {
-   "zh": "速率（位/秒）",
-   "en": "Speed (bit/s)",
-   "en_of": "50db44d1",
-   "de": "Geschwindigkeit (Bit/s)",
-   "de_of": "50db44d1"
+   "zh": "位速率（bit/s）",
+   "en": "Bit rate (bit/s)",
+   "en_of": "eaf4ed5a",
+   "de": "Bitrate (bit/s)",
+   "de_of": "eaf4ed5a"
   },
   "field.bus": {
    "zh": "总线",
@@ -626,11 +626,11 @@
    "de_of": "16b3d604"
   },
   "field.kbps": {
-   "zh": "速率（千位/秒）",
-   "en": "Speed (kbit/s)",
-   "en_of": "62b56af3",
-   "de": "Geschwindigkeit (kBit/s)",
-   "de_of": "62b56af3"
+   "zh": "收发合计速率",
+   "en": "Combined rate (in + out)",
+   "en_of": "a644edbf",
+   "de": "Gesamtrate (Empfang + Senden)",
+   "de_of": "a644edbf"
   },
   "field.lec": {
    "zh": "最后一次错误码",
@@ -801,11 +801,11 @@
    "de_of": "fe81adb0"
   },
   "field.read_bps": {
-   "zh": "读卡速率（字节/秒）",
-   "en": "Card read speed (bytes/s)",
-   "en_of": "cbfd6734",
-   "de": "Lesegeschwindigkeit der Karte (Byte/s)",
-   "de_of": "cbfd6734"
+   "zh": "读卡速率",
+   "en": "Card read rate",
+   "en_of": "716c68b1",
+   "de": "Leserate der Karte",
+   "de_of": "716c68b1"
   },
   "field.read_ms": {
    "zh": "读用时（毫秒）",
@@ -906,11 +906,11 @@
    "de_of": "6c79ed61"
   },
   "field.speed": {
-   "zh": "速率（Mbit/s）",
-   "en": "Speed (Mbit/s)",
-   "en_of": "d70ea539",
-   "de": "Geschwindigkeit (MBit/s)",
-   "de_of": "d70ea539"
+   "zh": "链路速率（Mbit/s）",
+   "en": "Link speed (Mbit/s)",
+   "en_of": "0e9b851b",
+   "de": "Verbindungsgeschwindigkeit (Mbit/s)",
+   "de_of": "0e9b851b"
   },
   "field.state": {
    "zh": "状态",
@@ -1032,11 +1032,11 @@
    "de_of": "250c657d"
   },
   "field.write_bps": {
-   "zh": "写卡速率（字节/秒）",
-   "en": "Card write speed (bytes/s)",
-   "en_of": "57cf80b3",
-   "de": "Schreibgeschwindigkeit der Karte (Byte/s)",
-   "de_of": "57cf80b3"
+   "zh": "写卡速率",
+   "en": "Card write rate",
+   "en_of": "dc6dd72a",
+   "de": "Schreibrate der Karte",
+   "de_of": "dc6dd72a"
   },
   "field.write_ms": {
    "zh": "写用时（毫秒）",
@@ -1492,13 +1492,6 @@
    "en_of": "84fcd70d",
    "de": "Leeren",
    "de_of": "84fcd70d"
-  },
-  "html.criteria": {
-   "zh": "判据",
-   "en": "Criteria",
-   "en_of": "e18ed4da",
-   "de": "Kriterien",
-   "de_of": "e18ed4da"
   },
   "html.guide": {
    "zh": "使用说明",
@@ -2502,11 +2495,18 @@
    "de_of": "a737f0cc"
   },
   "shell.kind.repeat": {
-   "zh": "按时长跑（时长在右边选）",
-   "en": "Run for a duration (pick it on the right)",
-   "en_of": "85547cf8",
-   "de": "Über eine Dauer laufen (rechts wählen)",
-   "de_of": "85547cf8"
+   "zh": "按时长跑",
+   "en": "Run for a duration",
+   "en_of": "6d7e532d",
+   "de": "Über eine Dauer laufen",
+   "de_of": "6d7e532d"
+  },
+  "shell.kind.repeat_help": {
+   "zh": "时长在右边选",
+   "en": "Pick the duration on the right",
+   "en_of": "e60e28f2",
+   "de": "Die Dauer rechts wählen",
+   "de_of": "e60e28f2"
   },
   "ana.load_with_repeat": {
    "zh": "这一行跟着「按时长跑」那组跑：测试点之后两路一直按各自填的值输出，直到时长结束",
@@ -2599,6 +2599,20 @@
    "de": "Log",
    "de_of": "4de50894"
   },
+  "html.log_fold": {
+   "zh": "收起",
+   "en": "Fold",
+   "en_of": "5d581564",
+   "de": "Einklappen",
+   "de_of": "5d581564"
+  },
+  "html.log_open": {
+   "zh": "展开日志",
+   "en": "Open the log",
+   "en_of": "a59a6c71",
+   "de": "Protokoll aufklappen",
+   "de_of": "a59a6c71"
+  },
   "html.meterok": {
    "zh": "记下",
    "en": "Record",
@@ -2647,13 +2661,6 @@
    "en_of": "1214d633",
    "de": "Senden",
    "de_of": "1214d633"
-  },
-  "html.step1": {
-   "zh": "第一步：连接控制口（RS232 串口）",
-   "en": "Step 1: connect the control port (RS232 serial port)",
-   "en_of": "27fdc833",
-   "de": "Schritt 1: Steuerport verbinden (serielle RS232-Schnittstelle)",
-   "de_of": "27fdc833"
   },
   "html.title": {
    "zh": "端口测试工装",
@@ -2775,18 +2782,18 @@
    "de_of": "107e45e5"
   },
   "param.val": {
-   "zh": "发送值（0、1 或「翻转」：0、1 轮流发）",
-   "en": "Value to send (0, 1 or 'Toggle': 0 and 1 in turn)",
-   "en_of": "b1e12851",
-   "de": "Sendewert (0, 1 oder „Umschalten“: abwechselnd 0 und 1)",
-   "de_of": "b1e12851"
+   "zh": "发送值",
+   "en": "Value sent",
+   "en_of": "d48caba5",
+   "de": "Sendewert",
+   "de_of": "d48caba5"
   },
   "param.wait": {
-   "zh": "写入后放多久再读回（毫秒）",
-   "en": "Wait after writing before reading back (ms)",
-   "en_of": "ae122d44",
-   "de": "Wartezeit zwischen Schreiben und Zurücklesen (ms)",
-   "de_of": "ae122d44"
+   "zh": "写入后多久验证（毫秒）",
+   "en": "Verify how long after writing (ms)",
+   "en_of": "f42c89c9",
+   "de": "Prüfen wie lange nach dem Schreiben (ms)",
+   "de_of": "f42c89c9"
   },
   "param_help.aout.mv": {
    "zh": "要这一路输出多少毫伏",
@@ -2999,11 +3006,11 @@
    "de_of": "ab1064c6"
   },
   "ui.checkCN.2": {
-   "zh": "{f} 要在 {min}–{max}{unit} 之间",
-   "en": "{f} must be within {min}–{max}{unit}",
-   "en_of": "bfa06abc",
-   "de": "{f} muss zwischen {min} und {max}{unit} liegen",
-   "de_of": "bfa06abc"
+   "zh": "{f} {min}–{max}{unit}",
+   "en": "{f} {min}–{max}{unit}",
+   "en_of": "aee91167",
+   "de": "{f} {min}–{max}{unit}",
+   "de_of": "aee91167"
   },
   "ui.checkCN.3": {
    "zh": "{f} ≥ {min}{unit}",
@@ -3020,11 +3027,11 @@
    "de_of": "e2ff53f7"
   },
   "ui.checkCN.5": {
-   "zh": "{f} 必须一次都没有",
-   "en": "{f} must never occur",
-   "en_of": "2b4618d7",
-   "de": "{f} darf nie vorkommen",
-   "de_of": "2b4618d7"
+   "zh": "{f} == 0",
+   "en": "{f} == 0",
+   "en_of": "da1cadbd",
+   "de": "{f} == 0",
+   "de_of": "da1cadbd"
   },
   "ui.failCN.1": {
    "zh": "{what}，可是板子这一帧里根本没有{field}这个读数",
@@ -3629,11 +3636,11 @@
    "de_of": "164f8401"
   },
   "go.calburn.bad_image": {
-   "zh": "本地的校准值镜像不对，没发给板子：{detail}。在「存到本地」重存一次会重新生成：{image}",
+   "zh": "本地的校准值镜像不对，没发给板子：{detail}。在「暂存」重存一次会重新生成：{image}",
    "en": "The local calibration image is not valid and was not sent to the board: {detail}. Saving locally again regenerates it: {image}",
-   "en_of": "675d37ca",
+   "en_of": "95fc777a",
    "de": "Das lokale Kalibrierabbild ist ungültig und wurde nicht an die Platine geschickt: {detail}. Erneutes „Lokal speichern“ erzeugt es neu: {image}",
-   "de_of": "675d37ca"
+   "de_of": "95fc777a"
   },
   "go.calburn.readback_bad": {
    "zh": "板子说写好了，可读回来不是这块板的校准值；再烧一次，还不行就是板子的 flash 有问题",
@@ -3734,39 +3741,116 @@
    "de_of": "784ef0b4"
   },
   "field.peer_kbps": {
-   "zh": "速率（千位/秒）",
-   "en": "Rate (kbit/s)",
-   "en_of": "62b56af3",
-   "de": "Rate (kbit/s)",
-   "de_of": "62b56af3"
+   "zh": "回送速率",
+   "en": "Echo rate",
+   "en_of": "ef1e4da7",
+   "de": "Echo-Rate",
+   "de_of": "ef1e4da7"
   },
   "field.down_kbps": {
-   "zh": "下载速率：电脑 → 板子（千位/秒）",
-   "en": "Download speed: PC → board (kbit/s)",
-   "en_of": "5197223c",
-   "de": "Download-Geschwindigkeit: PC → Platine (kBit/s)",
-   "de_of": "5197223c"
+   "zh": "下载速率：电脑 → 板子",
+   "en": "Download rate: PC → board",
+   "en_of": "33302122",
+   "de": "Download-Rate: PC → Platine",
+   "de_of": "33302122"
   },
   "field.up_kbps": {
-   "zh": "上传速率：板子 → 电脑（千位/秒）",
-   "en": "Upload speed: board → PC (kbit/s)",
-   "en_of": "db342990",
-   "de": "Upload-Geschwindigkeit: Platine → PC (kBit/s)",
-   "de_of": "db342990"
+   "zh": "上传速率：板子 → 电脑",
+   "en": "Upload rate: board → PC",
+   "en_of": "7bab4675",
+   "de": "Upload-Rate: Platine → PC",
+   "de_of": "7bab4675"
   },
   "field.write_mbps": {
-   "zh": "写速率（MB/秒）",
-   "en": "Write speed (MB/s)",
-   "en_of": "72770584",
-   "de": "Schreibgeschwindigkeit (MB/s)",
-   "de_of": "72770584"
+   "zh": "写速率",
+   "en": "Write rate",
+   "en_of": "ab89b255",
+   "de": "Schreibrate",
+   "de_of": "ab89b255"
   },
   "field.read_mbps": {
-   "zh": "读速率（MB/秒）",
-   "en": "Read speed (MB/s)",
-   "en_of": "2d1dc567",
-   "de": "Lesegeschwindigkeit (MB/s)",
-   "de_of": "2d1dc567"
+   "zh": "读速率",
+   "en": "Read rate",
+   "en_of": "934571f2",
+   "de": "Leserate",
+   "de_of": "934571f2"
+  },
+  "sdf.put.rate": {
+   "zh": "经{via}，平均 {rate}",
+   "en": "Over {via}, {rate} on average",
+   "en_of": "552ac347",
+   "de": "Über {via}, im Mittel {rate}",
+   "de_of": "552ac347"
+  },
+  "rate.hint.kbps": {
+   "zh": "板子固件报的：最近一个上报周期里，收和发两个方向的字节加在一起算的速率，每个周期都会上下跳。回送时两个方向同时在跑，所以约是回送速率的两倍。",
+   "en": "Reported by the board's firmware: bytes received and sent added together over its last reporting period, so it moves from one period to the next. During the echo both directions run at once, so it is about twice the echo rate.",
+   "en_of": "cde5dca3",
+   "de": "Von der Firmware der Platine gemeldet: empfangene und gesendete Bytes zusammen über ihre letzte Meldeperiode, daher schwankt sie von Periode zu Periode. Beim Echo laufen beide Richtungen gleichzeitig, daher etwa das Doppelte der Echo-Rate.",
+   "de_of": "cde5dca3"
+  },
+  "rate.hint.down_kbps": {
+   "zh": "电脑尽力往板子灌数据，板子只收不回。按板子自己数到的收到字节数除以时间算，电脑发了但没到板子的不算。",
+   "en": "The PC pushes data at the board as fast as it can; the board only receives. Worked out from the bytes the board itself counted as received over the time; what the PC sent but never arrived does not count.",
+   "en_of": "7c062c99",
+   "de": "Der PC schickt so schnell er kann Daten an die Platine, die nur empfängt. Berechnet aus den Bytes, die die Platine selbst als empfangen zählt, geteilt durch die Zeit; was der PC sendete, aber nicht ankam, zählt nicht.",
+   "de_of": "7c062c99"
+  },
+  "rate.hint.up_kbps": {
+   "zh": "板子尽力往电脑发数据，电脑只收。按板子自己数到的发出字节数除以时间算。",
+   "en": "The board pushes data at the PC as fast as it can; the PC only receives. Worked out from the bytes the board itself counted as sent over the time.",
+   "en_of": "b3a73a19",
+   "de": "Die Platine schickt so schnell sie kann Daten an den PC, der nur empfängt. Berechnet aus den Bytes, die die Platine selbst als gesendet zählt, geteilt durch die Zeit.",
+   "de_of": "b3a73a19"
+  },
+  "rate.hint.peer_kbps": {
+   "zh": "满速率回送：电脑发带序号的包，板子原样送回，按电脑收回的字节数除以时间算。两个方向挤在同一条线上，所以通常比单方向的下载、上传都低。",
+   "en": "Full-speed echo: the PC sends numbered packets and the board sends them back unchanged; worked out from the bytes the PC got back over the time. Both directions share one line, so it is usually lower than the one-way download and upload.",
+   "en_of": "86443f46",
+   "de": "Echo mit voller Geschwindigkeit: Der PC sendet nummerierte Pakete, die Platine schickt sie unverändert zurück; berechnet aus den Bytes, die der PC zurückbekam, geteilt durch die Zeit. Beide Richtungen teilen sich eine Leitung, daher meist niedriger als Download und Upload einzeln.",
+   "de_of": "86443f46"
+  },
+  "rate.hint.write_mbps": {
+   "zh": "SDRAM 整片扫描时，板子把全部图案写进内存的平均速率。",
+   "en": "The average rate at which the board writes all patterns into the SDRAM during the full sweep.",
+   "en_of": "81e0fb28",
+   "de": "Die mittlere Rate, mit der die Platine beim vollständigen Durchlauf alle Muster in den SDRAM schreibt.",
+   "de_of": "81e0fb28"
+  },
+  "rate.hint.read_mbps": {
+   "zh": "SDRAM 整片扫描时，板子读回并比对全部图案的平均速率。",
+   "en": "The average rate at which the board reads back and compares all patterns during the full SDRAM sweep.",
+   "en_of": "ace72b88",
+   "de": "Die mittlere Rate, mit der die Platine beim vollständigen SDRAM-Durchlauf alle Muster zurückliest und vergleicht.",
+   "de_of": "ace72b88"
+  },
+  "rate.hint.write_bps": {
+   "zh": "SD 卡测试时，板子写测试文件的平均速率。",
+   "en": "The average rate at which the board writes the test file during the SD card test.",
+   "en_of": "fd59e056",
+   "de": "Die mittlere Rate, mit der die Platine beim SD-Kartentest die Testdatei schreibt.",
+   "de_of": "fd59e056"
+  },
+  "rate.hint.read_bps": {
+   "zh": "SD 卡测试时，板子读回测试文件的平均速率。",
+   "en": "The average rate at which the board reads the test file back during the SD card test.",
+   "en_of": "4e9176bb",
+   "de": "Die mittlere Rate, mit der die Platine beim SD-Kartentest die Testdatei zurückliest.",
+   "de_of": "4e9176bb"
+  },
+  "rate.hint.speed": {
+   "zh": "网口芯片（PHY）和对端协商出来的线路速率，是网线能跑的上限，不是实际传了多少数据。按字节算，1 Mbit/s 约 0.12 MB/s。",
+   "en": "The line rate the Ethernet chip (PHY) negotiated with the other end: the most the cable can carry, not how much data actually went over it. In bytes, 1 Mbit/s is about 0.12 MB/s.",
+   "en_of": "07d91fb6",
+   "de": "Die Leitungsrate, die der Ethernet-Chip (PHY) mit der Gegenseite ausgehandelt hat: das Maximum der Leitung, nicht die tatsächlich übertragene Datenmenge. In Bytes ist 1 Mbit/s etwa 0,12 MB/s.",
+   "de_of": "07d91fb6"
+  },
+  "rate.hint.bps": {
+   "zh": "这条线路设定的位速率，是配置值，不是测出来的传输速率。",
+   "en": "The bit rate this line is set to: a setting, not a measured transfer rate.",
+   "en_of": "eebc1b89",
+   "de": "Die eingestellte Bitrate dieser Leitung: ein Einstellwert, keine gemessene Übertragungsrate.",
+   "de_of": "eebc1b89"
   },
   "field.peer_rtt_min_us": {
    "zh": "往返最短（微秒）",
@@ -4245,18 +4329,18 @@
    "de_of": "0956b2b1"
   },
   "lib.item.din.quad.goal": {
-   "zh": "确认 DI 能正确数编码器脉冲、不漏步。",
-   "en": "Check that the DIs count encoder pulses correctly without missing steps.",
-   "en_of": "2f9c1ea8",
-   "de": "Prüfen, dass die DI Drehgeberimpulse richtig und ohne Schrittverlust zählen.",
-   "de_of": "2f9c1ea8"
+   "zh": "研发用：检查 DI 能否跟上快速电平变化、不漏步（板子固件用软件把相邻两路当编码器 A / B 相来数）。",
+   "en": "R&D: check the DIs follow fast level changes without missing a step (the firmware counts two neighbouring DIs as encoder A / B phases in software).",
+   "en_of": "92cd38f0",
+   "de": "F&E: prüfen, dass die DIs schnellen Wechseln ohne Auslassung folgen (die Firmware zählt zwei benachbarte DIs als Drehgeber-A / B in Software).",
+   "de_of": "92cd38f0"
   },
   "lib.item.din.quad.how": {
-   "zh": "把 8 路当成 4 组编码器接上：DI1、DI2 是第 1 组，DI3、DI4 是第 2 组，依此类推\n点「开始」后送脉冲，卡片实时显示每组数到几、漏了几步\n送完把自己送了几步填进卡片，面板拿来比",
-   "en": "Wire the 8 inputs as 4 encoders: DI1 and DI2 are encoder 1, DI3 and DI4 encoder 2, and so on\nPress “Start” and send pulses; the card shows live what each encoder counted and how many steps it missed\nWhen done, enter how many steps you sent; the panel compares",
-   "en_of": "2c492aec",
-   "de": "Die 8 Eingänge als 4 Drehgeber anschließen: DI1 und DI2 sind Geber 1, DI3 und DI4 Geber 2 usw.\n„Start“ drücken und Impulse geben; die Karte zeigt laufend den Zählerstand jedes Gebers und verlorene Schritte\nDanach eintragen, wie viele Schritte gegeben wurden; das Panel vergleicht",
-   "de_of": "2c492aec"
+   "zh": "勾要测的组，给这两路接编码器或交替送脉冲\nA 或 B 变一次算 1 步，一个完整脉冲 = 4 步\n把送了几步填进「预期步数」，等于板子数到的、漏步为 0 就符合",
+   "en": "Tick the groups, wire an encoder or alternating pulses to the pair\nEach change of A or B is 1 step; one full pulse is 4 steps\nEnter the steps sent under 预期步数; equal to the board's count with 0 missed meets it",
+   "en_of": "838f46ef",
+   "de": "Gruppen ankreuzen, Drehgeber oder abwechselnde Impulse anschließen\nJeder Wechsel von A oder B 1 Schritt; ein Impuls 4 Schritte\nGesendete Schritte unter 预期步数 eintragen; gleich dem Zählerstand und 0 verpasst erfüllt es",
+   "de_of": "838f46ef"
   },
   "lib.item.ain.read1.name": {
    "zh": "AI1 读数",
@@ -4615,40 +4699,19 @@
    "de": "Einen KNX-Bus mit Spannung anschließen\n„Start“ drücken; die Platine sendet in jedem Zyklus ein Zeichen auf den Bus und liest es zum Vergleich zurück",
    "de_of": "5d8f6a94"
   },
-  "lib.item.knx.frames.name": {
-   "zh": "收发整帧",
-   "en": "Send and receive whole telegrams",
-   "en_of": "57b1d87a",
-   "de": "Ganze Telegramme senden und empfangen",
-   "de_of": "57b1d87a"
-  },
-  "lib.item.knx.frames.goal": {
-   "zh": "确认板子能在 KNX 总线上收发完整报文、校验正确。",
-   "en": "Check that the board sends and receives whole KNX telegrams with correct checksums.",
-   "en_of": "d28aab51",
-   "de": "Prüfen, dass die Platine ganze KNX-Telegramme mit richtiger Prüfsumme sendet und empfängt.",
-   "de_of": "d28aab51"
-  },
-  "lib.item.knx.frames.how": {
-   "zh": "接上有电的 KNX 总线\n需要时改组地址（默认 31/7/255；填 none 就只听不发）\n点「开始」，开 60 秒：每个周期往组地址发一条写值报文\n卡片列出收发的报文，并统计收到的完整报文和其中校验错的",
-   "en": "Connect a powered KNX bus\nIf needed, change the group address (31/7/255 by default; none only listens)\nPress “Start”; it runs 60 s, sending a write telegram to the group address each cycle\nThe card lists the telegrams sent and received and counts whole telegrams and those with a bad checksum",
-   "en_of": "97f31cc9",
-   "de": "Einen KNX-Bus mit Spannung anschließen\nBei Bedarf die Gruppenadresse ändern (Vorgabe 31/7/255; none hört nur zu)\n„Start“ drücken; es läuft 60 s und sendet in jedem Zyklus ein Schreibtelegramm an die Gruppenadresse\nDie Karte listet gesendete und empfangene Telegramme und zählt ganze Telegramme und solche mit falscher Prüfsumme",
-   "de_of": "97f31cc9"
-  },
   "lib.item.dout.load.name": {
-   "zh": "带负载输出",
-   "en": "Output under load",
-   "en_of": "1cb84f78",
-   "de": "Ausgang unter Last",
-   "de_of": "1cb84f78"
+   "zh": "输出高 / 低",
+   "en": "Output high / low",
+   "en_of": "828b9104",
+   "de": "High / Low ausgeben",
+   "de_of": "828b9104"
   },
   "lib.item.dout.load.goal": {
-   "zh": "确认 DO 每一路接上负载都能输出 24 V，路与路之间不串。",
-   "en": "Check that each DO drives 24 V into a load and channels do not affect each other.",
-   "en_of": "9e593be4",
-   "de": "Prüfen, dass jeder DO 24 V in eine Last treibt und sich die Kanäle nicht gegenseitig beeinflussen.",
-   "de_of": "9e593be4"
+   "zh": "确认 DO 每一路接上负载都能输出高（24 V），路与路之间不串。",
+   "en": "Check every DO can output high (24 V) into a load, with no crosstalk between outputs.",
+   "en_of": "f840aa06",
+   "de": "Prüfen, dass jeder DO unter Last High (24 V) ausgibt, ohne Übersprechen.",
+   "de_of": "f840aa06"
   },
   "lib.item.dout.load.how": {
    "zh": "选中的几路接上负载\n逐路只开一路到 24 V，最后全关\n只有开着的那一路是高才算过",
@@ -4728,18 +4791,18 @@
    "de_of": "b60c777f"
   },
   "lib.item.temp.read.goal": {
-   "zh": "确认板上两个温度传感器能读出温度。",
-   "en": "Check that the board's two temperature sensors read.",
-   "en_of": "3fd668d4",
-   "de": "Prüfen, dass die zwei Temperatursensoren der Platine Werte liefern.",
-   "de_of": "3fd668d4"
+   "zh": "确认板上两个 LM50 温度传感器都能读出合理的温度：温度1 是 U1，在短路保护电路旁；温度2 是 U2，在高边开关（DO）旁。顺带确认 ADC 的参考电压正常。",
+   "en": "Check both LM50 temperature sensors on the board read a sensible temperature: temperature 1 is U1, beside the short-circuit protection; temperature 2 is U2, beside the high-side switches (DO). Also checks the ADC reference.",
+   "en_of": "d83f735c",
+   "de": "Prüft, dass beide LM50-Temperatursensoren sinnvolle Werte liefern: Temperatur 1 ist U1 neben dem Kurzschlussschutz, Temperatur 2 ist U2 neben den High-Side-Schaltern (DO). Prüft nebenbei die ADC-Referenz.",
+   "de_of": "d83f735c"
   },
   "lib.item.temp.read.how": {
-   "zh": "点「开始」\n面板读短路保护处、高边开关处两个温度传感器",
-   "en": "Press “Start”\nThe panel reads the two sensors: at the short-circuit protection and at the high-side switch",
-   "en_of": "798f1913",
-   "de": "„Start“ drücken\nDas Panel liest die zwei Sensoren: am Kurzschlussschutz und am High-Side-Schalter",
-   "de_of": "798f1913"
+   "zh": "点「开始」，板子读两路传感器\n• 采样正常 == 1：这次读数有效（ADC 正常、参考电压在范围内），是 0 时下面的数都不算\n• 参考电压 VDDA 2400–2600 mV：ADC 换算用的参照电压，正常约 2500 mV；它不对，温度也不准\n• 温度1 / 温度2（°C）：由传感器输出电压换算，温度 = (电压 − 500 mV) ÷ 10 mV/°C；室温下应在 0–60 °C，两路一般相差几度以内\n• 测得的数值里的 763/263 这种写法是板子的原始回复：斜杠前是传感器输出电压 763 mV，斜杠后是温度 × 10，即 26.3 °C（(763 − 500) ÷ 10 = 26.3）",
+   "en": "Press 开始; the board reads both sensors\n• 采样正常 == 1: this reading is valid (ADC working, reference in range); with 0 nothing below counts\n• VDDA 2400–2600 mV: the reference the ADC converts against, normally about 2500 mV; if it is off, so are the temperatures\n• Temperature 1 / 2 (°C): from the sensor voltage, T = (V − 500 mV) ÷ 10 mV/°C; at room temperature 0–60 °C, the two usually within a few degrees\n• A reading like 763/263 is the board's raw reply: before the slash the sensor voltage 763 mV, after it the temperature × 10, i.e. 26.3 °C ((763 − 500) ÷ 10 = 26.3)",
+   "en_of": "e364bda9",
+   "de": "开始 drücken; die Platine liest beide Sensoren\n• 采样正常 == 1: Messung gültig; bei 0 zählt nichts darunter\n• VDDA 2400–2600 mV: Referenz des ADC, normal etwa 2500 mV\n• Temperatur 1 / 2 (°C): T = (U − 500 mV) ÷ 10 mV/°C; bei Raumtemperatur 0–60 °C\n• Ein Wert wie 763/263 ist die Rohantwort: vor dem Schrägstrich 763 mV, danach Temperatur × 10, also 26,3 °C ((763 − 500) ÷ 10 = 26,3)",
+   "de_of": "e364bda9"
   },
   "shell.ports": {
    "zh": "端口",
@@ -4965,13 +5028,6 @@
    "de": "Mit der Referenzplatine als Gegenstelle: sie führt gleichzeitig ihre Hälfte aus; zuerst im Verbindungsbereich verbinden",
    "de_of": "5e2b4df8"
   },
-  "conn.title": {
-   "zh": "第二步：连接其余端口",
-   "en": "Step 2: connect the other ports",
-   "en_of": "95379f5d",
-   "de": "Schritt 2: die weiteren Ports verbinden",
-   "de_of": "95379f5d"
-  },
   "conn.usb": {
    "zh": "板子 USB",
    "en": "Board USB",
@@ -5078,11 +5134,32 @@
    "de_of": "47b9c89d"
   },
   "conn.stlink_d": {
-   "zh": "烧录、写校准值、恢复出厂用；这里只查有没有插上",
-   "en": "For flashing, writing calibration and factory reset; this row only checks whether one is plugged in",
-   "en_of": "f033d199",
-   "de": "Zum Flashen, Schreiben der Kalibrierung und Werksreset; diese Zeile prüft nur, ob einer eingesteckt ist",
-   "de_of": "f033d199"
+   "zh": "烧录、写校准值、恢复出厂用；每个 ST-Link 一行，写着它接着的板子（芯片 UID 后 8 位，不复位地读）",
+   "en": "For flashing, writing calibration and factory reset; one line per ST-Link with the board it is wired to (last 8 of the chip UID, read without a reset)",
+   "en_of": "29d26dd0",
+   "de": "Zum Flashen, Kalibrierwerte-Schreiben und Werksreset; eine Zeile je ST-Link mit der Platine dahinter (letzte 8 Stellen der Chip-UID, ohne Reset gelesen)",
+   "de_of": "29d26dd0"
+  },
+  "conn.stlink_board": {
+   "zh": "板子 {uid}",
+   "en": "Board {uid}",
+   "en_of": "c20ee509",
+   "de": "Platine {uid}",
+   "de_of": "c20ee509"
+  },
+  "conn.stlink_no_target": {
+   "zh": "没读到板子",
+   "en": "No board read",
+   "en_of": "83dc1169",
+   "de": "Keine Platine gelesen",
+   "de_of": "83dc1169"
+  },
+  "conn.stlink_no_target_d": {
+   "zh": "这个 ST-Link 后面没读到芯片：没接板子、板子没上电，或者别的程序（CubeIDE、CubeProgrammer）正占着它。",
+   "en": "No chip answered behind this ST-Link: no board wired, the board is not powered, or another program (CubeIDE, CubeProgrammer) holds it.",
+   "en_of": "aa831bfe",
+   "de": "Hinter diesem ST-Link hat kein Chip geantwortet: keine Platine angeschlossen, Platine ohne Strom, oder ein anderes Programm (CubeIDE, CubeProgrammer) belegt ihn.",
+   "de_of": "aa831bfe"
   },
   "conn.stlink_checking": {
    "zh": "正在查…",
@@ -5090,20 +5167,6 @@
    "en_of": "55691884",
    "de": "Wird geprüft…",
    "de_of": "55691884"
-  },
-  "conn.stlink_in": {
-   "zh": "已插上",
-   "en": "Plugged in",
-   "en_of": "5fec8458",
-   "de": "Eingesteckt",
-   "de_of": "5fec8458"
-  },
-  "conn.stlink_none": {
-   "zh": "没插 ST-Link",
-   "en": "No ST-Link plugged in",
-   "en_of": "63b78120",
-   "de": "Kein ST-Link eingesteckt",
-   "de_of": "63b78120"
   },
   "conn.retry": {
    "zh": "重试",
@@ -5666,11 +5729,11 @@
    "de_of": "66dd3217"
   },
   "lib.reason.not_calibrated": {
-   "zh": "这一路板上没有可用的校准值，不判。先在研发测试里校准、存到本地、烧进板子。",
+   "zh": "这一路板上没有可用的校准值，不判。先在研发测试里校准、暂存、烧进板子。",
    "en": "This channel has no usable calibration on the board, so nothing is judged. Calibrate it in the R&D test, save it locally and burn it into the board first.",
-   "en_of": "aa3cab8c",
+   "en_of": "7d3a01a1",
    "de": "Dieser Kanal hat keine brauchbare Kalibrierung auf der Platine, daher wird nichts bewertet. Erst im F&E-Test kalibrieren, lokal speichern und in die Platine schreiben.",
-   "de_of": "aa3cab8c"
+   "de_of": "7d3a01a1"
   },
   "lib.reason.calibration": {
    "zh": "校准项在研发测试里由页面走查，这里不跑。",
@@ -5967,11 +6030,11 @@
    "de_of": "52d22f90"
   },
   "ana.not_calibrated_run": {
-   "zh": "没校准，不判：{why}。先到研发测试的这一路校准、存到本地、烧进板子",
+   "zh": "没校准，不判：{why}。先到研发测试的这一路校准、暂存、烧进板子",
    "en": "Not calibrated, so not judged: {why}. Calibrate this channel in R&D test, save locally and burn it into the board first",
-   "en_of": "101edf46",
+   "en_of": "c50ceac8",
    "de": "Nicht kalibriert, daher nicht bewertet: {why}. Erst im F&E-Test kalibrieren, lokal speichern und auf die Platine brennen",
-   "de_of": "101edf46"
+   "de_of": "c50ceac8"
   },
   "ana.pass": {
    "zh": "过：每点偏差都在 ±{tol} % FS 以内（满量程 {fs} {unit}）",
@@ -6002,11 +6065,11 @@
    "de_of": "6642d96e"
   },
   "ana.store": {
-   "zh": "存到本地",
-   "en": "Save locally",
-   "en_of": "8de3c73d",
-   "de": "Lokal speichern",
-   "de_of": "8de3c73d"
+   "zh": "暂存",
+   "en": "Keep for now",
+   "en_of": "c4755b25",
+   "de": "Zwischenspeichern",
+   "de_of": "c4755b25"
   },
   "ana.burn": {
    "zh": "烧进板子（工装固件写扇区 15）",
@@ -6023,11 +6086,11 @@
    "de_of": "cec507ad"
   },
   "ana.why.store": {
-   "zh": "「存到本地」现在用不了：{why}",
+   "zh": "「暂存」现在用不了：{why}",
    "en": "“Save locally” is not available: {why}",
-   "en_of": "e57b64d1",
+   "en_of": "e1156478",
    "de": "„Lokal speichern“ geht gerade nicht: {why}",
-   "de_of": "e57b64d1"
+   "de_of": "e1156478"
   },
   "ana.why.burn": {
    "zh": "「烧进板子」现在用不了：{why}",
@@ -6044,11 +6107,11 @@
    "de_of": "cc0fced4"
   },
   "ana.stored": {
-   "zh": "已存到本地：{archive}",
+   "zh": "已暂存：{archive}",
    "en": "Saved locally: {archive}",
-   "en_of": "ca570466",
+   "en_of": "300cf3fc",
    "de": "Lokal gespeichert: {archive}",
-   "de_of": "ca570466"
+   "de_of": "300cf3fc"
   },
   "ana.no_frames": {
    "zh": "板子没送来读数，没开始走查。看右边日志里的错误",
@@ -6142,11 +6205,11 @@
    "de_of": "93087a3d"
   },
   "go.analog.stored": {
-   "zh": "{channel} 的校准已存到本地：{archive}",
+   "zh": "{channel} 的校准已暂存：{archive}",
    "en": "{channel} calibration saved locally: {archive}",
-   "en_of": "899685fc",
+   "en_of": "4d211081",
    "de": "Kalibrierung {channel} lokal gespeichert: {archive}",
-   "de_of": "899685fc"
+   "de_of": "4d211081"
   },
   "go.analog.not_calibrated": {
    "zh": "板子上没有 {channel} 的校准值",
@@ -6744,18 +6807,18 @@
    "de_of": "ded698ae"
   },
   "lib.live.level.hi": {
-   "zh": "高（加了 24 V）",
-   "en": "high (24 V applied)",
-   "en_of": "536181a3",
-   "de": "high (24 V angelegt)",
-   "de_of": "536181a3"
+   "zh": "高",
+   "en": "High",
+   "en_of": "b096b3f5",
+   "de": "High",
+   "de_of": "b096b3f5"
   },
   "lib.live.level.lo": {
-   "zh": "低（没加）",
-   "en": "low (nothing applied)",
-   "en_of": "8bc1865b",
-   "de": "low (nichts angelegt)",
-   "de_of": "8bc1865b"
+   "zh": "低",
+   "en": "Low",
+   "en_of": "b9ee259b",
+   "de": "Low",
+   "de_of": "b9ee259b"
   },
   "lib.live.do.has": {
    "zh": "量到有 24 V",
@@ -6779,32 +6842,32 @@
    "de_of": "0c5b83bd"
   },
   "lib.live.pass": {
-   "zh": "在判据范围内",
+   "zh": "符合判据",
    "en": "within the criterion",
-   "en_of": "7f43b1c9",
+   "en_of": "0e0669b6",
    "de": "innerhalb des Kriteriums",
-   "de_of": "7f43b1c9"
+   "de_of": "0e0669b6"
   },
   "lib.live.fail": {
-   "zh": "超出判据",
+   "zh": "不符合判据",
    "en": "outside the criterion",
-   "en_of": "2ec4fabe",
+   "en_of": "b549677c",
    "de": "außerhalb des Kriteriums",
-   "de_of": "2ec4fabe"
+   "de_of": "b549677c"
   },
   "lib.live.match": {
-   "zh": "对上了",
-   "en": "matches",
-   "en_of": "5b406dea",
-   "de": "stimmt überein",
-   "de_of": "5b406dea"
+   "zh": "符合",
+   "en": "meets it",
+   "en_of": "7f8eeb7d",
+   "de": "erfüllt",
+   "de_of": "7f8eeb7d"
   },
   "lib.live.mismatch": {
-   "zh": "对不上",
-   "en": "does not match",
-   "en_of": "21ff1914",
-   "de": "stimmt nicht überein",
-   "de_of": "21ff1914"
+   "zh": "不符合",
+   "en": "does not meet it",
+   "en_of": "180acae9",
+   "de": "erfüllt nicht",
+   "de_of": "180acae9"
   },
   "ana.col.point_set": {
    "zh": "目标点（{u}）",
@@ -6891,18 +6954,18 @@
    "de_of": "34e25e47"
   },
   "lib.live.col.ref": {
-   "zh": "标准值",
-   "en": "Reference",
-   "en_of": "b5132c2b",
-   "de": "Sollwert",
-   "de_of": "b5132c2b"
+   "zh": "预期",
+   "en": "Expected",
+   "en_of": "5e106c32",
+   "de": "Erwartet",
+   "de_of": "5e106c32"
   },
   "lib.live.col.match": {
-   "zh": "对上没有",
-   "en": "Matches?",
-   "en_of": "38d73aff",
-   "de": "Stimmt?",
-   "de_of": "38d73aff"
+   "zh": "是否符合",
+   "en": "Meets it",
+   "en_of": "8b3a5e8e",
+   "de": "Erfüllt",
+   "de_of": "8b3a5e8e"
   },
   "lib.live.col.raw_do": {
    "zh": "输出比例原始值（0 关，255 全开；排查用）",
@@ -6940,11 +7003,11 @@
    "de_of": "98444c6f"
   },
   "lib.live.col.ref_unit": {
-   "zh": "标准值（{u}）",
-   "en": "Reference ({u})",
-   "en_of": "dbb9c1fa",
-   "de": "Sollwert ({u})",
-   "de_of": "dbb9c1fa"
+   "zh": "预期（{u}）",
+   "en": "Expected ({u})",
+   "en_of": "f2aad871",
+   "de": "Erwartet ({u})",
+   "de_of": "f2aad871"
   },
   "lib.live.no_board_short": {
    "zh": "板子这一侧还没有值",
@@ -6982,11 +7045,11 @@
    "de_of": "2ad0df7b"
   },
   "lib.ask.do_drop": {
-   "zh": "{ch} 现在开着（带负载）：填 供电电压 − {ch} 端子电压（V）。例：供电 24.0 V、端子 23.9 V，填 0.1",
-   "en": "{ch} is on now (under load): type supply voltage − {ch} terminal voltage (V). Example: supply 24.0 V, terminal 23.9 V: type 0.1",
-   "en_of": "d4197b7d",
-   "de": "{ch} ist jetzt eingeschaltet (unter Last): Versorgungsspannung − Spannung an Klemme {ch} eintragen (V). Beispiel: Versorgung 24,0 V, Klemme 23,9 V: 0,1 eintragen",
-   "de_of": "d4197b7d"
+   "zh": "{ch} 现在输出高：填 供电电压 − {ch} 端子电压（V）。例：供电 24.0 V、端子 23.9 V，填 0.1",
+   "en": "{ch} outputs high now: enter supply voltage − {ch} terminal voltage (V). E.g. supply 24.0 V, terminal 23.9 V: 0.1",
+   "en_of": "e9c46317",
+   "de": "{ch} gibt jetzt High aus: Versorgung − Klemme {ch} (V) eintragen. Z. B. 24,0 V und 23,9 V: 0,1",
+   "de_of": "e9c46317"
   },
   "lib.ask.do_drop_hint": {
    "zh": "量完点「确定」就关掉这一路、开下一路；看门狗一直续着，电脑断开时板子自己关输出。不想量这一路就留空。",
@@ -7057,20 +7120,6 @@
    "en_of": "a1a48c9a",
    "de": "CAN-Analyse",
    "de_of": "a1a48c9a"
-  },
-  "canwin.close": {
-   "zh": "关闭窗口",
-   "en": "Close window",
-   "en_of": "51daeffe",
-   "de": "Fenster schließen",
-   "de_of": "51daeffe"
-  },
-  "canwin.stop_all": {
-   "zh": "停止发包",
-   "en": "Stop sending",
-   "en_of": "d2c94ca2",
-   "de": "Senden stoppen",
-   "de_of": "d2c94ca2"
   },
   "canwin.card_hint": {
    "zh": "收发和比对在高级窗口里做。关掉窗口不会停，点「结束这一项」才停。",
@@ -7162,34 +7211,6 @@
    "en_of": "690e2091",
    "de": "Gilt sofort: Platine und CANable wechseln gemeinsam auf diese Bitrate; Tabelle und Zähler beginnen bei null.",
    "de_of": "690e2091"
-  },
-  "anawin.tip.stop_all": {
-   "zh": "停掉两边正在按间隔重复的发送，窗口和这一项还开着。",
-   "en": "Stop the repeated sending on both sides; the window and this item stay open.",
-   "en_of": "a42f0012",
-   "de": "Das wiederholte Senden auf beiden Seiten stoppen; Fenster und Test bleiben offen.",
-   "de_of": "a42f0012"
-  },
-  "anawin.tip.end_can": {
-   "zh": "停掉 CAN 分析、放开 CANable，之后不能再发，要再点卡片上的「打开高级窗口」。",
-   "en": "End the CAN analysis and release the CANable. Nothing can be sent afterwards until you press Open the advanced window on the card again.",
-   "en_of": "d692869b",
-   "de": "CAN-Analyse beenden und den CANable freigeben. Danach kann nichts mehr gesendet werden, bis auf der Karte erneut „Erweitertes Fenster öffnen“ gedrückt wird.",
-   "de_of": "d692869b"
-  },
-  "anawin.tip.end_knx": {
-   "zh": "停掉 KNX 分析、放开电脑上的 KNX USB 接口，之后不能再发，要再点卡片上的「打开高级窗口」。",
-   "en": "End the KNX analysis and release this PC's KNX USB interface. Nothing can be sent afterwards until you press Open the advanced window on the card again.",
-   "en_of": "8b641fb6",
-   "de": "KNX-Analyse beenden und die KNX-USB-Schnittstelle dieses PCs freigeben. Danach kann nichts mehr gesendet werden, bis auf der Karte erneut „Erweitertes Fenster öffnen“ gedrückt wird.",
-   "de_of": "8b641fb6"
-  },
-  "anawin.tip.close": {
-   "zh": "只是收起窗口，这一项继续跑；卡片上的「打开高级窗口」再打开。",
-   "en": "Only hides the window; this item keeps running. Open the advanced window on the card brings it back.",
-   "en_of": "16629c47",
-   "de": "Blendet nur das Fenster aus; der Test läuft weiter. „Erweitertes Fenster öffnen“ auf der Karte holt es zurück.",
-   "de_of": "16629c47"
   },
   "canwin.summary": {
    "zh": "比对：对上了 {ok} 帧，没收到 {miss} 帧，内容不一致 {bad} 帧",
@@ -7352,27 +7373,6 @@
    "de": "Nur diese ID",
    "de_of": "d5213f3f"
   },
-  "canwin.col.time": {
-   "zh": "时间 (s)",
-   "en": "Time (s)",
-   "en_of": "c1adcb0e",
-   "de": "Zeit (s)",
-   "de_of": "c1adcb0e"
-  },
-  "canwin.col.who": {
-   "zh": "谁",
-   "en": "Who",
-   "en_of": "f0ef38a8",
-   "de": "Wer",
-   "de_of": "f0ef38a8"
-  },
-  "canwin.col.dir": {
-   "zh": "收 / 发",
-   "en": "Rx / Tx",
-   "en_of": "1005c94f",
-   "de": "Empf. / Send.",
-   "de_of": "1005c94f"
-  },
   "canwin.col.id": {
    "zh": "ID",
    "en": "ID",
@@ -7386,34 +7386,6 @@
    "en_of": "54b8a90b",
    "de": "Daten",
    "de_of": "54b8a90b"
-  },
-  "canwin.col.match": {
-   "zh": "比对",
-   "en": "Check",
-   "en_of": "0f9f421f",
-   "de": "Prüfung",
-   "de_of": "0f9f421f"
-  },
-  "canwin.who.board": {
-   "zh": "板子",
-   "en": "Board",
-   "en_of": "d2d2de15",
-   "de": "Board",
-   "de_of": "d2d2de15"
-  },
-  "canwin.dir.tx": {
-   "zh": "发",
-   "en": "Tx",
-   "en_of": "b089c8f1",
-   "de": "Send.",
-   "de_of": "b089c8f1"
-  },
-  "canwin.dir.rx": {
-   "zh": "收",
-   "en": "Rx",
-   "en_of": "59a684ee",
-   "de": "Empf.",
-   "de_of": "59a684ee"
   },
   "canwin.match.wait": {
    "zh": "等对方……",
@@ -7463,13 +7435,6 @@
    "en_of": "b159c94e",
    "de": "{n} ältere Frames werden nicht mehr angezeigt",
    "de_of": "b159c94e"
-  },
-  "canwin.live": {
-   "zh": "● 已开始，可以发送",
-   "en": "● Running, ready to send",
-   "en_of": "1ad654fd",
-   "de": "● Läuft, Senden möglich",
-   "de_of": "1ad654fd"
   },
   "canwin.sec.nodes": {
    "zh": "① 总线上的两头",
@@ -7618,55 +7583,6 @@
    "de": "Stoppen",
    "de_of": "a17f70a8"
   },
-  "canwin.end": {
-   "zh": "结束 CAN 分析",
-   "en": "End CAN analysis",
-   "en_of": "2bbb9e43",
-   "de": "CAN-Analyse beenden",
-   "de_of": "2bbb9e43"
-  },
-  "canwin.foot": {
-   "zh": "关窗口不会停；要释放 CANable 给别的测试用，点右边。",
-   "en": "Closing the window does not stop it; to free the CANable for other tests, press the button on the right.",
-   "en_of": "74a09c20",
-   "de": "Das Fenster zu schließen hält nichts an; um den CANable für andere Tests freizugeben, rechts drücken.",
-   "de_of": "74a09c20"
-  },
-  "canwin.pill.ok": {
-   "zh": "对上 {n}",
-   "en": "Matched {n}",
-   "en_of": "a22d1982",
-   "de": "Stimmt {n}",
-   "de_of": "a22d1982"
-  },
-  "canwin.pill.miss": {
-   "zh": "没收到 {n}",
-   "en": "Not received {n}",
-   "en_of": "295da4dd",
-   "de": "Nicht empfangen {n}",
-   "de_of": "295da4dd"
-  },
-  "canwin.pill.bad": {
-   "zh": "内容不一致 {n}",
-   "en": "Different content {n}",
-   "en_of": "761ac226",
-   "de": "Anderer Inhalt {n}",
-   "de_of": "761ac226"
-  },
-  "canwin.col.way": {
-   "zh": "方向",
-   "en": "Direction",
-   "en_of": "a88d531f",
-   "de": "Richtung",
-   "de_of": "a88d531f"
-  },
-  "canwin.col.result": {
-   "zh": "结果",
-   "en": "Result",
-   "en_of": "0a2c91ce",
-   "de": "Ergebnis",
-   "de_of": "0a2c91ce"
-  },
   "canwin.res.ok_pc": {
    "zh": "✓ 电脑收到了，内容一致（{id} {data}）",
    "en": "✓ The PC received it, same content ({id} {data})",
@@ -7759,11 +7675,11 @@
    "de_of": "6bf5508f"
   },
   "lib.item.knx.live.how": {
-   "zh": "板子和电脑上的 KNX USB 接口接在同一条有电的 KNX 总线上，左边「KNX USB 接口」那一行选好它\n点「打开高级窗口」，这一项随之开始\n在「让板子发」或电脑那一栏填组地址和值，点发送\n面板比对对方收没收到、内容对不对；表里列出每条报文的源地址、组地址和值，以及板子的校验和确认计数\n测完点「结束这一项」",
-   "en": "Put the board and the PC's KNX USB interface on the same powered KNX bus and pick the interface in the “KNX USB interface” row on the left\nPress “Open the advanced window”; the item starts with it\nIn “Board sends” or the PC's column enter group address and value, then send\nThe panel checks whether the other side received it unchanged; the table lists each telegram's source, group address and value, plus the board's checksum and acknowledge counts\nWhen done, press “End this item”",
-   "en_of": "06b9d735",
-   "de": "Platine und die KNX-USB-Schnittstelle des PCs an denselben KNX-Bus mit Spannung anschließen und die Schnittstelle in der Zeile „KNX-USB-Schnittstelle“ links wählen\n„Erweitertes Fenster öffnen“ drücken; der Test startet damit\nUnter „Board sendet“ oder in der PC-Spalte Gruppenadresse und Wert eintragen, dann senden\nDas Panel prüft, ob die Gegenseite es unverändert empfangen hat; die Tabelle listet Quelle, Gruppenadresse und Wert jedes Telegramms sowie Prüfsummen- und Bestätigungszähler der Platine\nZum Schluss „Diesen Test beenden“ drücken",
-   "de_of": "06b9d735"
+   "zh": "板子接上有电的 KNX 总线；要电脑那头核对，再把 KNX USB 接口接到同一条总线上，左边「KNX USB 接口」一行选好它\n点「打开高级窗口」，这一项随之开始\n① 看两头的状况；② 选谁发、组地址、值的类型和值，发一次或连续发；③ 用上面的按钮挑着看板子在总线上看到的：完整报文、我发的、坏帧、确认\n测完点「结束 KNX 分析」",
+   "en": "Put the board on a powered KNX bus; for the PC's check also put a KNX USB interface on the same bus and choose it on the KNX USB row on the left\nPress 打开高级窗口; the item starts with it\n① shows both ends; ② choose the sender, group address, value type and value, once or repeatedly; ③ pick what the board saw on the bus with the buttons: telegrams, mine, bad frames, acks\nWhen done press 结束 KNX 分析",
+   "en_of": "def8931b",
+   "de": "Platine an einen KNX-Bus mit Spannung; für die Prüfung durch den PC zusätzlich eine KNX-USB-Schnittstelle an denselben Bus und links in der Zeile KNX-USB wählen\n„Erweitertes Fenster öffnen“ drücken; der Punkt startet damit\n① zeigt beide Seiten; ② Sender, Gruppenadresse, Werttyp und Wert wählen, einmal oder wiederholt; ③ mit den Knöpfen auswählen, was die Platine auf dem Bus sah: Telegramme, meine, fehlerhafte Rahmen, Quittungen\nZum Schluss „KNX-Analyse beenden“",
+   "de_of": "def8931b"
   },
   "knxwin.title": {
    "zh": "KNX 分析",
@@ -7772,68 +7688,12 @@
    "de": "KNX-Analyse",
    "de_of": "538c9418"
   },
-  "knxwin.hint": {
-   "zh": "上面是板子和电脑（KNX USB 接口）两边的状态；中间可以让任一边往一个组地址写一个值；下面一张表按电脑收到的时间列出两边发的和收的每条报文。每发一条，等对方 2 秒。板子在同一对线上收得到自己发的那条，那一行标「板子自己发的那条」。",
-   "en": "Above: the state of both sides, the board and this PC (the KNX USB interface). Middle: have either side write a value to a group address. Below: every telegram both sides sent and received, in the order this PC got them. Each telegram sent waits 2 seconds for the other side. The board hears its own telegram on the same pair; that row says so.",
-   "en_of": "99697fb4",
-   "de": "Oben: der Zustand beider Seiten, Board und dieser PC (die KNX-USB-Schnittstelle). Mitte: eine Seite einen Wert an eine Gruppenadresse schreiben lassen. Unten: jedes Telegramm, das beide Seiten gesendet und empfangen haben, in der Reihenfolge, in der dieser PC sie bekam. Jedes gesendete Telegramm wartet 2 Sekunden auf die andere Seite. Das Board hört sein eigenes Telegramm auf demselben Adernpaar; diese Zeile sagt das.",
-   "de_of": "99697fb4"
-  },
   "knxwin.summary": {
    "zh": "比对：对上了 {ok} 条，没收到 {miss} 条，内容不一致 {bad} 条",
    "en": "Checked: {ok} telegrams matched, {miss} not received, {bad} with different content",
    "en_of": "4deaabc2",
    "de": "Geprüft: {ok} Telegramme stimmen, {miss} nicht empfangen, {bad} mit anderem Inhalt",
    "de_of": "4deaabc2"
-  },
-  "knxwin.board_status": {
-   "zh": "板子：总线{bus}；发了 {tx} 条，收到 {rx} 条；校验：原样过 {raw}，反相才过 {inv}，都不过 {crcbad}；确认字节：ACK {acks}，其他 {other}；半截报文 {partial}，坏字符 {chars}；脉冲 {pulses}（丢了 {dropped}），脉宽平均 {w} µs，延时平均 {d} µs",
-   "en": "Board: bus {bus}; sent {tx} telegrams, received {rx}; check: passed as received {raw}, passed only inverted {inv}, failed both {crcbad}; acknowledge octets: ACK {acks}, other {other}; half telegrams {partial}, bad characters {chars}; pulses {pulses} ({dropped} lost), mean pulse width {w} µs, mean delay {d} µs",
-   "en_of": "41192d3d",
-   "de": "Board: Bus {bus}; {tx} Telegramme gesendet, {rx} empfangen; Prüfung: wie empfangen bestanden {raw}, nur invertiert bestanden {inv}, beides nicht {crcbad}; Quittungsbytes: ACK {acks}, andere {other}; halbe Telegramme {partial}, fehlerhafte Zeichen {chars}; Impulse {pulses} ({dropped} verloren), mittlere Impulsbreite {w} µs, mittlere Verzögerung {d} µs",
-   "de_of": "41192d3d"
-  },
-  "knxwin.bus.ok": {
-   "zh": "正常（有电）",
-   "en": "normal (powered)",
-   "en_of": "5af4bdfa",
-   "de": "normal (versorgt)",
-   "de_of": "5af4bdfa"
-  },
-  "knxwin.bus.dead": {
-   "zh": "没电",
-   "en": "no power",
-   "en_of": "b597a58b",
-   "de": "keine Spannung",
-   "de_of": "b597a58b"
-  },
-  "knxwin.bus.odd": {
-   "zh": "异常（电平不对）",
-   "en": "odd (wrong levels)",
-   "en_of": "78556d15",
-   "de": "auffällig (falsche Pegel)",
-   "de_of": "78556d15"
-  },
-  "knxwin.bus.unknown": {
-   "zh": "还不知道",
-   "en": "not known yet",
-   "en_of": "c14a216e",
-   "de": "noch unbekannt",
-   "de_of": "c14a216e"
-  },
-  "knxwin.pc_status": {
-   "zh": "电脑（{name}，{emi}）：发了 {tx} 条，收到 {rx} 条；接口确认：发成了 {ok} 条，没发成 {fail} 条",
-   "en": "PC ({name}, {emi}): sent {tx} telegrams, received {rx}; interface confirmations: {ok} sent, {fail} failed",
-   "en_of": "fc46a88c",
-   "de": "PC ({name}, {emi}): {tx} Telegramme gesendet, {rx} empfangen; Bestätigungen der Schnittstelle: {ok} gesendet, {fail} fehlgeschlagen",
-   "de_of": "fc46a88c"
-  },
-  "knxwin.pc_closed": {
-   "zh": "电脑这头没接上：{why}",
-   "en": "This PC's side is not connected: {why}",
-   "en_of": "2d57a772",
-   "de": "Die Seite dieses PCs ist nicht verbunden: {why}",
-   "de_of": "2d57a772"
   },
   "knxwin.why.sim": {
    "zh": "模拟板没有 KNX 总线，电脑这头不接；板子那半照常能用",
@@ -7850,74 +7710,60 @@
    "de_of": "2871c9aa"
   },
   "knxwin.why.none": {
-   "zh": "没找到 KNX USB 接口：插上后在连接区「KNX USB 接口」一行点「再查」",
-   "en": "no KNX USB interface found: plug it in, then press Check again in the KNX USB interface row of the connection block",
-   "en_of": "11801364",
-   "de": "keine KNX-USB-Schnittstelle gefunden: einstecken, dann in der Zeile KNX-USB-Schnittstelle im Verbindungsbereich „Erneut prüfen“ drücken",
-   "de_of": "11801364"
+   "zh": "没找到 KNX 接口（USB 或网络上的）：在下面点「再查」",
+   "en": "no KNX interface found (USB or on the network): press 再查 below",
+   "en_of": "28bf6cc3",
+   "de": "keine KNX-Schnittstelle gefunden (USB oder im Netz): unten „Erneut suchen“ drücken",
+   "de_of": "28bf6cc3"
   },
   "knxwin.why.pick": {
-   "zh": "找到不止一个 KNX USB 接口，先在连接区选一个",
-   "en": "more than one KNX USB interface found; pick one in the connection block first",
-   "en_of": "8bc4b212",
-   "de": "mehr als eine KNX-USB-Schnittstelle gefunden; zuerst im Verbindungsbereich eine wählen",
-   "de_of": "8bc4b212"
+   "zh": "找到不止一个 KNX 接口，在下面选一个",
+   "en": "more than one KNX interface found; pick one below",
+   "en_of": "2dc7b7c9",
+   "de": "mehr als eine KNX-Schnittstelle gefunden; unten eine wählen",
+   "de_of": "2dc7b7c9"
   },
   "knxwin.why.open": {
-   "zh": "KNX USB 接口打不开，或者不按 KNX USB 协议应答",
-   "en": "the KNX USB interface would not open, or does not answer the KNX USB protocol",
-   "en_of": "5c8bb781",
-   "de": "die KNX-USB-Schnittstelle ließ sich nicht öffnen oder antwortet nicht nach dem KNX-USB-Protokoll",
-   "de_of": "5c8bb781"
+   "zh": "KNX 接口连不上",
+   "en": "the KNX interface could not be opened",
+   "en_of": "042b0f27",
+   "de": "die KNX-Schnittstelle ließ sich nicht öffnen",
+   "de_of": "042b0f27"
   },
   "knxwin.why.lost": {
-   "zh": "KNX USB 接口在测试中断开了；板子那半照常能用",
-   "en": "the KNX USB interface went away during the test; the board's half works as usual",
-   "en_of": "f267c11c",
-   "de": "die KNX-USB-Schnittstelle ist während des Tests weggefallen; die Board-Hälfte funktioniert wie gewohnt",
-   "de_of": "f267c11c"
-  },
-  "knxwin.send.board": {
-   "zh": "让板子发（组写）",
-   "en": "Board sends (group write)",
-   "en_of": "0c89516a",
-   "de": "Board sendet (Gruppe schreiben)",
-   "de_of": "0c89516a"
-  },
-  "knxwin.send.pc": {
-   "zh": "电脑发（组写，经 KNX USB 接口）",
-   "en": "PC sends (group write, through the KNX USB interface)",
-   "en_of": "920913f1",
-   "de": "PC sendet (Gruppe schreiben, über die KNX-USB-Schnittstelle)",
-   "de_of": "920913f1"
+   "zh": "KNX 接口在测试中断开了，在下面重新选或点「再查」；板子那半照常能用",
+   "en": "the KNX interface went away during the test; pick it again below or press 再查; the board's half works as usual",
+   "en_of": "b577de34",
+   "de": "die KNX-Schnittstelle ging während des Tests weg; unten neu wählen oder „Erneut suchen“; die Platinenhälfte geht weiter",
+   "de_of": "b577de34"
   },
   "knxwin.f.ga": {
-   "zh": "组地址（主/中/子）",
-   "en": "Group address (main/middle/sub)",
-   "en_of": "77a4d161",
-   "de": "Gruppenadresse (Haupt/Mittel/Unter)",
-   "de_of": "77a4d161"
+   "zh": "组地址",
+   "en": "Group address",
+   "en_of": "f670d6cd",
+   "de": "Gruppenadresse",
+   "de_of": "f670d6cd"
   },
   "knxwin.f.value": {
-   "zh": "值（0–63）",
-   "en": "Value (0–63)",
-   "en_of": "3e82b58b",
-   "de": "Wert (0–63)",
-   "de_of": "3e82b58b"
+   "zh": "值",
+   "en": "Value",
+   "en_of": "321b9558",
+   "de": "Wert",
+   "de_of": "321b9558"
   },
   "knxwin.f.src": {
-   "zh": "源地址（区.线.设备，空着用板子当前的）",
-   "en": "Source address (area.line.device, empty: the board's current one)",
-   "en_of": "4b448eb8",
-   "de": "Quelladresse (Bereich.Linie.Gerät, leer: die aktuelle des Boards)",
-   "de_of": "4b448eb8"
+   "zh": "源地址",
+   "en": "Source",
+   "en_of": "107e45e5",
+   "de": "Absender",
+   "de_of": "107e45e5"
   },
   "knxwin.f.every": {
-   "zh": "间隔 ms（空着只发一次，最少 100）",
-   "en": "Interval ms (empty: once, at least 100)",
-   "en_of": "dd86b6d2",
-   "de": "Abstand ms (leer: einmal, mindestens 100)",
-   "de_of": "dd86b6d2"
+   "zh": "每",
+   "en": "every",
+   "en_of": "7757f757",
+   "de": "alle",
+   "de_of": "7757f757"
   },
   "knxwin.repeating": {
    "zh": "正在连发：每 {every} ms 一条，还剩 {left} 条",
@@ -7925,13 +7771,6 @@
    "en_of": "98caeee7",
    "de": "Wiederholt: ein Telegramm alle {every} ms, noch {left}",
    "de_of": "98caeee7"
-  },
-  "knxwin.filter": {
-   "zh": "只看这个组地址（可以只写开头）",
-   "en": "Only this group address (the start is enough)",
-   "en_of": "ac5649a2",
-   "de": "Nur diese Gruppenadresse (der Anfang genügt)",
-   "de_of": "ac5649a2"
   },
   "knxwin.col.src": {
    "zh": "源地址",
@@ -7961,20 +7800,6 @@
    "de": "Wert",
    "de_of": "321b9558"
   },
-  "knxwin.col.crc": {
-   "zh": "校验（板子收的）",
-   "en": "Check (board received)",
-   "en_of": "0c329169",
-   "de": "Prüfung (Board empfangen)",
-   "de_of": "0c329169"
-  },
-  "knxwin.who.pc": {
-   "zh": "电脑",
-   "en": "PC",
-   "en_of": "ec87a4b8",
-   "de": "PC",
-   "de_of": "ec87a4b8"
-  },
   "knxwin.apci.write": {
    "zh": "写",
    "en": "write",
@@ -8003,96 +7828,33 @@
    "de": "andere",
    "de_of": "1a26edf9"
   },
-  "knxwin.crc.raw": {
-   "zh": "原样过",
-   "en": "passed as received",
-   "en_of": "aae5d9de",
-   "de": "wie empfangen bestanden",
-   "de_of": "aae5d9de"
-  },
-  "knxwin.crc.inv": {
-   "zh": "反相才过",
-   "en": "passed only inverted",
-   "en_of": "cfdfacb5",
-   "de": "nur invertiert bestanden",
-   "de_of": "cfdfacb5"
-  },
-  "knxwin.crc.bad": {
-   "zh": "❌ 都不过",
-   "en": "❌ failed both ways",
-   "en_of": "1635cd0c",
-   "de": "❌ beides nicht bestanden",
-   "de_of": "1635cd0c"
-  },
-  "knxwin.match.missing": {
-   "zh": "❌ 2 秒内对方没收到",
-   "en": "❌ not received by the other side within 2 seconds",
-   "en_of": "8acf3492",
-   "de": "❌ von der Gegenseite nicht binnen 2 Sekunden empfangen",
-   "de_of": "8acf3492"
-  },
-  "knxwin.match.unsent": {
-   "zh": "❌ 没发出去",
-   "en": "❌ not sent",
-   "en_of": "d982dbd4",
-   "de": "❌ nicht gesendet",
-   "de_of": "d982dbd4"
-  },
-  "knxwin.match.self": {
-   "zh": "板子自己发的那条",
-   "en": "the board's own telegram",
-   "en_of": "a049157f",
-   "de": "das eigene Telegramm des Boards",
-   "de_of": "a049157f"
-  },
-  "knxwin.con.ok": {
-   "zh": "接口确认：发成了",
-   "en": "interface confirmed: sent",
-   "en_of": "465b59b9",
-   "de": "Schnittstelle bestätigt: gesendet",
-   "de_of": "465b59b9"
-  },
-  "knxwin.con.fail": {
-   "zh": "❌ 接口确认：没发成",
-   "en": "❌ interface confirmed: failed",
-   "en_of": "266270d6",
-   "de": "❌ Schnittstelle bestätigt: fehlgeschlagen",
-   "de_of": "266270d6"
-  },
   "knxwin.none": {
-   "zh": "还没有报文",
-   "en": "No telegrams yet",
-   "en_of": "5f56cf23",
-   "de": "Noch keine Telegramme",
-   "de_of": "5f56cf23"
-  },
-  "knxwin.dropped": {
-   "zh": "更早的 {n} 条已不显示",
-   "en": "{n} older telegrams are no longer shown",
-   "en_of": "4d56a267",
-   "de": "{n} ältere Telegramme werden nicht mehr angezeigt",
-   "de_of": "4d56a267"
+   "zh": "这一类还没有。",
+   "en": "Nothing of this kind yet.",
+   "en_of": "37deea58",
+   "de": "Noch nichts dieser Art.",
+   "de_of": "37deea58"
   },
   "conn.knxusb": {
-   "zh": "KNX USB 接口",
-   "en": "KNX USB interface",
-   "en_of": "85d53b67",
-   "de": "KNX-USB-Schnittstelle",
-   "de_of": "85d53b67"
+   "zh": "KNX 接口",
+   "en": "KNX interface",
+   "en_of": "ea9027d1",
+   "de": "KNX-Schnittstelle",
+   "de_of": "ea9027d1"
   },
   "conn.knxusb_d": {
-   "zh": "KNX 分析窗口里电脑这头用的 KNX USB 接口，和板子接在同一条 KNX 总线上",
-   "en": "The KNX USB interface this PC uses in the KNX analyser window, on the same KNX bus as the board",
-   "en_of": "d432f017",
-   "de": "Die KNX-USB-Schnittstelle, die dieser PC im KNX-Analysefenster nutzt, am selben KNX-Bus wie das Board",
-   "de_of": "d432f017"
+   "zh": "KNX 分析窗口里电脑这头用的 KNX 接口：KNX USB 或网络上的 KNXnet/IP 接口，要和板子接在同一条 KNX 总线上",
+   "en": "The KNX interface this PC uses in the KNX analyser window: KNX USB or a KNXnet/IP interface on the network, on the same KNX bus as the board",
+   "en_of": "ef5bfdb8",
+   "de": "Die KNX-Schnittstelle, die dieser PC im KNX-Analysefenster nutzt: KNX-USB oder eine KNXnet/IP-Schnittstelle im Netz, am selben KNX-Bus wie die Platine",
+   "de_of": "ef5bfdb8"
   },
   "conn.knxusb_none": {
-   "zh": "没找到 KNX USB 接口，插上后点「重试」",
-   "en": "No KNX USB interface found; plug it in and press Retry",
-   "en_of": "f8431268",
-   "de": "Keine KNX-USB-Schnittstelle gefunden; einstecken und „Erneut versuchen“ drücken",
-   "de_of": "f8431268"
+   "zh": "没找到 KNX 接口：插上 KNX USB 接口，或确认这台电脑和 KNX IP 接口在同一个网络，再点「重试」",
+   "en": "No KNX interface found: plug in a KNX USB interface, or check this PC and the KNX IP interface share a network, then press Retry",
+   "en_of": "66d52aa3",
+   "de": "Keine KNX-Schnittstelle gefunden: KNX-USB-Schnittstelle einstecken oder prüfen, ob PC und KNX-IP-Schnittstelle im selben Netz sind, dann „Wiederholen“",
+   "de_of": "66d52aa3"
   },
   "conn.knxusb_use": {
    "zh": "选用",
@@ -8193,11 +7955,11 @@
    "de_of": "0956b2b1"
   },
   "dio.col.std_level": {
-   "zh": "标准值（加的电平）",
-   "en": "Standard (level applied)",
-   "en_of": "f2611da2",
-   "de": "Sollwert (angelegter Pegel)",
-   "de_of": "f2611da2"
+   "zh": "预期",
+   "en": "Expected",
+   "en_of": "5e106c32",
+   "de": "Erwartet",
+   "de_of": "5e106c32"
   },
   "dio.col.board_level": {
    "zh": "板子读到",
@@ -8214,11 +7976,11 @@
    "de_of": "0a2c91ce"
   },
   "dio.col.std_steps": {
-   "zh": "标准值：送了几步（A 或 B 变一次算 1 步）",
-   "en": "Standard: steps sent (A or B changing once = 1 step)",
-   "en_of": "1b200dd7",
-   "de": "Sollwert: gesendete Schritte (A oder B wechselt einmal = 1 Schritt)",
-   "de_of": "1b200dd7"
+   "zh": "预期步数",
+   "en": "Expected steps",
+   "en_of": "cbadada3",
+   "de": "Erwartete Schritte",
+   "de_of": "cbadada3"
   },
   "dio.col.counted": {
    "zh": "板子数到",
@@ -8235,11 +7997,11 @@
    "de_of": "4db96a15"
   },
   "dio.col.std_drop": {
-   "zh": "测量值：供电 − 端子（V）",
-   "en": "Measured: supply − terminal (V)",
-   "en_of": "e1712509",
-   "de": "Messwert: Versorgung − Klemme (V)",
-   "de_of": "e1712509"
+   "zh": "实测：DO 端子电压（V）",
+   "en": "Measured: DO terminal voltage (V)",
+   "en_of": "9db0ebb7",
+   "de": "Gemessen: Spannung an der DO-Klemme (V)",
+   "de_of": "9db0ebb7"
   },
   "dio.col.std_count": {
    "zh": "实际次数（开→关、关→开各算 1 次）",
@@ -9208,11 +8970,18 @@
    "de_of": "2c3c6ae5"
   },
   "cfg.kind.repeat": {
-   "zh": "按时长跑（选了时长时按这项测试的时长重复跑）",
-   "en": "Run for a duration (repeated for this test's time when one is chosen)",
-   "en_of": "85897264",
-   "de": "Über eine Dauer laufen (bei gewählter Dauer über die Dauer dieses Tests wiederholt)",
-   "de_of": "85897264"
+   "zh": "按时长跑",
+   "en": "Run for a duration",
+   "en_of": "6d7e532d",
+   "de": "Über eine Dauer laufen",
+   "de_of": "6d7e532d"
+  },
+  "cfg.kind.repeat_help": {
+   "zh": "选了时长时按这项测试的时长重复跑",
+   "en": "With a duration chosen, repeated for this test's duration",
+   "en_of": "893069da",
+   "de": "Bei gewählter Dauer über die Dauer dieses Tests wiederholt",
+   "de_of": "893069da"
   },
   "cfg.run.head": {
    "zh": "在这项测试里怎么跑",
@@ -10930,25 +10699,25 @@
    "de_of": "d05ae903"
   },
   "dio.level_hint_live": {
-   "zh": "点卡上面「开始读取」才读，八路都读，灯亮 = 这一路是高电平。给各路加或不加 24 V、选好标准值，对上没有当场标出；点「停止读取」或离开这一页时八路都记结果，没选标准值的路记「停下」。",
-   "en": "Reads only after 'Start reading' at the top of the card, all eight channels; a lit lamp is a high input. Apply 24 V or not to each, pick the standard value; the match is marked at once. 'Stop reading' or leaving this page keeps the results of all eight; a channel without a standard value is recorded as stopped.",
-   "en_of": "14e96512",
-   "de": "Liest erst nach „Lesen starten“ oben auf der Karte, alle acht Kanäle; leuchtende Lampe = Eingang high. An jeden Kanal 24 V anlegen oder nicht, Sollwert wählen; die Übereinstimmung wird sofort markiert. „Lesen stoppen“ oder Verlassen der Seite hält die Ergebnisse aller acht fest; ein Kanal ohne Sollwert gilt als angehalten.",
-   "de_of": "14e96512"
+   "zh": "点卡上面「开始读取」才读，八路都读，灯亮 = 这一路是高电平。给各路加或不加 24 V，在「预期」里选高或低，是否符合当场标出（绿勾 / 红叉）；没选的路不判。点「停止读取」或离开这一页时，选了预期的路记结果。",
+   "en": "Reading starts with 开始读取 on the card; all eight are read, a lit lamp is a high input. Apply 24 V or not to each, pick 高 or 低 under 预期, and whether it meets it shows at once (green tick / red cross); a row left at — is not judged. 停止读取 or leaving the page records the rows with an expectation.",
+   "en_of": "c10b822c",
+   "de": "Gelesen wird ab 开始读取 auf der Karte; alle acht, eine leuchtende Lampe ist ein High-Eingang. 24 V anlegen oder nicht, unter 预期 高 oder 低 wählen; ob es passt, zeigt sich sofort (grüner Haken / rotes Kreuz); eine Zeile mit — wird nicht beurteilt. 停止读取 oder Verlassen der Seite hält die Zeilen mit Erwartung fest.",
+   "de_of": "c10b822c"
   },
   "dio.quad_what": {
-   "zh": "相邻两路 DI 组成一对编码器的 A / B 相（DI1+DI2、DI3+DI4 …），板子数编码器走了几步、往哪个方向转。",
-   "en": "Two neighbouring DI form one encoder's A / B pair (DI1+DI2, DI3+DI4 …); the board counts how many steps the encoder moved and which way it turned.",
-   "en_of": "292577ce",
-   "de": "Zwei benachbarte DI bilden das A/B-Paar eines Encoders (DI1+DI2, DI3+DI4 …); die Platine zählt, wie viele Schritte der Encoder gemacht hat und in welche Richtung er sich dreht.",
-   "de_of": "292577ce"
+   "zh": "用途（研发用）：检查 DI 能否跟上快速的电平变化、一次不漏。板子固件把相邻两路 DI 当一个编码器的 A / B 相（DI1+DI2、DI3+DI4 …），用软件数步数和方向，不是额外的硬件。\n做法：1. 勾要测的组，给这两路接编码器（或交替送脉冲）。2. 转 / 送一段，A 或 B 变一次算 1 步，一个完整脉冲 = 4 步。3. 把送了几步填进「预期步数」。4. 板子数到的等于预期、漏步为 0 就符合。",
+   "en": "Purpose (R&D): check the DIs follow fast level changes without missing one. The firmware takes two neighbouring DIs as an encoder's A / B phases (DI1+DI2, DI3+DI4 …) and counts steps and direction in software; no extra hardware.\nHow: 1. Tick the groups, wire an encoder (or send alternating pulses) to the pair. 2. Turn / send a while; each change of A or B is 1 step, one full pulse 4 steps. 3. Enter the steps sent under 预期步数. 4. The board's count equal to it with 0 missed meets it.",
+   "en_of": "2d995a75",
+   "de": "Zweck (F&E): prüfen, dass die DIs schnellen Pegelwechseln ohne Auslassung folgen. Die Firmware nimmt zwei benachbarte DIs als A / B-Phase eines Drehgebers (DI1+DI2, DI3+DI4 …) und zählt Schritte und Richtung in Software; keine Zusatzhardware.\nVorgehen: 1. Gruppen ankreuzen, Drehgeber (oder abwechselnde Impulse) anschließen. 2. Drehen / senden; jeder Wechsel von A oder B 1 Schritt, ein Impuls 4. 3. Gesendete Schritte unter 预期步数 eintragen. 4. Zählerstand gleich Erwartung und 0 verpasst erfüllt es.",
+   "de_of": "2d995a75"
   },
   "dio.quad_hint_live": {
-   "zh": "读取时四组计数随脉冲实时变。A 或 B 变一次算 1 步，1 个完整脉冲 = 4 步。勾要测的组，手动送脉冲，把送了几步填进来，对上没有当场标出；可清零。点「停止读取」或离开这一页时按勾了的组记结果，漏数不是 0 算不对。",
-   "en": "While reading, the four counts follow the pulses live. A or B changing once = 1 step; one full pulse = 4 steps. Tick the groups to test, send pulses by hand and type how many steps you sent; the match is marked at once; Reset starts from 0. 'Stop reading' or leaving this page keeps the ticked groups' results; missed steps fail them.",
-   "en_of": "4bbbe071",
-   "de": "Beim Lesen folgen die vier Zählerstände den Impulsen live. A oder B wechselt einmal = 1 Schritt; ein voller Impuls = 4 Schritte. Zu prüfende Gruppen anhaken, von Hand Impulse geben und die Schrittzahl eintragen; die Übereinstimmung wird sofort markiert; Nullen beginnt bei 0. „Lesen stoppen“ oder Verlassen der Seite hält die Ergebnisse der angehakten Gruppen fest; verpasste Schritte lassen sie durchfallen.",
-   "de_of": "4bbbe071"
+   "zh": "点「停止读取」或离开这一页时按勾了的组记结果；「清零」从 0 重新数。",
+   "en": "停止读取 or leaving the page records the ticked groups; 清零 counts from 0 again.",
+   "en_of": "5be4dd45",
+   "de": "停止读取 oder Verlassen der Seite hält die angekreuzten Gruppen fest; 清零 zählt neu ab 0.",
+   "de_of": "5be4dd45"
   },
   "dio.blink_now": {
    "zh": "板子已翻 {n} / {of} 次",
@@ -11930,13 +11699,6 @@
    "de": "Der Standardwert stammt aus dem Prüfplan; er wurde noch nicht an einer guten Platine gemessen und ist daher vorläufig. Leer lassen, um nur festzuhalten.",
    "de_of": "0b465e01"
   },
-  "conn.board.none": {
-   "zh": "没看到板子",
-   "en": "No board seen",
-   "en_of": "8f7e2785",
-   "de": "Keine Platine gefunden",
-   "de_of": "8f7e2785"
-  },
   "param.drv": {
    "zh": "档位",
    "en": "Drive level",
@@ -12671,6 +12433,13 @@
    "en_of": "4d455eb8",
    "de": "Platz {n}: Verkabelung",
    "de_of": "4d455eb8"
+  },
+  "line.gear.title_rd": {
+   "zh": "研发测试接线登记",
+   "en": "R&D test: wiring",
+   "en_of": "bc35cdb3",
+   "de": "F&E-Test: Verkabelung",
+   "de_of": "bc35cdb3"
   },
   "line.gear.blk.dut": {
    "zh": "被测板",
@@ -13694,20 +13463,6 @@
    "de": "Verkabelung",
    "de_of": "7f12523d"
   },
-  "conn.seen": {
-   "zh": "连着电脑的板子",
-   "en": "Boards connected to this PC",
-   "en_of": "4835fbdd",
-   "de": "Mit diesem PC verbundene Platinen",
-   "de_of": "4835fbdd"
-  },
-  "conn.seen.flash": {
-   "zh": "烧写",
-   "en": "Flash",
-   "en_of": "2868e2ef",
-   "de": "Flashen",
-   "de_of": "2868e2ef"
-  },
   "conn.seen.flashing": {
    "zh": "烧写中…",
    "en": "Flashing…",
@@ -13765,11 +13520,11 @@
    "de_of": "ed0eea8f"
   },
   "dio.mode.load": {
-   "zh": "带负载",
-   "en": "Under load",
-   "en_of": "1c518092",
-   "de": "Unter Last",
-   "de_of": "1c518092"
+   "zh": "输出高",
+   "en": "Output high",
+   "en_of": "6aca0733",
+   "de": "High ausgeben",
+   "de_of": "6aca0733"
   },
   "dio.mode.blink": {
    "zh": "翻转",
@@ -13924,6 +13679,1630 @@
    "en_of": "a834d1ae",
    "de": "Belegt, ließ sich nicht öffnen (ein anderes Programm hat ihn offen): {detail}",
    "de_of": "a834d1ae"
+  },
+  "conn.stlink_blink": {
+   "zh": "闪板子灯",
+   "en": "Blink board LED",
+   "en_of": "826a8b55",
+   "de": "Platinen-LED blinken",
+   "de_of": "826a8b55"
+  },
+  "conn.stlink_blink_hint": {
+   "zh": "让这个 ST-Link 后面板子上的绿灯（LED3）闪几秒，好认出是哪一块板",
+   "en": "Blink the green LED (LED3) on the board behind this ST-Link for a few seconds to see which board it is",
+   "en_of": "5fcd5523",
+   "de": "Lässt die grüne LED (LED3) der Platine hinter diesem ST-Link ein paar Sekunden blinken, um sie zu erkennen",
+   "de_of": "5fcd5523"
+  },
+  "conn.stlink_blinking": {
+   "zh": "闪板子灯 {s}s",
+   "en": "Blinking board LED {s}s",
+   "en_of": "ecbd0d61",
+   "de": "Platinen-LED blinkt {s}s",
+   "de_of": "ecbd0d61"
+  },
+  "conn.stlink_no_power": {
+   "zh": "板子没上电",
+   "en": "Board not powered",
+   "en_of": "87772587",
+   "de": "Platine nicht versorgt",
+   "de_of": "87772587"
+  },
+  "conn.stlink_no_power_d": {
+   "zh": "ST-Link 测到板子电压 {v}，没上电（> 1.5 V 才算上电）",
+   "en": "The ST-Link reads {v} at the board, not powered (powered means > 1.5 V)",
+   "en_of": "ce1a57b0",
+   "de": "Der ST-Link misst {v} an der Platine, nicht versorgt (versorgt = > 1,5 V)",
+   "de_of": "ce1a57b0"
+  },
+  "conn.stlink_unplugged": {
+   "zh": "未连接",
+   "en": "not connected",
+   "en_of": "f2f3e980",
+   "de": "nicht verbunden",
+   "de_of": "f2f3e980"
+  },
+  "conn.stlink_unplugged_d": {
+   "zh": "登记的 ST-Link（{sn}）现在没插在电脑上",
+   "en": "The registered ST-Link ({sn}) is not plugged into this computer",
+   "en_of": "887a16b8",
+   "de": "Der registrierte ST-Link ({sn}) ist nicht am Computer eingesteckt",
+   "de_of": "887a16b8"
+  },
+  "conn.stlink_unreg": {
+   "zh": "未登记",
+   "en": "Not registered",
+   "en_of": "e6c8c45f",
+   "de": "Nicht registriert",
+   "de_of": "e6c8c45f"
+  },
+  "conn.stlink_unreg_d": {
+   "zh": "还没选 ST-Link：在接线登记里挑一个",
+   "en": "No ST-Link chosen yet: pick one in the wiring registration",
+   "en_of": "84998590",
+   "de": "Noch kein ST-Link gewählt: einen in der Verdrahtungsregistrierung wählen",
+   "de_of": "84998590"
+  },
+  "conn.stlink_unreg_one": {
+   "zh": "还没登记，电脑上只有这一个 ST-Link",
+   "en": "Not registered; this is the only ST-Link on the computer",
+   "en_of": "28528200",
+   "de": "Nicht registriert; dies ist der einzige ST-Link am Computer",
+   "de_of": "28528200"
+  },
+  "conn.stlink_use_this": {
+   "zh": "就用这个",
+   "en": "Use this one",
+   "en_of": "fa2dc1c7",
+   "de": "Diesen verwenden",
+   "de_of": "fa2dc1c7"
+  },
+  "go.conn.stlink_blink_nosn": {
+   "zh": "没说要闪哪个 ST-Link",
+   "en": "No ST-Link given to blink",
+   "en_of": "0b095e78",
+   "de": "Kein ST-Link zum Blinken angegeben",
+   "de_of": "0b095e78"
+  },
+  "go.conn.stlink_blink_failed": {
+   "zh": "闪板子灯没成功：{detail}",
+   "en": "Could not blink the board LED: {detail}",
+   "en_of": "4d38cb45",
+   "de": "Platinen-LED konnte nicht blinken: {detail}",
+   "de_of": "4d38cb45"
+  },
+  "go.stflow.flash_blank": {
+   "zh": "板子是空片，请烧录最新工装固件",
+   "en": "The chip is blank; flash the latest fixture firmware",
+   "en_of": "cb7d1ef3",
+   "de": "Der Chip ist leer; die neueste Fixture-Firmware aufspielen",
+   "de_of": "cb7d1ef3"
+  },
+  "go.stflow.flash_other_version": {
+   "zh": "板子上是别的版本工装固件，请烧录最新的",
+   "en": "The board has a different fixture version; flash the latest",
+   "en_of": "31ca7614",
+   "de": "Auf der Platine ist eine andere Fixture-Version; die neueste aufspielen",
+   "de_of": "31ca7614"
+  },
+  "go.stflow.flash_other_firmware": {
+   "zh": "板子上不是工装固件，请烧录最新工装固件",
+   "en": "The board is not running fixture firmware; flash the latest fixture firmware",
+   "en_of": "25cb4531",
+   "de": "Auf der Platine läuft keine Fixture-Firmware; die neueste Fixture-Firmware aufspielen",
+   "de_of": "25cb4531"
+  },
+  "go.stflow.bor_not_set": {
+   "zh": "BOR 没设上",
+   "en": "BOR not set",
+   "en_of": "050a4b19",
+   "de": "BOR nicht gesetzt",
+   "de_of": "050a4b19"
+  },
+  "go.stflow.bor_set_log": {
+   "zh": "已自动把欠压复位档位从 {from} 档设到 3 档（板子 …{uid}）",
+   "en": "Set the brownout-reset level from {from} to 3 automatically (board …{uid})",
+   "en_of": "f70f0c1b",
+   "de": "Brownout-Reset-Stufe automatisch von {from} auf 3 gesetzt (Platine …{uid})",
+   "de_of": "f70f0c1b"
+  },
+  "go.stflow.bor_failed_log": {
+   "zh": "BOR 没设上（板子 …{uid}）：{detail}",
+   "en": "BOR not set (board …{uid}): {detail}",
+   "en_of": "dd1bff09",
+   "de": "BOR nicht gesetzt (Platine …{uid}): {detail}",
+   "de_of": "dd1bff09"
+  },
+  "line.why.guard": {
+   "zh": "不是同一块板：ST-Link 上是 {st}，控制口上是 {ctl}",
+   "en": "Not the same board: the ST-Link is on {st}, the control port is on {ctl}",
+   "en_of": "4b01c83c",
+   "de": "Nicht dieselbe Platine: der ST-Link ist auf {st}, der Steuer-Port auf {ctl}",
+   "de_of": "4b01c83c"
+  },
+  "rd.step1": {
+   "zh": "第一步：ST-Link",
+   "en": "Step 1: ST-Link",
+   "en_of": "d1057003",
+   "de": "Schritt 1: ST-Link",
+   "de_of": "d1057003"
+  },
+  "rd.step1_hint": {
+   "zh": "选中板子接的 ST-Link。选中后板上绿灯（LED3）闪 8 秒，并读电压、芯片 UID、自动设欠压复位档。板子没上电就停在这一步。",
+   "en": "Pick the ST-Link wired to the board. On pick, the board's green LED (LED3) blinks 8 s, and the voltage, chip UID and brownout level are read / set. Not powered: it stops here.",
+   "en_of": "a33c65ea",
+   "de": "Den am Board angeschlossenen ST-Link wählen. Danach blinkt die grüne LED (LED3) 8 s, Spannung, Chip-UID und Unterspannungs-Stufe werden gelesen/gesetzt. Ohne Versorgung endet es hier.",
+   "de_of": "a33c65ea"
+  },
+  "rd.gated": {
+   "zh": "先完成第 {n} 步",
+   "en": "Finish step {n} first",
+   "en_of": "2cab270d",
+   "de": "Zuerst Schritt {n} abschließen",
+   "de_of": "2cab270d"
+  },
+  "rd.skipped": {
+   "zh": "没接 ST-Link，跳过",
+   "en": "No ST-Link, skipped",
+   "en_of": "c435aef8",
+   "de": "Kein ST-Link, übersprungen",
+   "de_of": "c435aef8"
+  },
+  "rd.autofind": {
+   "zh": "正在 RS232 上找工装固件…",
+   "en": "Looking for the fixture firmware on RS232…",
+   "en_of": "0438d20e",
+   "de": "Suche Prüf-Firmware über RS232…",
+   "de_of": "0438d20e"
+  },
+  "rd.redetect": {
+   "zh": "重新检测",
+   "en": "Re-detect",
+   "en_of": "7bdecac3",
+   "de": "Erneut erkennen",
+   "de_of": "7bdecac3"
+  },
+  "rd.flash_offer": {
+   "zh": "烧录最新工装固件",
+   "en": "Flash the latest fixture firmware",
+   "en_of": "68b72ecd",
+   "de": "Neueste Prüf-Firmware aufspielen",
+   "de_of": "68b72ecd"
+  },
+  "rd.flashing": {
+   "zh": "正在烧录工装固件…",
+   "en": "Flashing the fixture firmware…",
+   "en_of": "274a4413",
+   "de": "Prüf-Firmware wird aufgespielt…",
+   "de_of": "274a4413"
+  },
+  "rd.swd_4": {
+   "zh": "SWD 4 MHz",
+   "en": "SWD 4 MHz",
+   "en_of": "12474736",
+   "de": "SWD 4 MHz",
+   "de_of": "12474736"
+  },
+  "rd.swd_8": {
+   "zh": "SWD 8 MHz",
+   "en": "SWD 8 MHz",
+   "en_of": "ab39590d",
+   "de": "SWD 8 MHz",
+   "de_of": "ab39590d"
+  },
+  "rd.swd_hint": {
+   "zh": "烧录时这个 ST-Link 的 SWD 时钟，按 ST-Link 的序列号分别记住，换一个 ST-Link 就是它自己的记录。没记过的用 {def} MHz。擦不掉、读不到芯片时选 1 MHz：慢一点，但最稳。接线好的可以选 8 MHz。",
+   "en": "The SWD clock of this ST-Link for flashing, remembered for each ST-Link by its serial number: another ST-Link has its own. One never set runs at {def} MHz. If the board cannot be erased or its chip cannot be read, choose 1 MHz: slower but the safest. Good wiring may use 8 MHz.",
+   "en_of": "3625efef",
+   "de": "SWD-Takt dieses ST-Link beim Flashen, für jeden ST-Link nach seiner Seriennummer gemerkt: ein anderer ST-Link hat seinen eigenen. Ohne Eintrag gilt {def} MHz. Lässt sich die Platine nicht löschen oder der Chip nicht lesen, 1 MHz wählen: langsamer, aber am sichersten. Bei guter Verdrahtung geht 8 MHz.",
+   "de_of": "3625efef"
+  },
+  "rd.flash_failed": {
+   "zh": "烧录失败",
+   "en": "Flashing failed",
+   "en_of": "a975edc5",
+   "de": "Flashen fehlgeschlagen",
+   "de_of": "a975edc5"
+  },
+  "rd.flashed": {
+   "zh": "烧录完成，工装固件 {v}",
+   "en": "Flashing done, fixture firmware {v}",
+   "en_of": "12addcaa",
+   "de": "Flashen fertig, Prüf-Firmware {v}",
+   "de_of": "12addcaa"
+  },
+  "knxwin.sec.ends": {
+   "zh": "① 两头的状况",
+   "en": "① Both ends",
+   "en_of": "4b3e8962",
+   "de": "① Beide Seiten",
+   "de_of": "4b3e8962"
+  },
+  "knxwin.sec.send": {
+   "zh": "② 发报文",
+   "en": "② Send a telegram",
+   "en_of": "c86c8793",
+   "de": "② Telegramm senden",
+   "de_of": "c86c8793"
+  },
+  "knxwin.sec.heard": {
+   "zh": "③ 总线上的报文",
+   "en": "③ Telegrams on the bus",
+   "en_of": "f23c6ca5",
+   "de": "③ Telegramme am Bus",
+   "de_of": "f23c6ca5"
+  },
+  "knxwin.sec.heard_tip": {
+   "zh": "一条报文一行：板子和电脑收到或发出的同一条报文合在一行（组地址、类型、值相同，源地址相同，前后 1.5 秒内），「板子」「电脑」两列说各自收到没有。电脑收到的是它选的那个 KNX 接口所在线路上的报文，板子收到的是板子 KNX 端子那条线上的。坏帧和确认只有板子那边有",
+   "en": "One row per telegram: what the board and the PC received or sent of the same telegram is one row (same group address, kind, value and source, within 1.5 s); the Board and PC columns say whether each received it. The PC hears the line its chosen KNX interface is on, the board the line on its KNX terminals. Bad frames and acknowledges are the board's only",
+   "en_of": "c9610c07",
+   "de": "Eine Zeile je Telegramm: was Platine und PC vom selben Telegramm empfangen oder gesendet haben, steht in einer Zeile (gleiche Gruppenadresse, Art, Wert und Quelle, innerhalb 1,5 s); die Spalten Platine und PC sagen, ob jede Seite es empfing. Der PC hört die Linie seiner gewählten KNX-Schnittstelle, die Platine die Linie an ihren KNX-Klemmen. Fehlerhafte Rahmen und Quittungen gibt es nur auf Platinenseite",
+   "de_of": "c9610c07"
+  },
+  "knxwin.b.idle": {
+   "zh": "还没开始",
+   "en": "not started",
+   "en_of": "b2cf6d94",
+   "de": "nicht gestartet",
+   "de_of": "b2cf6d94"
+  },
+  "knxwin.b.idle_d": {
+   "zh": "没在跑：点窗口上面的「开始」。板子没连上（控制口未连接）时开不起来，先看左边接线。",
+   "en": "Not running: press Start at the top of the window. It cannot start while the board is not connected (no control port); see the wiring on the left first.",
+   "en_of": "d5cb376a",
+   "de": "Läuft nicht: oben im Fenster „Starten“ drücken. Ohne verbundene Platine (kein Steueranschluss) startet es nicht; erst links die Verdrahtung ansehen.",
+   "de_of": "d5cb376a"
+  },
+  "knxwin.b.dead": {
+   "zh": "总线没电",
+   "en": "bus unpowered",
+   "en_of": "24070563",
+   "de": "Bus ohne Spannung",
+   "de_of": "24070563"
+  },
+  "knxwin.b.dead_d": {
+   "zh": "板子的 KNX 收发器没从总线上取到电：查 C03/C04 的总线线和 KNX 电源。",
+   "en": "The board's KNX transceiver gets no power from the bus: check the bus wires on C03/C04 and the KNX supply.",
+   "en_of": "879235c1",
+   "de": "Der KNX-Transceiver der Platine bekommt keine Spannung vom Bus: Busleitung an C03/C04 und KNX-Netzteil prüfen.",
+   "de_of": "879235c1"
+  },
+  "knxwin.b.noisy": {
+   "zh": "接收线路异常",
+   "en": "receive line faulty",
+   "en_of": "6a0ce30d",
+   "de": "Empfangsleitung gestört",
+   "de_of": "6a0ce30d"
+  },
+  "knxwin.b.noisy_d": {
+   "zh": "总线有电。接收脚上每秒约 {pps} 个杂乱脉冲，收不到正常报文。",
+   "en": "The bus is powered. The receive pin sees about {pps} stray pulses a second; no proper telegram gets through.",
+   "en_of": "7b6ee3f0",
+   "de": "Der Bus hat Spannung. Am Empfangspin etwa {pps} Störimpulse pro Sekunde; kein ordentliches Telegramm kommt durch.",
+   "de_of": "7b6ee3f0"
+  },
+  "knxwin.b.ok": {
+   "zh": "正常",
+   "en": "OK",
+   "en_of": "f78d037a",
+   "de": "in Ordnung",
+   "de_of": "f78d037a"
+  },
+  "knxwin.b.ok_d": {
+   "zh": "总线有电，收发正常。",
+   "en": "The bus is powered; sending and receiving work.",
+   "en_of": "89afeabe",
+   "de": "Der Bus hat Spannung; Senden und Empfangen gehen.",
+   "de_of": "89afeabe"
+  },
+  "knxwin.b.unknown": {
+   "zh": "还不知道",
+   "en": "not known yet",
+   "en_of": "c14a216e",
+   "de": "noch unbekannt",
+   "de_of": "c14a216e"
+  },
+  "knxwin.b.counts": {
+   "zh": "完整报文 {good} · 坏帧 {bad} · 确认 {ack}",
+   "en": "Telegrams {good} · bad frames {bad} · acks {ack}",
+   "en_of": "ecc90341",
+   "de": "Telegramme {good} · fehlerhafte Rahmen {bad} · Quittungen {ack}",
+   "de_of": "ecc90341"
+  },
+  "knxwin.b.tip": {
+   "zh": "正常时报文之间线路是安静的，每秒只有几十个脉冲。\n脉冲 {pulses}（每秒 {pps}，丢 {dropped}），最近一次安静 {quiet} ms\n脉宽平均 {w} µs（应约 35 µs），间隔平均 {d} µs\n坏字符 {chars}，半截报文 {partial}\n校验：原样过 {raw}，反相才过 {inv}，都不过 {crcbad}\n板子发出 {tx} 条",
+   "en": "Normally the line is quiet between telegrams, tens of pulses a second.\nPulses {pulses} ({pps} a second, {dropped} dropped), last quiet {quiet} ms\nMean width {w} µs (about 35 µs expected), mean gap {d} µs\nBad characters {chars}, cut-off telegrams {partial}\nCheck: passed as received {raw}, only inverted {inv}, neither {crcbad}\nSent by the board {tx}",
+   "en_of": "81d007aa",
+   "de": "Normal ist die Leitung zwischen Telegrammen ruhig, einige zehn Impulse pro Sekunde.\nImpulse {pulses} ({pps} pro Sekunde, {dropped} verloren), zuletzt ruhig {quiet} ms\nMittlere Breite {w} µs (etwa 35 µs erwartet), mittlerer Abstand {d} µs\nFehlerhafte Zeichen {chars}, abgeschnittene Telegramme {partial}\nPrüfung: wie empfangen {raw}, nur invertiert {inv}, keins {crcbad}\nVon der Platine gesendet {tx}",
+   "de_of": "81d007aa"
+  },
+  "knxwin.p.ok": {
+   "zh": "{name}，正常",
+   "en": "{name}, OK",
+   "en_of": "002d6acf",
+   "de": "{name}, in Ordnung",
+   "de_of": "002d6acf"
+  },
+  "knxwin.p.ok_d": {
+   "zh": "已连上（{emi}）。电脑听的是这个接口所在的那条 KNX 线，用来核对两边收没收到，见 ③ 的「电脑」一列",
+   "en": "Connected ({emi}). The PC listens on the KNX line this interface is on, to check what each side received: see the PC column in ③",
+   "en_of": "53876b4c",
+   "de": "Verbunden ({emi}). Der PC hört die KNX-Linie dieser Schnittstelle, um zu prüfen, was jede Seite empfing: siehe Spalte PC in ③",
+   "de_of": "53876b4c"
+  },
+  "knxwin.p.none": {
+   "zh": "没连 KNX 接口",
+   "en": "no KNX interface",
+   "en_of": "f349ed59",
+   "de": "keine KNX-Schnittstelle",
+   "de_of": "f349ed59"
+  },
+  "knxwin.p.closed": {
+   "zh": "KNX 接口用不了",
+   "en": "KNX interface unusable",
+   "en_of": "83f7853c",
+   "de": "KNX-Schnittstelle nicht nutzbar",
+   "de_of": "83f7853c"
+  },
+  "knxwin.p.none_tip": {
+   "zh": "没有电脑这一头时，只能让板子发、看板子收到什么；「电脑发」、核对和「电脑听到的」用不了。\n要用：在下面选一个 KNX 接口——插在这台电脑上的 KNX USB，或同一网络里的 KNX IP 接口，它们要和板子接在同一条 KNX 总线上。",
+   "en": "Without the PC's end only the board can send and you see what it received; sending from the PC, the check and PC heard are off.\nTo use it: pick a KNX interface below - a KNX USB interface on this PC or a KNX IP interface on the same network, on the same KNX bus as the board.",
+   "en_of": "cb95c3f5",
+   "de": "Ohne die PC-Seite kann nur die Platine senden, und man sieht, was sie empfing; Senden vom PC, die Prüfung und „PC hörte“ entfallen.\nDazu unten eine KNX-Schnittstelle wählen - KNX-USB an diesem PC oder eine KNX-IP-Schnittstelle im selben Netz, am selben KNX-Bus wie die Platine.",
+   "de_of": "cb95c3f5"
+  },
+  "knxwin.p.tip": {
+   "zh": "{emi}；发了 {tx} 条，收到 {rx} 条；接口确认：发成了 {ok} 条，没发成 {fail} 条",
+   "en": "{emi}; sent {tx}, received {rx}; interface confirmations: {ok} sent, {fail} not sent",
+   "en_of": "8d405b97",
+   "de": "{emi}; gesendet {tx}, empfangen {rx}; Bestätigungen der Schnittstelle: {ok} gesendet, {fail} nicht gesendet",
+   "de_of": "8d405b97"
+  },
+  "knxwin.f.who": {
+   "zh": "谁发",
+   "en": "Sender",
+   "en_of": "a7ae51bd",
+   "de": "Sender",
+   "de_of": "a7ae51bd"
+  },
+  "knxwin.who.board": {
+   "zh": "板子发",
+   "en": "Board",
+   "en_of": "5e348f58",
+   "de": "Platine",
+   "de_of": "5e348f58"
+  },
+  "knxwin.who.pc_send": {
+   "zh": "电脑发",
+   "en": "PC",
+   "en_of": "e11c81e4",
+   "de": "PC",
+   "de_of": "e11c81e4"
+  },
+  "knxwin.f.ga_tip": {
+   "zh": "主/中/子，例如 1/2/3。默认挑没人用的地址，免得动到现场设备。",
+   "en": "main/middle/sub, e.g. 1/2/3. The default is one nobody uses, so no installed device reacts.",
+   "en_of": "28f57011",
+   "de": "Haupt/Mittel/Unter, z. B. 1/2/3. Voreingestellt ist eine unbenutzte Adresse, damit kein installiertes Gerät reagiert.",
+   "de_of": "28f57011"
+  },
+  "knxwin.f.type": {
+   "zh": "值的类型",
+   "en": "Value type",
+   "en_of": "edd9ad93",
+   "de": "Werttyp",
+   "de_of": "edd9ad93"
+  },
+  "knxwin.t.sw": {
+   "zh": "开关",
+   "en": "switch",
+   "en_of": "d7716c4a",
+   "de": "Schalten",
+   "de_of": "d7716c4a"
+  },
+  "knxwin.t.num": {
+   "zh": "0–63",
+   "en": "0–63",
+   "en_of": "85cb2e57",
+   "de": "0–63",
+   "de_of": "85cb2e57"
+  },
+  "knxwin.t.temp": {
+   "zh": "温度 °C",
+   "en": "temperature °C",
+   "en_of": "41bfa830",
+   "de": "Temperatur °C",
+   "de_of": "41bfa830"
+  },
+  "knxwin.sw.on": {
+   "zh": "开（1）",
+   "en": "on (1)",
+   "en_of": "a34728c2",
+   "de": "ein (1)",
+   "de_of": "a34728c2"
+  },
+  "knxwin.sw.off": {
+   "zh": "关（0）",
+   "en": "off (0)",
+   "en_of": "ebfbaf03",
+   "de": "aus (0)",
+   "de_of": "ebfbaf03"
+  },
+  "knxwin.sw.toggle": {
+   "zh": "轮流",
+   "en": "alternate",
+   "en_of": "cafc36cc",
+   "de": "abwechselnd",
+   "de_of": "cafc36cc"
+  },
+  "knxwin.f.how": {
+   "zh": "发送模式",
+   "en": "Send mode",
+   "en_of": "662a1800",
+   "de": "Sendemodus",
+   "de_of": "662a1800"
+  },
+  "knxwin.how.once": {
+   "zh": "发一次",
+   "en": "once",
+   "en_of": "35a2065e",
+   "de": "einmal",
+   "de_of": "35a2065e"
+  },
+  "knxwin.how.rep": {
+   "zh": "连续发",
+   "en": "repeatedly",
+   "en_of": "32528322",
+   "de": "wiederholt",
+   "de_of": "32528322"
+  },
+  "knxwin.f.secs": {
+   "zh": "共",
+   "en": "for",
+   "en_of": "3b6ef811",
+   "de": "für",
+   "de_of": "3b6ef811"
+  },
+  "knxwin.f.secs_unit": {
+   "zh": "秒",
+   "en": "s",
+   "en_of": "eb6aaba1",
+   "de": "s",
+   "de_of": "eb6aaba1"
+  },
+  "knxwin.f.rep_tip": {
+   "zh": "连续发 60 秒能看出板子收发整帧久了会不会卡死（原来「收发整帧」那一项做的事）。「轮流」只在连续发时能选。",
+   "en": "Sending for 60 s shows whether the board hangs after a while of whole telegrams (what the former 收发整帧 item did). 轮流 is only for repeated sending.",
+   "en_of": "a1bc2153",
+   "de": "60 s Senden zeigt, ob die Platine nach einer Weile ganzer Telegramme hängen bleibt (was der frühere Punkt „Ganze Telegramme“ tat). „Abwechselnd“ nur beim wiederholten Senden.",
+   "de_of": "a1bc2153"
+  },
+  "knxwin.f.src_tip": {
+   "zh": "板子发报文时用的源地址（区.线.设备）。空着用板子的 15.15.250。",
+   "en": "The source address the board sends from (area.line.device). Empty uses the board's 15.15.250.",
+   "en_of": "0fad528e",
+   "de": "Absenderadresse der Platine (Bereich.Linie.Gerät). Leer nutzt 15.15.250 der Platine.",
+   "de_of": "0fad528e"
+  },
+  "knxwin.say": {
+   "zh": "{who}，往组地址 {ga} 写 {what}",
+   "en": "{who} writes {what} to group address {ga}",
+   "en_of": "9bb41263",
+   "de": "{who} schreibt {what} an Gruppenadresse {ga}",
+   "de_of": "9bb41263"
+  },
+  "knxwin.say.board": {
+   "zh": "板子以 {src} 的身份",
+   "en": "The board, as {src},",
+   "en_of": "409a60c6",
+   "de": "Die Platine als {src}",
+   "de_of": "409a60c6"
+  },
+  "knxwin.say.pc": {
+   "zh": "电脑经 KNX USB 接口",
+   "en": "The PC, through its KNX USB interface,",
+   "en_of": "fb584e12",
+   "de": "Der PC über seine KNX-USB-Schnittstelle",
+   "de_of": "fb584e12"
+  },
+  "knxwin.say.on": {
+   "zh": "「开」",
+   "en": "on",
+   "en_of": "f4f1e13a",
+   "de": "„ein“",
+   "de_of": "f4f1e13a"
+  },
+  "knxwin.say.off": {
+   "zh": "「关」",
+   "en": "off",
+   "en_of": "f22f8a1f",
+   "de": "„aus“",
+   "de_of": "f22f8a1f"
+  },
+  "knxwin.say.toggle": {
+   "zh": "「开」「关」轮流",
+   "en": "on and off in turn",
+   "en_of": "935ec4b4",
+   "de": "abwechselnd „ein“ und „aus“",
+   "de_of": "935ec4b4"
+  },
+  "knxwin.say.rep": {
+   "zh": "，每 {every} ms 一条，共 {secs} 秒（{n} 条）。",
+   "en": ", one every {every} ms for {secs} s ({n} in all).",
+   "en_of": "c20fdeef",
+   "de": ", alle {every} ms eins, {secs} s lang ({n} insgesamt).",
+   "de_of": "c20fdeef"
+  },
+  "knxwin.say.raw_tip": {
+   "zh": "灰色是这条报文上总线的原始字节：控制 · 源地址 · 组地址 · 长度 · 命令 · 值 · 校验。电脑发的源地址由接口自己填，所以不列。",
+   "en": "Grey are the telegram's octets on the bus: control · source · group address · length · command · value · check. The PC's interface puts in its own source, so they are not listed for the PC.",
+   "en_of": "5bc46cf4",
+   "de": "Grau sind die Bytes des Telegramms auf dem Bus: Steuerfeld · Absender · Gruppenadresse · Länge · Befehl · Wert · Prüfsumme. Beim PC setzt die Schnittstelle den Absender selbst, daher dort nicht gezeigt.",
+   "de_of": "5bc46cf4"
+  },
+  "knxwin.err.ga": {
+   "zh": "组地址要写成 主/中/子，例如 1/2/3（主 0–31、中 0–7、子 0–255）",
+   "en": "Write the group address as main/middle/sub, e.g. 1/2/3 (main 0–31, middle 0–7, sub 0–255)",
+   "en_of": "41713fec",
+   "de": "Gruppenadresse als Haupt/Mittel/Unter, z. B. 1/2/3 (Haupt 0–31, Mittel 0–7, Unter 0–255)",
+   "de_of": "41713fec"
+  },
+  "knxwin.err.num": {
+   "zh": "值要是 0–63 的整数",
+   "en": "The value must be a whole number 0–63",
+   "en_of": "ae9598f2",
+   "de": "Der Wert muss eine ganze Zahl 0–63 sein",
+   "de_of": "ae9598f2"
+  },
+  "knxwin.err.temp": {
+   "zh": "温度要是 −671088 到 670760 之间的数",
+   "en": "The temperature must be a number from −671088 to 670760",
+   "en_of": "83e1df9e",
+   "de": "Die Temperatur muss eine Zahl von −671088 bis 670760 sein",
+   "de_of": "83e1df9e"
+  },
+  "knxwin.err.src": {
+   "zh": "源地址要写成 区.线.设备，例如 1.1.250（区、线 0–15，设备 0–255）",
+   "en": "Write the source as area.line.device, e.g. 1.1.250 (area, line 0–15, device 0–255)",
+   "en_of": "89bbccbb",
+   "de": "Absender als Bereich.Linie.Gerät, z. B. 1.1.250 (Bereich, Linie 0–15, Gerät 0–255)",
+   "de_of": "89bbccbb"
+  },
+  "knxwin.err.secs": {
+   "zh": "「共几秒」要大于 0",
+   "en": "The duration must be more than 0 s",
+   "en_of": "f8acc90f",
+   "de": "Die Dauer muss größer als 0 s sein",
+   "de_of": "f8acc90f"
+  },
+  "knxwin.view.bad": {
+   "zh": "坏帧",
+   "en": "Bad frames",
+   "en_of": "ae57ac69",
+   "de": "Fehlerhafte Rahmen",
+   "de_of": "ae57ac69"
+  },
+  "knxwin.view.all": {
+   "zh": "全部报文",
+   "en": "All telegrams",
+   "en_of": "16aad47b",
+   "de": "Alle Telegramme",
+   "de_of": "16aad47b"
+  },
+  "knxwin.merge": {
+   "zh": "合并一行",
+   "en": "One row each",
+   "en_of": "be94c3b0",
+   "de": "Eine Zeile je",
+   "de_of": "be94c3b0"
+  },
+  "knxwin.ph.src": {
+   "zh": "如 9.0.12",
+   "en": "e.g. 9.0.12",
+   "en_of": "8e2779a0",
+   "de": "z. B. 9.0.12",
+   "de_of": "8e2779a0"
+  },
+  "knxwin.ph.dst": {
+   "zh": "如 7/5",
+   "en": "e.g. 7/5",
+   "en_of": "c9be12c1",
+   "de": "z. B. 7/5",
+   "de_of": "c9be12c1"
+  },
+  "knxwin.col.last": {
+   "zh": "最近一次",
+   "en": "Last",
+   "en_of": "02ed36cc",
+   "de": "Zuletzt",
+   "de_of": "02ed36cc"
+  },
+  "knxwin.col.value_last": {
+   "zh": "值（最新）",
+   "en": "Value (latest)",
+   "en_of": "39001930",
+   "de": "Wert (neuester)",
+   "de_of": "39001930"
+  },
+  "knxwin.col.count": {
+   "zh": "次数",
+   "en": "Count",
+   "en_of": "d4a97e75",
+   "de": "Anzahl",
+   "de_of": "d4a97e75"
+  },
+  "knxwin.col.n": {
+   "zh": "字节数",
+   "en": "Octets",
+   "en_of": "7fd5ef08",
+   "de": "Bytes",
+   "de_of": "7fd5ef08"
+  },
+  "knxwin.col.raw": {
+   "zh": "原始字节",
+   "en": "Raw octets",
+   "en_of": "f51149c5",
+   "de": "Rohbytes",
+   "de_of": "f51149c5"
+  },
+  "knxwin.col.why": {
+   "zh": "为什么算坏的",
+   "en": "Why it is bad",
+   "en_of": "f6702868",
+   "de": "Warum fehlerhaft",
+   "de_of": "f6702868"
+  },
+  "knxwin.v.on": {
+   "zh": "开（1）",
+   "en": "on (1)",
+   "en_of": "a34728c2",
+   "de": "ein (1)",
+   "de_of": "a34728c2"
+  },
+  "knxwin.v.off": {
+   "zh": "关（0）",
+   "en": "off (0)",
+   "en_of": "ebfbaf03",
+   "de": "aus (0)",
+   "de_of": "ebfbaf03"
+  },
+  "knxwin.tag.rep": {
+   "zh": "重发",
+   "en": "repeat",
+   "en_of": "95907b8e",
+   "de": "Wiederholung",
+   "de_of": "95907b8e"
+  },
+  "knxwin.tag.reps": {
+   "zh": "其中重发 {n}",
+   "en": "{n} repeats",
+   "en_of": "74e91c97",
+   "de": "davon {n} Wiederholungen",
+   "de_of": "74e91c97"
+  },
+  "knxwin.tag.rep_tip": {
+   "zh": "发送方没等到确认，同一条又发了一遍（KNX 规定最多重发 3 遍）。总线上没有设备认这个组地址时就会这样。",
+   "en": "The sender got no acknowledge and sent the same telegram again (KNX allows up to 3 repeats). It happens when no device on the bus owns the group address.",
+   "en_of": "25c72c5c",
+   "de": "Der Sender bekam keine Quittung und sendete dasselbe Telegramm erneut (KNX erlaubt bis zu 3 Wiederholungen). So ist es, wenn kein Gerät am Bus die Gruppenadresse kennt.",
+   "de_of": "25c72c5c"
+  },
+  "knxwin.tag.noise": {
+   "zh": "可能是噪声凑巧通过",
+   "en": "maybe noise that passed by chance",
+   "en_of": "ea219382",
+   "de": "evtl. zufällig bestandenes Rauschen",
+   "de_of": "ea219382"
+  },
+  "knxwin.tag.noise_tip": {
+   "zh": "接收线路有噪声时，乱码偶尔会碰巧凑对校验（约 1/256），这种「报文」的地址多半对不上实物。",
+   "en": "On a noisy receive line garbage now and then passes the check by chance (about 1 in 256); such a telegram's addresses rarely match a real device.",
+   "en_of": "509d2b68",
+   "de": "Bei gestörter Empfangsleitung besteht Müll gelegentlich zufällig die Prüfung (etwa 1 zu 256); die Adressen passen dann selten zu einem echten Gerät.",
+   "de_of": "509d2b68"
+  },
+  "knxwin.bad.long": {
+   "zh": "16 字节还凑不成报文",
+   "en": "16 octets and still no telegram",
+   "en_of": "4efaeba4",
+   "de": "16 Bytes und noch kein Telegramm",
+   "de_of": "4efaeba4"
+  },
+  "knxwin.bad.crc": {
+   "zh": "长度对上了，校验不过",
+   "en": "length right, check failed",
+   "en_of": "036c215a",
+   "de": "Länge stimmt, Prüfung falsch",
+   "de_of": "036c215a"
+  },
+  "knxwin.bad.short": {
+   "zh": "半截断了",
+   "en": "cut off",
+   "en_of": "fd26aad5",
+   "de": "abgeschnitten",
+   "de_of": "fd26aad5"
+  },
+  "knxwin.bad.more": {
+   "zh": "只显示最近 {shown} 条，更早的 {n} 条只计数。",
+   "en": "Only the last {shown} are shown; {n} older ones are only counted.",
+   "en_of": "e1c84dd1",
+   "de": "Nur die letzten {shown} werden gezeigt; {n} ältere nur gezählt.",
+   "de_of": "e1c84dd1"
+  },
+  "knxwin.ack.bad": {
+   "zh": "认不出",
+   "en": "unreadable",
+   "en_of": "7e641673",
+   "de": "unlesbar",
+   "de_of": "7e641673"
+  },
+  "knxwin.res.ok_pc": {
+   "zh": "✓ 电脑收到了，内容一致",
+   "en": "✓ the PC received it, same content",
+   "en_of": "45cba42f",
+   "de": "✓ der PC hat es empfangen, gleicher Inhalt",
+   "de_of": "45cba42f"
+  },
+  "knxwin.res.ok_board": {
+   "zh": "✓ 板子收到了，内容一致",
+   "en": "✓ the board received it, same content",
+   "en_of": "36c00e08",
+   "de": "✓ die Platine hat es empfangen, gleicher Inhalt",
+   "de_of": "36c00e08"
+  },
+  "knxwin.res.missing_pc": {
+   "zh": "✗ 2 秒内电脑没收到",
+   "en": "✗ the PC did not receive it within 2 s",
+   "en_of": "135e7ed8",
+   "de": "✗ der PC hat es in 2 s nicht empfangen",
+   "de_of": "135e7ed8"
+  },
+  "knxwin.res.missing_board": {
+   "zh": "✗ 2 秒内板子没收到",
+   "en": "✗ the board did not receive it within 2 s",
+   "en_of": "217c66d2",
+   "de": "✗ die Platine hat es in 2 s nicht empfangen",
+   "de_of": "217c66d2"
+  },
+  "knxwin.res.bad": {
+   "zh": "✗ 对方收到的内容不一样：{got}",
+   "en": "✗ the other end received something else: {got}",
+   "en_of": "e264484a",
+   "de": "✗ die Gegenseite empfing etwas anderes: {got}",
+   "de_of": "e264484a"
+  },
+  "knxwin.res.unsent": {
+   "zh": "✗ 没发出去",
+   "en": "✗ not sent",
+   "en_of": "50b3ba85",
+   "de": "✗ nicht gesendet",
+   "de_of": "50b3ba85"
+  },
+  "knxwin.b.title": {
+   "zh": "板子：{word}",
+   "en": "Board: {word}",
+   "en_of": "4e358a97",
+   "de": "Platine: {word}",
+   "de_of": "4e358a97"
+  },
+  "knxwin.p.title": {
+   "zh": "电脑：{word}",
+   "en": "PC: {word}",
+   "en_of": "e64d1aa0",
+   "de": "PC: {word}",
+   "de_of": "e64d1aa0"
+  },
+  "knxwin.stop_rep": {
+   "zh": "停止连发",
+   "en": "Stop repeating",
+   "en_of": "e2623e2c",
+   "de": "Wiederholung stoppen",
+   "de_of": "e2623e2c"
+  },
+  "knxwin.why.secure": {
+   "zh": "这台接口开了 KNX IP Secure，要 ETS 项目里的密码，PortTool 现在不支持：在 ETS 里关掉它的 Secure，或换一台不加密的接口",
+   "en": "this interface has KNX IP Secure on, which needs the passwords from the ETS project; PortTool does not support it yet: turn Secure off in ETS, or use an unencrypted interface",
+   "en_of": "2da64f9e",
+   "de": "diese Schnittstelle hat KNX IP Secure an, das die Passwörter aus dem ETS-Projekt braucht; PortTool unterstützt das noch nicht: Secure in ETS abschalten oder eine unverschlüsselte Schnittstelle nehmen",
+   "de_of": "2da64f9e"
+  },
+  "knxwin.why.busy": {
+   "zh": "这台接口没有空闲的隧道了（别的软件，比如 ETS，占满了）：关掉一个再点「再查」",
+   "en": "this interface has no free tunnel (other software such as ETS uses them all): close one and press 再查",
+   "en_of": "cdd280fd",
+   "de": "diese Schnittstelle hat keinen freien Tunnel (andere Software wie ETS belegt alle): einen schließen und „Erneut suchen“ drücken",
+   "de_of": "cdd280fd"
+  },
+  "knxwin.iface.choose": {
+   "zh": "选一个 KNX 接口",
+   "en": "choose a KNX interface",
+   "en_of": "7a4ad56e",
+   "de": "KNX-Schnittstelle wählen",
+   "de_of": "7a4ad56e"
+  },
+  "knxwin.iface.none": {
+   "zh": "没找到 KNX 接口",
+   "en": "no KNX interface found",
+   "en_of": "175eb170",
+   "de": "keine KNX-Schnittstelle gefunden",
+   "de_of": "175eb170"
+  },
+  "knxwin.iface.rescan": {
+   "zh": "再查",
+   "en": "Search again",
+   "en_of": "bb90f924",
+   "de": "Erneut suchen",
+   "de_of": "bb90f924"
+  },
+  "knxwin.iface.scanning": {
+   "zh": "正在找……",
+   "en": "Searching…",
+   "en_of": "97d29c25",
+   "de": "Suche…",
+   "de_of": "97d29c25"
+  },
+  "knxwin.iface.tip": {
+   "zh": "列出插在这台电脑上的 KNX USB 接口，和这台电脑所在网络上的 KNXnet/IP 接口（每块网卡广播查一次，约 3 秒）。每项写名字、地址和 KNX 个体地址，开了 KNX IP Secure 的标「Secure」，不能用。\n选哪个就用哪个连总线，像 ETS 选接口；记住，下次打开还是它。窗口开着时换，电脑那头重新连，板子那头不受影响。",
+   "en": "Lists the KNX USB interfaces plugged into this PC and the KNXnet/IP interfaces on this PC's networks (one broadcast per network card, about 3 s). Each shows its name, address and KNX individual address; those with KNX IP Secure on are marked Secure and cannot be used.\nThe one you pick connects to the bus, as the interface choice in ETS; it is remembered for next time. Changing it while the window is open reconnects the PC's end; the board's end is not touched.",
+   "en_of": "b6bc1df4",
+   "de": "Listet die an diesem PC steckenden KNX-USB-Schnittstellen und die KNXnet/IP-Schnittstellen in den Netzen dieses PCs (je Netzwerkkarte eine Suche, etwa 3 s). Jede mit Name, Adresse und physikalischer Adresse; solche mit KNX IP Secure sind als Secure markiert und nicht nutzbar.\nDie gewählte verbindet mit dem Bus, wie die Schnittstellenwahl in ETS; sie wird gemerkt. Ein Wechsel bei offenem Fenster verbindet die PC-Seite neu; die Platinenseite bleibt unberührt.",
+   "de_of": "b6bc1df4"
+  },
+  "go.conn.board_changed": {
+   "zh": "控制口上换了一块板（{old} → {new}），固件 {fw}，已重新读取；转换器要重新识别",
+   "en": "Another board on the control port ({old} → {new}), firmware {fw}, read again; the converters must be identified again",
+   "en_of": "42ddb57f",
+   "de": "Andere Platine am Steueranschluss ({old} → {new}), Firmware {fw}, neu gelesen; die Wandler müssen neu erkannt werden",
+   "de_of": "42ddb57f"
+  },
+  "rd.rechecking": {
+   "zh": "正在检测……",
+   "en": "Checking…",
+   "en_of": "0c63cd8c",
+   "de": "Prüfe…",
+   "de_of": "0c63cd8c"
+  },
+  "rd.redetect_hint": {
+   "zh": "从 ST-Link 开始，把每一行重新查一遍：ST-Link 和板子有没有电、芯片上的固件、控制口上的板子（问一次 pt.id）、电脑上的串口、RS485 / CAN 转换器、板子的网口地址、KNX 接口。找不到的写「未连接」或「没应答」，不留上一次的结果。跑测试时控制口和转换器不问。",
+   "en": "Checks every row again, starting with the ST-Link: the ST-Link and the board's power, the firmware on the chip, the board on the control port (one pt.id), this PC's serial ports, the RS485 / CAN converters, the board's network address, the KNX interfaces. What is not found says not connected or not answering; nothing from last time stays. The control port and converters are not asked while a test runs.",
+   "en_of": "c7405f26",
+   "de": "Prüft jede Zeile neu, beginnend beim ST-Link: ST-Link und Spannung der Platine, Firmware auf dem Chip, die Platine am Steueranschluss (ein pt.id), die seriellen Anschlüsse dieses PCs, die RS485-/CAN-Wandler, die Netzadresse der Platine, die KNX-Schnittstellen. Was nicht gefunden wird, heißt „nicht verbunden“ oder „antwortet nicht“; nichts vom letzten Mal bleibt stehen. Steueranschluss und Wandler werden während eines Tests nicht gefragt.",
+   "de_of": "c7405f26"
+  },
+  "conn.ctl_silent": {
+   "zh": "没应答",
+   "en": "not answering",
+   "en_of": "b1326365",
+   "de": "antwortet nicht",
+   "de_of": "b1326365"
+  },
+  "conn.ctl_silent_d": {
+   "zh": "控制口开着，但板子已经 {s} 秒没回话：板子断电了、RS232 线拔了，或者板子卡住了",
+   "en": "The control port is open but the board has not answered for {s} s: the board lost power, the RS232 cable is out, or the board hangs",
+   "en_of": "b4da5e8f",
+   "de": "Der Steueranschluss ist offen, aber die Platine antwortet seit {s} s nicht: keine Spannung, RS232-Kabel gezogen oder die Platine hängt",
+   "de_of": "b4da5e8f"
+  },
+  "conn.port_gone": {
+   "zh": "未连接",
+   "en": "not connected",
+   "en_of": "f2f3e980",
+   "de": "nicht verbunden",
+   "de_of": "f2f3e980"
+  },
+  "conn.port_gone_d": {
+   "zh": "登记的 {com} 现在不在这台电脑上：转换器拔掉了，或者换了 USB 口",
+   "en": "The registered {com} is not on this PC now: the converter was unplugged or moved to another USB socket",
+   "en_of": "a36e6fb6",
+   "de": "Das eingetragene {com} ist jetzt nicht an diesem PC: Wandler abgezogen oder an einen anderen USB-Anschluss gesteckt",
+   "de_of": "a36e6fb6"
+  },
+  "rd.swd_1": {
+   "zh": "SWD 1 MHz",
+   "en": "SWD 1 MHz",
+   "en_of": "77638dbb",
+   "de": "SWD 1 MHz",
+   "de_of": "77638dbb"
+  },
+  "rd.s2": {
+   "zh": "第二步：控制口（RS232）",
+   "en": "Step 2: control port (RS232)",
+   "en_of": "8b7ce2f4",
+   "de": "Schritt 2: Steueranschluss (RS232)",
+   "de_of": "8b7ce2f4"
+  },
+  "rd.s2_hint": {
+   "zh": "ST-Link 看到板子有电后，在电脑的串口上找回答这块板子 UID 的工装固件；没插 ST-Link 就直接在 RS232 上找。找到哪个版本都先连上，版本旧或没有有效版本在顶部「使用说明」旁边处理。",
+   "en": "Once the ST-Link sees the board powered, this PC's serial ports are asked for a fixture answering with this board's UID; with no ST-Link, RS232 is searched at once. Any version found is connected; an old or unreadable version is handled at the top, beside the user guide.",
+   "en_of": "d19e8743",
+   "de": "Sobald der ST-Link die Platine mit Spannung sieht, werden die seriellen Anschlüsse nach einer Prüf-Firmware mit der UID dieser Platine gefragt; ohne ST-Link wird sofort auf RS232 gesucht. Jede gefundene Version wird verbunden; eine alte oder unlesbare Version wird oben neben der Anleitung behandelt.",
+   "de_of": "d19e8743"
+  },
+  "rd.s3": {
+   "zh": "第三步：其余端口",
+   "en": "Step 3: the other ports",
+   "en_of": "a6fa3533",
+   "de": "Schritt 3: die übrigen Anschlüsse",
+   "de_of": "a6fa3533"
+  },
+  "rd.rs232_none_fw": {
+   "zh": "ST-Link 读到的芯片上没有本包的工装固件，串口上也没有工装固件回答。在顶部「使用说明」旁边点烧录，烧完会自动连上。",
+   "en": "The chip read through the ST-Link does not carry this package's fixture, and no fixture answered on a serial port. Flash it at the top, beside the user guide; it connects by itself afterwards.",
+   "en_of": "c8148b9f",
+   "de": "Der über den ST-Link gelesene Chip trägt nicht die Prüf-Firmware dieses Pakets, und an keinem seriellen Anschluss antwortete eine. Oben neben der Anleitung flashen; danach verbindet es sich selbst.",
+   "de_of": "c8148b9f"
+  },
+  "rd.rs232_none_wire": {
+   "zh": "芯片上是本包的工装固件，但电脑上没有一个串口回答这块板子：查 RS232 线（C05 / C06）和转换器，再点「重新检测」。",
+   "en": "The chip carries this package's fixture, but no serial port on this PC answered for this board: check the RS232 cable (C05 / C06) and the converter, then press 重新检测.",
+   "en_of": "36f5aa1e",
+   "de": "Der Chip trägt die Prüf-Firmware dieses Pakets, aber kein serieller Anschluss dieses PCs antwortete für diese Platine: RS232-Kabel (C05 / C06) und Wandler prüfen, dann „Neu prüfen“ drücken.",
+   "de_of": "36f5aa1e"
+  },
+  "rd.fw_none": {
+   "zh": "没有有效的工装固件",
+   "en": "no usable fixture firmware",
+   "en_of": "27e7c5e9",
+   "de": "keine nutzbare Prüf-Firmware",
+   "de_of": "27e7c5e9"
+  },
+  "rd.fw_need_stlink": {
+   "zh": "要烧录请接上 ST-Link 并选中它",
+   "en": "to flash, plug in the ST-Link and choose it",
+   "en_of": "e2bd669d",
+   "de": "zum Flashen den ST-Link einstecken und auswählen",
+   "de_of": "e2bd669d"
+  },
+  "knxwin.start": {
+   "zh": "开始",
+   "en": "Start",
+   "en_of": "79cc871c",
+   "de": "Starten",
+   "de_of": "79cc871c"
+  },
+  "rd.offline": {
+   "zh": "断开模式：没有连接任何端口",
+   "en": "Offline: no port is connected",
+   "en_of": "29439ea2",
+   "de": "Getrennt: kein Anschluss verbunden",
+   "de_of": "29439ea2"
+  },
+  "rd.offline_d": {
+   "zh": "研发测试从选中的 ST-Link 开始：没选 ST-Link、ST-Link 没插或后面的板子没上电时，控制口和所有端口都断开，第 2、3 步不开。选好 ST-Link、给板子上电，会自动接着查 RS232 和其余端口。",
+   "en": "R&D starts from the chosen ST-Link: with none chosen, it unplugged or its board unpowered, the control port and every port are disconnected and steps 2-3 stay closed. Choose the ST-Link and power the board; RS232 and the other ports are then checked by themselves.",
+   "en_of": "a5dec7ff",
+   "de": "F&E beginnt beim gewählten ST-Link: ohne Auswahl, ohne eingesteckten ST-Link oder ohne Spannung an der Platine sind Steueranschluss und alle Anschlüsse getrennt und Schritte 2-3 geschlossen. ST-Link wählen und Platine versorgen; dann werden RS232 und die übrigen Anschlüsse selbst geprüft.",
+   "de_of": "a5dec7ff"
+  },
+  "rd.gated_fw": {
+   "zh": "先升级固件（见顶部「使用说明」旁边）",
+   "en": "Upgrade the firmware first (at the top, beside the user guide)",
+   "en_of": "57a14550",
+   "de": "Erst die Firmware aktualisieren (oben, neben der Anleitung)",
+   "de_of": "57a14550"
+  },
+  "rd.fw_upgrade": {
+   "zh": "建议升级",
+   "en": "upgrade recommended",
+   "en_of": "6c755245",
+   "de": "Aktualisierung empfohlen",
+   "de_of": "6c755245"
+  },
+  "rd.fw_must": {
+   "zh": "版本不兼容，必须升级",
+   "en": "incompatible version, upgrade required",
+   "en_of": "74d078d9",
+   "de": "inkompatible Version, Aktualisierung nötig",
+   "de_of": "74d078d9"
+  },
+  "knxwin.pause": {
+   "zh": "暂停",
+   "en": "Pause",
+   "en_of": "130448bc",
+   "de": "Pause",
+   "de_of": "130448bc"
+  },
+  "knxwin.tip.close": {
+   "zh": "关掉窗口就结束 KNX 分析：板子停 KNX，电脑放开 KNX 接口（网络接口的隧道也断开）。再点卡片上的「打开高级窗口」重新开始",
+   "en": "Closing the window ends the KNX analysis: the board stops KNX and the PC lets the KNX interface go (a network interface's tunnel is closed too). 打开高级窗口 on the card starts it again",
+   "en_of": "30791a7a",
+   "de": "Das Schließen des Fensters beendet die KNX-Analyse: die Platine stoppt KNX, der PC gibt die KNX-Schnittstelle frei (auch der Tunnel einer Netzwerkschnittstelle). 打开高级窗口 auf der Karte startet sie neu",
+   "de_of": "30791a7a"
+  },
+  "knxwin.view.board_tx": {
+   "zh": "板子发的",
+   "en": "Sent by the board",
+   "en_of": "3f2e403c",
+   "de": "Von der Platine gesendet",
+   "de_of": "3f2e403c"
+  },
+  "knxwin.view.pc_tx": {
+   "zh": "电脑发的",
+   "en": "Sent by the PC",
+   "en_of": "72628afe",
+   "de": "Vom PC gesendet",
+   "de_of": "72628afe"
+  },
+  "knxwin.view.board_only": {
+   "zh": "只有板子从总线收到",
+   "en": "Only the board received from the bus",
+   "en_of": "73d0328d",
+   "de": "Nur die Platine empfing vom Bus",
+   "de_of": "73d0328d"
+  },
+  "knxwin.view.pc_only": {
+   "zh": "只有电脑从总线收到",
+   "en": "Only the PC received from the bus",
+   "en_of": "cd5151b0",
+   "de": "Nur der PC empfing vom Bus",
+   "de_of": "cd5151b0"
+  },
+  "knxwin.from.board": {
+   "zh": "板子",
+   "en": "Board",
+   "en_of": "d2d2de15",
+   "de": "Platine",
+   "de_of": "d2d2de15"
+  },
+  "knxwin.from.pc": {
+   "zh": "电脑",
+   "en": "PC",
+   "en_of": "ec87a4b8",
+   "de": "PC",
+   "de_of": "ec87a4b8"
+  },
+  "knxwin.from.bus": {
+   "zh": "总线上的设备",
+   "en": "A device on the bus",
+   "en_of": "6a520373",
+   "de": "Ein Gerät am Bus",
+   "de_of": "6a520373"
+  },
+  "knxwin.col.time": {
+   "zh": "时间",
+   "en": "Time",
+   "en_of": "89b4aa63",
+   "de": "Zeit",
+   "de_of": "89b4aa63"
+  },
+  "knxwin.col.from": {
+   "zh": "谁发的",
+   "en": "Sent by",
+   "en_of": "7c0d8bbd",
+   "de": "Gesendet von",
+   "de_of": "7c0d8bbd"
+  },
+  "knxwin.col.board": {
+   "zh": "板子从总线收到",
+   "en": "Board received from the bus",
+   "en_of": "1c261665",
+   "de": "Platine empfing vom Bus",
+   "de_of": "1c261665"
+  },
+  "knxwin.col.pc": {
+   "zh": "电脑从总线收到",
+   "en": "PC received from the bus",
+   "en_of": "4f08d713",
+   "de": "PC empfing vom Bus",
+   "de_of": "4f08d713"
+  },
+  "knxwin.col.note": {
+   "zh": "备注",
+   "en": "Note",
+   "en_of": "e0361480",
+   "de": "Hinweis",
+   "de_of": "e0361480"
+  },
+  "knxwin.col.n_board": {
+   "zh": "板子从总线收到",
+   "en": "Board received from the bus",
+   "en_of": "1c261665",
+   "de": "Platine empfing vom Bus",
+   "de_of": "1c261665"
+  },
+  "knxwin.col.n_pc": {
+   "zh": "电脑从总线收到",
+   "en": "PC received from the bus",
+   "en_of": "4f08d713",
+   "de": "PC empfing vom Bus",
+   "de_of": "4f08d713"
+  },
+  "knxwin.s.sent": {
+   "zh": "发出",
+   "en": "sent",
+   "en_of": "3d391baa",
+   "de": "gesendet",
+   "de_of": "3d391baa"
+  },
+  "knxwin.s.sent_heard": {
+   "zh": "发出，读回",
+   "en": "sent, read back",
+   "en_of": "7e21c2da",
+   "de": "gesendet, zurückgelesen",
+   "de_of": "7e21c2da"
+  },
+  "knxwin.s.sent_ok": {
+   "zh": "发出，接口确认",
+   "en": "sent, interface confirmed",
+   "en_of": "22c5b5ff",
+   "de": "gesendet, Schnittstelle bestätigt",
+   "de_of": "22c5b5ff"
+  },
+  "knxwin.s.sent_fail": {
+   "zh": "接口说没发成",
+   "en": "the interface says not sent",
+   "en_of": "6c39a523",
+   "de": "laut Schnittstelle nicht gesendet",
+   "de_of": "6c39a523"
+  },
+  "knxwin.s.unsent": {
+   "zh": "没发出去",
+   "en": "not sent",
+   "en_of": "f227c8b6",
+   "de": "nicht gesendet",
+   "de_of": "f227c8b6"
+  },
+  "knxwin.s.got": {
+   "zh": "收到",
+   "en": "received",
+   "en_of": "e37d13e3",
+   "de": "empfangen",
+   "de_of": "e37d13e3"
+  },
+  "knxwin.s.miss": {
+   "zh": "没收到",
+   "en": "not received",
+   "en_of": "caab2da2",
+   "de": "nicht empfangen",
+   "de_of": "caab2da2"
+  },
+  "knxwin.s.noconn": {
+   "zh": "没连接口",
+   "en": "no interface",
+   "en_of": "b75273aa",
+   "de": "keine Schnittstelle",
+   "de_of": "b75273aa"
+  },
+  "knxwin.line.same": {
+   "zh": "同一条线：总线上别的设备发的 {n} 条，板子和电脑都收到了",
+   "en": "Same line: {n} telegrams from other devices reached both the board and the PC",
+   "en_of": "cd6835e5",
+   "de": "Gleiche Linie: {n} Telegramme anderer Geräte erreichten Platine und PC",
+   "de_of": "cd6835e5"
+  },
+  "knxwin.line.apart": {
+   "zh": "电脑这个接口收到的 {n} 条，板子一条也没收到：两者多半不在同一条 KNX 线上，或中间的线路耦合器没转发（电脑收到的多来自 {pc}，板子收到的多来自 {board}）",
+   "en": "The board received none of the {n} telegrams this PC interface received: most likely they are not on the same KNX line, or a line coupler between them does not pass them on (the PC hears mostly {pc}, the board {board})",
+   "en_of": "a20b665e",
+   "de": "Die Platine empfing keines der {n} Telegramme dieser PC-Schnittstelle: wahrscheinlich nicht dieselbe KNX-Linie, oder ein Linienkoppler dazwischen leitet nicht weiter (PC hört meist {pc}, Platine {board})",
+   "de_of": "a20b665e"
+  },
+  "knxwin.line.apart1": {
+   "zh": "电脑这个接口收到的 {n} 条，板子一条也没收到：两者多半不在同一条 KNX 线上，或中间的线路耦合器没转发（电脑收到的多来自 {pc}）",
+   "en": "The board received none of the {n} telegrams this PC interface received: most likely they are not on the same KNX line, or a line coupler between them does not pass them on (the PC hears mostly {pc})",
+   "en_of": "8f14df57",
+   "de": "Die Platine empfing keines der {n} Telegramme dieser PC-Schnittstelle: wahrscheinlich nicht dieselbe KNX-Linie, oder ein Linienkoppler dazwischen leitet nicht weiter (PC hört meist {pc})",
+   "de_of": "8f14df57"
+  },
+  "knxwin.line.board_miss": {
+   "zh": "电脑收到、板子没收到的有 {n} 条（两边都收到 {both} 条）：板子漏收，看上面板子那格的接收线路",
+   "en": "{n} telegrams reached the PC but not the board ({both} reached both): the board misses some, see the board's receive line above",
+   "en_of": "c9d4f9fc",
+   "de": "{n} Telegramme erreichten den PC, nicht die Platine ({both} beide): die Platine verpasst welche, siehe Empfangsleitung der Platine oben",
+   "de_of": "c9d4f9fc"
+  },
+  "knxwin.line.pc_miss": {
+   "zh": "板子收到、电脑没收到的有 {n} 条（两边都收到 {both} 条）：电脑接口那条线没转发这些，或板子收到的是噪声凑出来的",
+   "en": "{n} telegrams reached the board but not the PC ({both} reached both): the PC interface's line does not pass them on, or the board made them out of noise",
+   "en_of": "491efe12",
+   "de": "{n} Telegramme erreichten die Platine, nicht den PC ({both} beide): die Linie der PC-Schnittstelle leitet sie nicht weiter, oder die Platine hat sie aus Störungen gelesen",
+   "de_of": "491efe12"
+  },
+  "knxwin.line.tip": {
+   "zh": "电脑收到的是它选的那个 KNX 接口所在线路上的报文（同 ETS 组监视器），板子收到的是板子 KNX 端子那条线上的；只有同一条线，或中间的线路耦合器转发时，两边才一样。看源地址的前两段（如 1.1.x、9.0.x）就知道报文来自哪条线。这里只算总线上别的设备发的，板子和电脑自己发的不算",
+   "en": "The PC receives what is on the line of its chosen KNX interface (as the ETS group monitor), the board what is on the line at its KNX terminals; they agree only on the same line, or when a line coupler between them passes telegrams on. The first two parts of a source address (1.1.x, 9.0.x) name its line. Only telegrams other devices sent count here, not the board's or the PC's own",
+   "en_of": "653509b2",
+   "de": "Der PC empfängt, was auf der Linie seiner gewählten KNX-Schnittstelle liegt (wie der ETS-Gruppenmonitor), die Platine, was auf der Linie an ihren KNX-Klemmen liegt; gleich ist es nur auf derselben Linie oder wenn ein Linienkoppler dazwischen weiterleitet. Die ersten zwei Teile einer Quelladresse (1.1.x, 9.0.x) nennen die Linie. Gezählt werden nur Telegramme anderer Geräte, nicht die von Platine oder PC",
+   "de_of": "653509b2"
+  },
+  "knxwin.note.good": {
+   "zh": "完整报文",
+   "en": "complete telegram",
+   "en_of": "fd2a259d",
+   "de": "vollständiges Telegramm",
+   "de_of": "fd2a259d"
+  },
+  "knxwin.note.good_inv": {
+   "zh": "完整报文（字节反相后校验才通过）",
+   "en": "complete telegram (check passed only with the octets inverted)",
+   "en_of": "0bfb62fc",
+   "de": "vollständiges Telegramm (Prüfung nur mit invertierten Bytes bestanden)",
+   "de_of": "0bfb62fc"
+  },
+  "knxwin.note.ack": {
+   "zh": "，确认 {k}",
+   "en": ", acknowledged {k}",
+   "en_of": "e9a7ca1d",
+   "de": ", quittiert {k}",
+   "de_of": "e9a7ca1d"
+  },
+  "knxwin.note.noack": {
+   "zh": "，没有确认",
+   "en": ", no acknowledge",
+   "en_of": "6638ef5a",
+   "de": ", keine Quittung",
+   "de_of": "6638ef5a"
+  },
+  "knxwin.note.ack1": {
+   "zh": "确认 {k}",
+   "en": "acknowledged {k}",
+   "en_of": "aa71a685",
+   "de": "quittiert {k}",
+   "de_of": "aa71a685"
+  },
+  "knxwin.note.noack1": {
+   "zh": "没有确认",
+   "en": "no acknowledge",
+   "en_of": "3d20c28b",
+   "de": "keine Quittung",
+   "de_of": "3d20c28b"
+  },
+  "knxwin.note.sep": {
+   "zh": "；",
+   "en": "; ",
+   "en_of": "207da69d",
+   "de": "; ",
+   "de_of": "207da69d"
+  },
+  "knxwin.how.locked": {
+   "zh": "连续发的时候不能切回「发一次」：先按「停止连发」。组地址、值、源地址、间隔、共几秒都可以边发边改，停手约半秒后生效",
+   "en": "While repeating you cannot switch back to 发一次: press 停止连发 first. Group address, value, source, interval and length can be changed while sending; a change applies about half a second after you stop typing",
+   "en_of": "42dc9cb5",
+   "de": "Beim Wiederholen kann nicht auf 发一次 zurückgeschaltet werden: zuerst 停止连发. Gruppenadresse, Wert, Quelle, Intervall und Dauer lassen sich während des Sendens ändern; eine Änderung gilt etwa eine halbe Sekunde nach dem letzten Tastendruck",
+   "de_of": "42dc9cb5"
+  },
+  "canwin.rep.locked": {
+   "zh": "连续发的时候不能取消「连续发」：先按「停止连发」。ID、数据、间隔、次数都可以边发边改",
+   "en": "While repeating, 连续发 cannot be unticked: press 停止连发 first. ID, data, interval and count can be changed while sending",
+   "en_of": "9c2a6d4d",
+   "de": "Beim Wiederholen lässt sich 连续发 nicht abwählen: zuerst 停止连发. ID, Daten, Intervall und Anzahl lassen sich während des Sendens ändern",
+   "de_of": "9c2a6d4d"
+  },
+  "conn.stlink_noanswer": {
+   "zh": "ST-Link 没应答",
+   "en": "ST-Link not answering",
+   "en_of": "02551e06",
+   "de": "ST-Link antwortet nicht",
+   "de_of": "02551e06"
+  },
+  "conn.stlink_noanswer_d": {
+   "zh": "ST-Link 插着，但它自己不回话（复位过一次也不行），不是板子没电。多半是上次有程序和它通信到一半被强行结束，它卡住了。点「重试」再读一次；还不行就把 ST-Link 的 USB 拔下来再插上",
+   "en": "The ST-Link is plugged in but does not answer itself (not even after a reset); this is not a board without power. Most likely a program was killed while talking to it and it got stuck. Press 重试 to read it again; if that fails, unplug the ST-Link's USB and plug it back",
+   "en_of": "7465b1f5",
+   "de": "Der ST-Link steckt, antwortet aber selbst nicht (auch nach einem Reset); das ist keine Platine ohne Spannung. Meist wurde ein Programm mitten in der Kommunikation beendet und er hängt. 重试 liest erneut; sonst den USB-Stecker des ST-Link ziehen und wieder stecken",
+   "de_of": "7465b1f5"
+  },
+  "line.gear.knx": {
+   "zh": "KNX 接口",
+   "en": "KNX interface",
+   "en_of": "ea9027d1",
+   "de": "KNX-Schnittstelle",
+   "de_of": "ea9027d1"
+  },
+  "knxwin.iface.missing": {
+   "zh": "上次用的 {id} 这次没找到",
+   "en": "{id}, used last time, not found this time",
+   "en_of": "146aee77",
+   "de": "{id} (zuletzt benutzt) diesmal nicht gefunden",
+   "de_of": "146aee77"
+  },
+  "knxwin.iface.missing_d": {
+   "zh": "上次选的 KNX 接口 {id} 这次没回应（搜索和直接问都没回）。没有自动换成别的接口：别的接口可能在另一条 KNX 线上，听到的不是板子那条线。检查它是否上电、网线和 IP；它的 KNXnet/IP 服务卡住时要给它断电重启。好了以后点「重试」，或在下拉框里另选一个",
+   "en": "The KNX interface chosen last time, {id}, did not answer this time (neither the search nor a direct request). No other interface was picked in its place: another one may be on another KNX line, not the board's. Check its power, cable and IP; if its KNXnet/IP service is stuck, power-cycle it. Then press 重试, or choose another one in the list",
+   "en_of": "c544b9c9",
+   "de": "Die zuletzt gewählte KNX-Schnittstelle {id} hat diesmal nicht geantwortet (weder auf die Suche noch direkt). Es wurde keine andere an ihrer Stelle gewählt: eine andere liegt vielleicht auf einer anderen KNX-Linie. Spannung, Kabel und IP prüfen; hängt ihr KNXnet/IP-Dienst, neu starten. Dann 重试 oder eine andere wählen",
+   "de_of": "c544b9c9"
+  },
+  "ana.vref.what": {
+   "zh": "基准是 AI 模数转换的参照电压（VREF+，板上 TP3）：「片内 2.5 V」用芯片自己的 2.5 V，「外部」用你接到 TP3 的电压。右边是板子实测的 VREF+。它不准或不在 2.0–3.6 V 之间时，AI 的读数都按错的参照换算，没有意义；正常是片内约 2500 mV",
+   "en": "The reference is the voltage the AI's converter measures against (VREF+, TP3 on the board): 片内 2.5 V is the chip's own 2.5 V, 外部 is what you wire to TP3. Beside it is the board's measured VREF+. When it is off or outside 2.0–3.6 V, every AI reading is converted against a wrong reference and means nothing; normal is about 2500 mV on 片内",
+   "en_of": "2560b06e",
+   "de": "Die Referenz ist die Spannung, gegen die der AI-Wandler misst (VREF+, TP3 auf der Platine): 片内 2.5 V ist die chipinterne 2,5 V, 外部 die an TP3 angeschlossene. Daneben die gemessene VREF+. Ist sie falsch oder außerhalb 2,0–3,6 V, sind alle AI-Werte bedeutungslos; normal sind etwa 2500 mV bei 片内",
+   "de_of": "2560b06e"
+  },
+  "shell.info_none": {
+   "zh": "这一项没有别的说明。",
+   "en": "Nothing more to explain here.",
+   "en_of": "1d357385",
+   "de": "Hier gibt es nichts weiter zu erklären.",
+   "de_of": "1d357385"
+  },
+  "dio.mode.low": {
+   "zh": "输出低",
+   "en": "Output low",
+   "en_of": "561ed2c7",
+   "de": "Low ausgeben",
+   "de_of": "561ed2c7"
+  },
+  "dio.supply": {
+   "zh": "DO 供电电压（V）",
+   "en": "DO supply voltage (V)",
+   "en_of": "c5bb317c",
+   "de": "DO-Versorgungsspannung (V)",
+   "de_of": "c5bb317c"
+  },
+  "dio.supply_hint": {
+   "zh": "输出高时，实测的端子电压比这个供电电压低多少就是压降，压降 ≤「压降上限」算符合。按你给 DO 的实际供电填，默认 24 V。",
+   "en": "With 输出高, the drop is how much the measured terminal voltage is below this supply; a drop up to the limit meets it. Enter the DO's real supply, 24 V by default.",
+   "en_of": "53eb7404",
+   "de": "Bei 输出高 ist der Abfall, wie weit die gemessene Klemmenspannung unter dieser Versorgung liegt; bis zur Grenze erfüllt. Die tatsächliche DO-Versorgung eintragen, Standard 24 V.",
+   "de_of": "53eb7404"
+  },
+  "html.crit_tip": {
+   "zh": "判据（合格标准）：{plan}，限值版本 {ver}。每个 ✅ / ❌ 都按它判。用哪套判据在大屏「测试模板」里选，跟着在用的模板走；报告里记着用的是哪套。",
+   "en": "Criteria (pass limits): {plan}, limit version {ver}. Every ✅ / ❌ is judged by it. Which set is chosen in the big screen's test template and follows the template in use; reports record which set.",
+   "en_of": "7ae9c1d7",
+   "de": "Kriterien (Grenzwerte): {plan}, Version {ver}. Jedes ✅ / ❌ wird danach beurteilt. Gewählt wird im Prüfvorlagen-Fenster des großen Bildschirms, es folgt der benutzten Vorlage; Berichte halten fest, welche.",
+   "de_of": "7ae9c1d7"
+  },
+  "tpl.plan": {
+   "zh": "判据",
+   "en": "Criteria",
+   "en_of": "e18ed4da",
+   "de": "Kriterien",
+   "de_of": "e18ed4da"
+  },
+  "tpl.plan_default": {
+   "zh": "默认（station6-poweron，产线严格限值）",
+   "en": "Default (station6-poweron, strict line limits)",
+   "en_of": "0afcf51d",
+   "de": "Standard (station6-poweron, strenge Linien-Grenzen)",
+   "de_of": "0afcf51d"
+  },
+  "tpl.plan_hint": {
+   "zh": "这个模板的板子按哪套合格标准判。产线一般用默认；relaxed 是模拟量放宽的版本（研发台上设备没调好时用，放宽过的板子不能当合格品出货）；bench-smoke 只测不用接线的几项（只接 RS232 时先确认板子活着）。按「用这个模板」后生效，研发页也跟着用它。",
+   "en": "Which pass limits this template's boards are judged by. The line normally uses the default; relaxed widens the analog limits (for a bench whose equipment is not tuned yet; boards passed on it are not good for shipping); bench-smoke checks only what needs no wiring (proving a board alive with only RS232). In force after 用这个模板; the R&D page follows it too.",
+   "en_of": "e23730c1",
+   "de": "Nach welchen Grenzwerten die Platinen dieser Vorlage beurteilt werden. Die Linie nutzt den Standard; relaxed weitet die Analoggrenzen (für einen noch nicht abgestimmten Prüfplatz; so bestandene Platinen nicht auslieferbar); bench-smoke prüft nur, was keine Verdrahtung braucht. Gilt nach 用这个模板, auch für die F&E-Seite.",
+   "de_of": "e23730c1"
+  },
+  "lib.chan.temp_at": {
+   "zh": "温度{n}（{where}）",
+   "en": "Temperature {n} ({where})",
+   "en_of": "179537ed",
+   "de": "Temperatur {n} ({where})",
+   "de_of": "179537ed"
+  },
+  "lib.temp.raw": {
+   "zh": "{raw}：传感器 {mv} mV → {c} °C",
+   "en": "{raw}: sensor {mv} mV → {c} °C",
+   "en_of": "99504396",
+   "de": "{raw}: Sensor {mv} mV → {c} °C",
+   "de_of": "99504396"
+  },
+  "canwin.view.err": {
+   "zh": "错误帧",
+   "en": "Error frames",
+   "en_of": "31c8d871",
+   "de": "Fehlerrahmen",
+   "de_of": "31c8d871"
+  },
+  "canwin.col.side": {
+   "zh": "哪边",
+   "en": "Side",
+   "en_of": "12933e03",
+   "de": "Seite",
+   "de_of": "12933e03"
+  },
+  "canwin.col.err": {
+   "zh": "错误",
+   "en": "Error",
+   "en_of": "b859c7be",
+   "de": "Fehler",
+   "de_of": "b859c7be"
+  },
+  "canwin.col.data_last": {
+   "zh": "数据（最新）",
+   "en": "Data (latest)",
+   "en_of": "0f7a9003",
+   "de": "Daten (neueste)",
+   "de_of": "0f7a9003"
+  },
+  "canwin.tip.close": {
+   "zh": "关掉窗口就结束 CAN 分析：板子停 CAN，电脑放开 CAN 适配器。再点卡片上的「打开高级窗口」重新开始",
+   "en": "Closing the window ends the CAN analysis: the board stops CAN and the PC lets the adapter go. 打开高级窗口 on the card starts it again",
+   "en_of": "ebf46bc7",
+   "de": "Das Schließen beendet die CAN-Analyse: die Platine stoppt CAN, der PC gibt den Adapter frei. 打开高级窗口 auf der Karte startet neu",
+   "de_of": "ebf46bc7"
+  },
+  "canwin.log_tip": {
+   "zh": "一帧一行：板子和电脑收到或发出的同一帧合在一行（ID、数据相同，1 秒内），「板子从总线收到」「电脑从总线收到」两列说各自收到没有。错误帧是板子 CAN 控制器报的错误码和电脑适配器报的总线错误",
+   "en": "One frame a row: what the board and the PC received or sent of the same frame is one row (same ID and data, within 1 s); the two columns say whether each received it. Error frames are the board's CAN controller error codes and the PC adapter's bus errors",
+   "en_of": "fe9fa952",
+   "de": "Ein Rahmen je Zeile: was Platine und PC vom selben Rahmen empfingen oder sendeten, steht in einer Zeile (gleiche ID und Daten, innerhalb 1 s). Fehlerrahmen sind die Fehlercodes des CAN-Controllers der Platine und die Busfehler des PC-Adapters",
+   "de_of": "fe9fa952"
+  },
+  "canwin.bus.ok": {
+   "zh": "同一条总线、通的：{n} 帧两边都收到了（{baud} kbit/s）",
+   "en": "One working bus: {n} frames reached both ({baud} kbit/s)",
+   "en_of": "29f00a44",
+   "de": "Ein funktionierender Bus: {n} Rahmen erreichten beide ({baud} kbit/s)",
+   "de_of": "29f00a44"
+  },
+  "canwin.bus.pc_miss": {
+   "zh": "板子发的 {n} 帧，电脑都没收到：查 CAN_H / CAN_L 接线、终端电阻（两端各 120 Ω）、两边波特率是否一致",
+   "en": "The PC received none of the board's {n} frames: check the CAN_H / CAN_L wiring, the terminating resistors (120 Ω at each end) and that both sides use one bit rate",
+   "en_of": "88dc7de4",
+   "de": "Der PC empfing keinen der {n} Rahmen der Platine: CAN_H / CAN_L, Abschlusswiderstände (je 120 Ω) und gleiche Bitrate prüfen",
+   "de_of": "88dc7de4"
+  },
+  "canwin.bus.board_miss": {
+   "zh": "电脑发的 {n} 帧，板子都没收到：查 CAN_H / CAN_L 接线、终端电阻、两边波特率是否一致",
+   "en": "The board received none of the PC's {n} frames: check the CAN_H / CAN_L wiring, the terminating resistors and that both sides use one bit rate",
+   "en_of": "ab79bcd6",
+   "de": "Die Platine empfing keinen der {n} Rahmen des PCs: CAN_H / CAN_L, Abschlusswiderstände und gleiche Bitrate prüfen",
+   "de_of": "ab79bcd6"
+  },
+  "canwin.bus.errs": {
+   "zh": "总线上有 {n} 个错误帧：看「错误帧」里是哪边、什么错；多半是接线、终端电阻或波特率不一致",
+   "en": "{n} error frames on the bus: see 错误帧 for which side and what; most often wiring, termination or mismatched bit rates",
+   "en_of": "bd659c80",
+   "de": "{n} Fehlerrahmen am Bus: unter 错误帧 Seite und Art; meist Verdrahtung, Abschluss oder verschiedene Bitraten",
+   "de_of": "bd659c80"
+  },
+  "canwin.bus.tip": {
+   "zh": "看的是板子和电脑互相发的帧有没有到对方、有没有错误帧。两边都收到、没有错误帧是绿色；有一个方向一直收不到或出现错误帧是红色",
+   "en": "It looks at whether the frames each side sent reached the other and whether there were error frames. Both receiving and no error frames is green; a direction never received or any error frame is red",
+   "en_of": "4fe1256b",
+   "de": "Geprüft wird, ob die Rahmen jeder Seite die andere erreichten und ob Fehlerrahmen auftraten. Beide empfangen ohne Fehler ist grün; eine Richtung ohne Empfang oder ein Fehlerrahmen ist rot",
+   "de_of": "4fe1256b"
+  },
+  "lib.item.knx.ext.name": {
+   "zh": "和电脑对发（经 KNX 接口）",
+   "en": "Exchange with the PC (through a KNX interface)",
+   "en_of": "9993077d",
+   "de": "Austausch mit dem PC (über eine KNX-Schnittstelle)",
+   "de_of": "9993077d"
+  },
+  "lib.item.knx.ext.goal": {
+   "zh": "确认板子和电脑能经 KNX 总线互相收发：板子发的电脑收得到，电脑发的板子收得到。",
+   "en": "Check the board and the PC exchange telegrams over the KNX bus: the PC hears the board, the board hears the PC.",
+   "en_of": "12918899",
+   "de": "Prüft, dass Platine und PC über den KNX-Bus Telegramme austauschen: der PC hört die Platine, die Platine den PC.",
+   "de_of": "12918899"
+  },
+  "lib.item.knx.ext.how": {
+   "zh": "在连接区或接线登记选好 KNX 接口（KNX USB 或网络上的 KNX IP 网关），它要和板子在同一条 KNX 线上\n点「开始」：板子往 31/7/250 写 5 条，电脑都要收到；电脑往 31/7/251 写 5 条，板子都要收到\n两个方向都 5/5 算通过\n• 没连 KNX 接口时这一项不跑，写明原因；不接电脑只想看板子自己能不能收发，测「板子自环」",
+   "en": "Pick a KNX interface (KNX USB or a KNX IP gateway on the network) in the connection block or the registration; it must be on the board's KNX line\nPress 开始: the board writes 5 telegrams to 31/7/250, the PC must hear all; the PC writes 5 to 31/7/251, the board must hear all\nBoth directions 5/5 passes\n• Without a KNX interface the item does not run and says why; for the board alone, test the board's own loopback",
+   "en_of": "ef741d6f",
+   "de": "Eine KNX-Schnittstelle (KNX USB oder KNX-IP-Gateway) im Verbindungsbereich oder in der Registrierung wählen; sie muss auf der KNX-Linie der Platine liegen\n开始: die Platine schreibt 5 Telegramme an 31/7/250, der PC muss alle hören; der PC schreibt 5 an 31/7/251, die Platine muss alle hören\nBeide Richtungen 5/5 bestanden\n• Ohne KNX-Schnittstelle läuft der Punkt nicht und sagt warum",
+   "de_of": "ef741d6f"
+  },
+  "lib.reason.knx_no_peer": {
+   "zh": "没连 KNX 接口，这一项没跑：{why}。在连接区或接线登记里选一个 KNX 接口（USB 或 IP）再测；只看板子自己能不能收发，测「板子自环」。",
+   "en": "No KNX interface, not run: {why}. Pick a KNX interface (USB or IP) in the connection block or the registration and test again; for the board alone, test its own loopback.",
+   "en_of": "bb01a673",
+   "de": "Keine KNX-Schnittstelle, nicht gelaufen: {why}. Eine KNX-Schnittstelle (USB oder IP) wählen und erneut prüfen; für die Platine allein ihre eigene Schleife prüfen.",
+   "de_of": "bb01a673"
+  },
+  "lib.reason.knx_ext_short": {
+   "zh": "有报文没到对方（板子→电脑、电脑→板子：{detail}）：查接口和板子是不是在同一条 KNX 线上、总线有没有电、接线。",
+   "en": "Some telegrams did not arrive (board→PC, PC→board: {detail}): check the interface is on the board's KNX line, the bus has power, the wiring.",
+   "en_of": "d40fd031",
+   "de": "Manche Telegramme kamen nicht an (Platine→PC, PC→Platine: {detail}): gleiche KNX-Linie, Busspannung und Verdrahtung prüfen.",
+   "de_of": "d40fd031"
+  },
+  "field.board_to_pc": {
+   "zh": "板子 → 电脑",
+   "en": "Board → PC",
+   "en_of": "8e2586ae",
+   "de": "Platine → PC",
+   "de_of": "8e2586ae"
+  },
+  "field.pc_to_board": {
+   "zh": "电脑 → 板子",
+   "en": "PC → board",
+   "en_of": "8250b378",
+   "de": "PC → Platine",
+   "de_of": "8250b378"
+  },
+  "field.interface": {
+   "zh": "电脑的 KNX 接口",
+   "en": "PC's KNX interface",
+   "en_of": "1a9c001c",
+   "de": "KNX-Schnittstelle des PCs",
+   "de_of": "1a9c001c"
+  },
+  "knxwin.view.noise": {
+   "zh": "疑似噪声",
+   "en": "Likely noise",
+   "en_of": "54707af5",
+   "de": "Vermutlich Störung",
+   "de_of": "54707af5"
+  },
+  "knxwin.line.noisy": {
+   "zh": "板子的 KNX 接收线路有噪声：每秒约 {pps} 个脉冲，坏帧 {bad} 个。板子「收到」的来源杂乱的报文（{n} 条，放在「疑似噪声」里）多半是乱码碰巧通过了校验，不是总线上真有这些设备，也不是别的 KNX 接口的数据。电脑这边只显示你选的那个接口收到的。查板子的 KNX 接收电路和接线",
+   "en": "The board's KNX receive line is noisy: about {pps} pulses a second, {bad} bad frames. The odd-source telegrams only the board 'received' ({n}, under 疑似噪声) are most likely junk that passed the check by chance - not devices on the bus, not another KNX interface's data. The PC side shows only what the chosen interface received. Check the board's KNX receive circuit and wiring",
+   "en_of": "47942f58",
+   "de": "Die KNX-Empfangsleitung der Platine ist gestört: etwa {pps} Impulse pro Sekunde, {bad} fehlerhafte Rahmen. Die Telegramme mit seltsamen Quellen, die nur die Platine 'empfing' ({n}, unter 疑似噪声), sind meist zufällig gültiger Datenmüll - keine Busgeräte, keine Daten einer anderen KNX-Schnittstelle. Die PC-Seite zeigt nur die gewählte Schnittstelle. KNX-Empfangsschaltung und Verdrahtung der Platine prüfen",
+   "de_of": "47942f58"
+  },
+  "knxwin.iface.add": {
+   "zh": "添加",
+   "en": "Add",
+   "en_of": "94191ce2",
+   "de": "Hinzufügen",
+   "de_of": "94191ce2"
+  },
+  "knxwin.iface.add_ph": {
+   "zh": "按 IP 添加，如 10.32.1.80",
+   "en": "Add by IP, e.g. 10.32.1.80",
+   "en_of": "f549318c",
+   "de": "Per IP hinzufügen, z. B. 10.32.1.80",
+   "de_of": "f549318c"
+  },
+  "knxwin.iface.add_bad": {
+   "zh": "不是 IP 地址",
+   "en": "Not an IP address",
+   "en_of": "49ebf1a6",
+   "de": "Keine IP-Adresse",
+   "de_of": "49ebf1a6"
+  },
+  "knxwin.iface.add_tip": {
+   "zh": "搜不到的 KNX IP 网关可以按 IP 添加：网关在别的网段时，多播搜索常常到不了它。添加过或搜到过的网关都记住，以后每次搜索都直接问它（每次最多问 5 遍）。",
+   "en": "A KNX IP gateway the search does not find can be added by its IP: across a router the multicast search often does not reach it. Every gateway added or found once is remembered and asked directly on every search (up to 5 tries).",
+   "en_of": "b378a902",
+   "de": "Ein KNX-IP-Gateway, das die Suche nicht findet, kann per IP hinzugefügt werden: über einen Router erreicht die Multicast-Suche es oft nicht. Jedes einmal hinzugefügte oder gefundene Gateway wird gemerkt und bei jeder Suche direkt gefragt (bis 5 Versuche).",
+   "de_of": "b378a902"
+  },
+  "knxwin.b.inv": {
+   "zh": "⚠ 有 {n} 条报文要把每个字节取反才能通过校验：板子收到的电平是反的，查 KNX 收发器的接法和板子接收这一路（PA10）的极性",
+   "en": "⚠ {n} telegrams pass the check only with every byte inverted: the board receives the levels inverted; check the KNX transceiver's wiring and the polarity of the receive path (PA10)",
+   "en_of": "a09747d1",
+   "de": "⚠ {n} Telegramme bestehen die Prüfung nur mit invertierten Bytes: die Platine empfängt invertierte Pegel; Verdrahtung des KNX-Transceivers und Polarität des Empfangspfads (PA10) prüfen",
+   "de_of": "a09747d1"
+  },
+  "knxwin.b.inv_noise": {
+   "zh": "⚠ 有 {n} 条报文要把每个字节取反才能通过校验；接收线路同时有噪声，这些多半是乱码碰巧凑出来的，先查噪声",
+   "en": "⚠ {n} telegrams pass the check only with every byte inverted; the receive line is noisy too, so these are most likely junk that passed by chance - look at the noise first",
+   "en_of": "33b0b34c",
+   "de": "⚠ {n} Telegramme bestehen nur invertiert; die Leitung ist zugleich gestört, meist zufälliger Datenmüll - zuerst die Störung prüfen",
+   "de_of": "33b0b34c"
+  },
+  "knxwin.b.inv_tip": {
+   "zh": "板子每收到一串字节，先按原样校验，不过再把每个字节取反（0 和 1 对调）校验一次。按原样过是正常的；只有取反才过，说明板子看到的高低电平和总线上的正好相反：一直这样就是接收极性接反了，偶尔几条且有噪声多半是乱码凑巧通过。表里这种报文备注写「字节反相后校验才通过」",
+   "en": "For every run of bytes the board first checks it as received, then with every byte inverted (0 and 1 swapped). Passing as received is normal; passing only inverted means the board sees the levels the other way round: always so, the receive polarity is wired the wrong way; a few now and then with noise, most likely junk passing by chance. Such telegrams carry 字节反相后校验才通过 in the note",
+   "en_of": "b8250980",
+   "de": "Jede Bytefolge wird zuerst wie empfangen geprüft, dann mit invertierten Bytes. Wie empfangen ist normal; nur invertiert heißt, die Platine sieht die Pegel umgekehrt: immer so, Polarität falsch; vereinzelt mit Störung, meist zufälliger Müll",
+   "de_of": "b8250980"
+  },
+  "field.inverted": {
+   "zh": "⚠ 板子收到的要取反才通过（接收极性反了）",
+   "en": "⚠ Board received only inverted (receive polarity reversed)",
+   "en_of": "518ef5da",
+   "de": "⚠ Platine empfing nur invertiert (Polarität vertauscht)",
+   "de_of": "518ef5da"
+  },
+  "conn.stlink_other": {
+   "zh": "插着的是 …{sn}：",
+   "en": "Plugged in: …{sn}:",
+   "en_of": "599a580e",
+   "de": "Eingesteckt: …{sn}:",
+   "de_of": "599a580e"
+  },
+  "conn.stlink_switch": {
+   "zh": "换成这个",
+   "en": "Use this one",
+   "en_of": "b83d0500",
+   "de": "Diesen nehmen",
+   "de_of": "b83d0500"
+  },
+  "conn.stlink_other_d": {
+   "zh": "登记的 ST-Link（{sn}）没插在电脑上；现在插着的是 …{other}。研发测试只认登记的那个（换板时不会接错），要用插着的这个就点「换成这个」，或在接线登记里改",
+   "en": "The registered ST-Link ({sn}) is not plugged in; plugged in now: …{other}. R&D uses only the registered one (so a swapped board is never taken by mistake); press 换成这个 to use the plugged one, or change it in the registration",
+   "en_of": "243815fc",
+   "de": "Der registrierte ST-Link ({sn}) steckt nicht; eingesteckt ist …{other}. F&E nutzt nur den registrierten; 换成这个 übernimmt den eingesteckten, oder in der Registrierung ändern",
+   "de_of": "243815fc"
   }
  }
 }

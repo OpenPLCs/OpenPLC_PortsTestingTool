@@ -20,6 +20,9 @@ import (
 	"strings"
 	"time"
 
+	"PortTool/src/ptpanel"
+	"PortTool/src/ptproto"
+	"PortTool/src/stlink"
 	"PortTool/src/serialx"
 	"PortTool/tools/localcfg"
 )
@@ -64,11 +67,7 @@ func Prepare(name, port, sn string) (*Env, error) {
 	} else {
 		sp.Close()
 	}
-	plat := runtime.GOOS
-	if plat == "darwin" && runtime.GOARCH == "arm64" {
-		plat = "darwin-arm64"
-	}
-	bin := filepath.Join(repo, "Output", "bin", plat)
+	bin := localcfg.BinDir(repo, "")
 	if _, err := os.Stat(filepath.Join(bin, exeName())); err != nil {
 		return nil, fmt.Errorf("no %s: run start.sh tool", filepath.Join(bin, exeName()))
 	}
@@ -91,6 +90,21 @@ func Prepare(name, port, sn string) (*Env, error) {
 	}
 	if err := copyFile(filepath.Join(fx, "OpenPLC_BootLoader.hex"), filepath.Join(e.Dir, "openplc_fixture_"+e.Want+".hex")); err != nil {
 		return nil, err
+	}
+	// The test PortTool flashes at the probe's own clock: the bench panel's
+	// record goes beside it, and --swd-khz (this run only) is written into
+	// that copy, never into the bench record.
+	if err := copyFile(localcfg.SWDRecord(repo), filepath.Join(e.Dir, "stlink_swd.json")); err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	if *SWDKHz != 0 && sn != "" {
+		saved := stlink.RecordFile
+		stlink.RecordFile = filepath.Join(e.Dir, "stlink_swd.json")
+		err := stlink.SetKHz(sn, *SWDKHz)
+		stlink.RecordFile = saved
+		if err != nil {
+			return nil, err
+		}
 	}
 	off := map[string]bool{}
 	for _, p := range wiredPorts {
@@ -118,8 +132,6 @@ func exeName() string {
 	return "PortTool"
 }
 
-var addrRe = regexp.MustCompile(`http://(127\.0\.0\.1:\d+)`)
-
 // Start runs the test PortTool and reads its address from its output.
 func (e *Env) Start() error {
 	logPath := filepath.Join(e.Dir, "panel.log")
@@ -136,8 +148,8 @@ func (e *Env) Start() error {
 	go func() { _ = e.cmd.Wait(); fh.Close() }()
 	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
 		b, _ := os.ReadFile(logPath)
-		if m := addrRe.FindSubmatch(b); m != nil {
-			e.Base = "http://" + string(m[1])
+		if a, ok := ptpanel.LocalAddr(b); ok {
+			e.Base = "http://" + a
 			fmt.Println("panel at", e.Base)
 			return nil
 		}
@@ -265,13 +277,8 @@ func (e *Env) Command(cmd string) ([]string, error) {
 	return r.Lines, err
 }
 
-var ageRe = regexp.MustCompile(`state=(\w+) secs=(\d+) elapsed=(\d+) rounds=\d+ fails=(\d+) items=(\d+)`)
-
-// AgeRead is the board's pt.age read reply.
-type AgeRead struct {
-	State                       string
-	Secs, Elapsed, Fails, Items int
-}
+// AgeRead is the board's pt.age read reply, read as the panel reads it.
+type AgeRead = ptproto.Age
 
 func (e *Env) AgeRead() (AgeRead, error) {
 	lines, err := e.Command("pt.age read")
@@ -281,19 +288,7 @@ func (e *Env) AgeRead() (AgeRead, error) {
 	return ParseAgeRead(lines)
 }
 
-func ParseAgeRead(lines []string) (AgeRead, error) {
-	for _, l := range lines {
-		if m := ageRe.FindStringSubmatch(l); m != nil {
-			a := AgeRead{State: m[1]}
-			a.Secs, _ = strconv.Atoi(m[2])
-			a.Elapsed, _ = strconv.Atoi(m[3])
-			a.Fails, _ = strconv.Atoi(m[4])
-			a.Items, _ = strconv.Atoi(m[5])
-			return a, nil
-		}
-	}
-	return AgeRead{}, fmt.Errorf("no pt.age read reply in %q", lines)
-}
+func ParseAgeRead(lines []string) (AgeRead, error) { return ptproto.ParseAge(lines) }
 
 // RecordURL is the board page's fetch of one report.
 func (e *Env) RecordURL(uid, file string) string {

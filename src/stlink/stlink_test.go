@@ -123,10 +123,10 @@ func TestFlashBootloaderResetsBackupDomainAfterTheImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"-c port=SWD mode=UR -e 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14",
-		"-c port=SWD mode=UR -w " + img + " -v",
-		"-c port=SWD mode=UR -r32 0x58024800 0x4",
-		"-c port=SWD mode=UR -w32 0x58024800 0xF000C100 -w32 0x58024470 0x10000 -w32 0x58024470 0x0 -rst",
+		"-c port=SWD freq=4000 mode=UR -e 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14",
+		"-c port=SWD freq=4000 mode=UR -w " + img + " -v",
+		"-c port=SWD freq=4000 mode=UR -r32 0x58024800 0x4",
+		"-c port=SWD freq=4000 mode=UR -w32 0x58024800 0xF000C100 -w32 0x58024470 0x10000 -w32 0x58024470 0x0 -rst",
 	}
 	if strings.Join(f.Calls, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("calls:\n%s\nwant:\n%s", strings.Join(f.Calls, "\n"), strings.Join(want, "\n"))

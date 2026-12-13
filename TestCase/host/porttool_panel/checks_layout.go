@@ -10,16 +10,37 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/chromedp"
 )
 
 func runChecks(p *Page, com string) {
 	// ---------------------------------------------------- before registering
 	Section("before a control port is registered")
-	// R&D is station 1: the control port comes from its wiring registration (C.3.6 「左 · 接线」).
-	p.WaitSel("#ctlrow .crow", 0)
-	check(p.L("#connbox .step").First().Text() == "第一步：连接控制口（RS232 串口）",
-		"step one says to connect the control port (decision 162)", p.L("#connbox .step").First().Text())
-	check(strings.Contains(p.L("#ctlrow").Text(), "没登记"), "with nothing registered, step one says to register it", p.L("#ctlrow").Text())
+	// R&D is station 1, shown as three gated steps (decision 225): 1 ST-Link,
+	// 2 控制口（RS232）, 3 其余端口; the firmware is handled in the header.
+	p.WaitSel("#rdstep1 .crow", 0)
+	heads := []string{"第一步：ST-Link", "第二步：控制口（RS232）", "第三步：其余端口"}
+	for i, h := range heads {
+		got := p.L(`[data-rdstep="` + strconv.Itoa(i+1) + `"]`).First().Text()
+		check(strings.HasPrefix(got, h), "R&D step "+strconv.Itoa(i+1)+" heading is "+h+" (decision 225)", got)
+	}
+	check(p.L(`[data-rdstep="4"]`).Count() == 0, "there is no fourth step (decision 225)")
+	// Before an ST-Link is chosen, step 1 says it is not registered and the later
+	// steps are gated behind it (decision 219). The probe listing settles a beat
+	// after the first poll, so wait for the not-registered word.
+	reg := p.WaitFunc(`() => document.querySelector('#rdstep1').textContent.includes('未登记')`, nil, 6000)
+	check(reg.B(), "step 1 shows the ST-Link is not registered", p.L("#rdstep1").Text())
+	// No ST-Link chosen: the offline mode - step 1 says so, step 2 is gated and
+	// nothing looks for the board on RS232 (decision 227).
+	off := p.WaitFunc(`() => !!document.querySelector('#rdstep1 [data-rdoffline]')`, nil, 6000)
+	check(off.B() && strings.Contains(p.L("#rdstep2").Text(), "先完成第"),
+		"with no ST-Link chosen, R&D is offline: step 1 says so and step 2 is gated", p.L("#rdstep1").Text()+" | "+p.L("#rdstep2").Text())
+	// The page's own URL for the global ST-Link endpoint must reach the server, not
+	// the per-station /st/1/ prefix (the GLOBAL_API 404 bug, decision 218).
+	check(p.Eval(`() => apiURL('/api/stlink/select')`).S() == "/api/stlink/select",
+		"the page sends /api/stlink/select to the server, not under /st/1/", p.Eval(`() => apiURL('/api/stlink/select')`).S())
 	check(strings.Contains(p.L("header #typechip").Text(), "研发测试"), "the top bar starts with the test type: R&D", p.L("header #typechip").Text())
 	// The whole rest of the page is inert: everything on it is a reading that
 	// arrives over the control port.
@@ -31,12 +52,13 @@ func runChecks(p *Page, com string) {
 
 	// ---------------------------------------------------- register and connect
 	Section("registering the control port")
-	p.L("#connbox .step").Click()
+	p.L("#rdstep2 .step").First().Click()
 	if try(func() { p.WaitSel(`#lnbox button[data-gear="control"]`, 5000) }) != nil {
 		check(false, "clicking the wiring column opens station 1's wiring registration")
 		return
 	}
-	check(p.L("#lnbox h2").Text() == "工位 1 接线登记", "clicking the wiring column opens station 1's wiring registration", p.L("#lnbox h2").Text())
+	// Decision 216: the serial-number note is in the title's "?", so the title text ends with the glyph.
+	check(strings.HasPrefix(p.L("#lnbox h2").Text(), "研发测试接线登记"), "clicking the wiring column opens station 1's wiring registration", p.L("#lnbox h2").Text())
 	p.L(`#lnbox button[data-gear="control"]`).Click()
 	p.WaitSel(".popmenu div", 3000)
 	opts := p.L(".popmenu div")
@@ -73,12 +95,17 @@ func runChecks(p *Page, com string) {
 	}
 	check(true, "registering the control port connects by itself")
 	p.Eval("() => closeModal()")
-	ctl := p.L("#ctlrow").Text()
 	name := com
 	if isSim(com) {
 		name = "模拟板"
 	}
-	check(strings.Contains(ctl, name) && strings.Contains(ctl, "UID"), "step one shows the registered port and the board on it", ctl)
+	// The row shows only the port's name; the board's UID and firmware are on its
+	// hover (user 2026-12-07: 「控制口那只显示 com 口名字和系统时间」).
+	_ = try(func() {
+		p.WaitFunc("(n) => { const r=document.querySelector('#ctlrow .crow'); return !!(r && r.textContent.includes(n) && (r.title||'').includes('UID')); }", name, 6000)
+	})
+	ctl := p.L("#ctlrow").Text() + " | " + p.L("#ctlrow .crow").Attr("title")
+	check(strings.Contains(ctl, name) && strings.Contains(ctl, "UID"), "step two shows the registered port, the board on its hover", ctl)
 	status := p.L("#status").Text()
 	check(strings.Contains(strings.ToLower(status), "porttool") || regexp.MustCompile(`\d+\.\d+\.\d+`).MatchString(status),
 		"the header shows the firmware version the board reported", status)
@@ -101,18 +128,19 @@ func runChecks(p *Page, com string) {
 // / tap (decision 213, user 2026-12-04). The words cannot be forced live on the
 // simulated board (it always connects), so the words and the component are
 // checked directly: short, no sentence punctuation, and a "?" that carries the
-// detail in its title and a hidden tip node.
+// detail in a hidden tip node (decision 216 made the whole panel reuse it, so
+// it is rendered as a component and reveals the detail, not a native title).
 func checkStateWordsAndQmark(p *Page) {
 	r := p.Eval(`() => {
 		const host = document.createElement('div');
 		document.body.appendChild(host);
-		pvRender(Qmark({ tip: 'DETAIL-TEXT' }), host);
+		pvRender(html` + "`" + `<${Qmark} tip="DETAIL-TEXT"/>` + "`" + `, host);
 		const q = host.querySelector('.qmark');
 		const tip = q && q.querySelector('.qtip');
 		const out = {
 			isFn: typeof Qmark === 'function',
 			hasQ: !!q,
-			title: q ? q.getAttribute('title') : '',
+			label: q ? q.getAttribute('aria-label') : '',
 			tipText: tip ? tip.textContent : '',
 			tipHidden: tip ? getComputedStyle(tip).display === 'none' : false,
 			inuse: T('line.st.inuse'), cantopen: T('line.st.cantopen'),
@@ -123,8 +151,8 @@ func checkStateWordsAndQmark(p *Page) {
 		return out;
 	}`)
 	check(r.K("isFn").B() && r.K("hasQ").B(), "the shared \"?\" component renders", r.String())
-	check(r.K("title").S() == "DETAIL-TEXT" && r.K("tipText").S() == "DETAIL-TEXT",
-		"the \"?\" carries the detail (title and hidden tip)", r.String())
+	check(r.K("label").S() == "DETAIL-TEXT" && r.K("tipText").S() == "DETAIL-TEXT",
+		"the \"?\" carries the detail (aria-label and hidden tip)", r.String())
 	check(r.K("tipHidden").B(), "the detail is hidden until hover / focus / tap", r.String())
 	for _, k := range []string{"inuse", "cantopen", "noanswer", "notfixture", "blank"} {
 		w := r.K(k).S()
@@ -216,37 +244,34 @@ func splitLines(s string) []string {
 // switch only by choosing a named plan, never by editing a number.
 func checkWhichLimits(p *Page) {
 	Section("which limits the verdicts came from")
+	// Decision 241: the header names the plan and its limit version in a "?"; it is chosen in the template.
 	crit := p.L("#critbox")
 	check(crit.Count() > 0 && crit.Visible(), "the page says which limits it is judging by, in the header")
-	sel := p.L("#critplan")
-	strict := sel.Value()
-	check(strings.HasSuffix(strict, ".json"), "a plan file supplies the limits", strict)
-	verBefore := p.L("#critver").Text()
-	check(strings.Contains(verBefore, "限值"), "and shows that plan's limit_version, not just its name", verBefore)
-
-	options := sel.L("option").AllTextContents()
-	relaxed := ""
-	for _, o := range options {
-		if strings.Contains(o, "relaxed") {
-			relaxed = o
-			break
+	plan := crit.Attr("data-critplan")
+	check(strings.HasSuffix(plan, ".json"), "a plan file supplies the limits", plan)
+	tip := crit.TextContent()
+	check(strings.Contains(tip, "限值版本") && p.L("#critplan").Count() == 0, "its ? shows the limit version; no plan picker in the R&D header", tip)
+	// The template carries the plan.
+	p.View("func")
+	sel := p.L(`select[data-tplplanpick]`)
+	if check(sel.Count() == 1, "the template window has a criteria plan picker") {
+		options := sel.L("option").AllTextContents()
+		relaxed := ""
+		for _, o := range options {
+			if strings.Contains(o, "relaxed") {
+				relaxed = o
+			}
+		}
+		if check(relaxed != "", "a relaxed limit set is offered next to the default", strings.Join(options, ", ")) {
+			sel.Select(relaxed)
+			p.Wait(600)
+			got := p.Eval("() => fetch('/api/stagecfg').then(r => r.json()).then(j => j.plan)").S()
+			check(got == relaxed, "choosing it keeps it with the template", got)
+			sel.Select("")
+			p.Wait(600)
 		}
 	}
-	if check(relaxed != "", "a relaxed limit set is offered next to the strict one", strings.Join(options, ", ")) {
-		before := int(p.Eval("Object.keys(libData.states || {}).length").N())
-		check(before > 0, "the cards hold verdicts from the sweep before switching", strconv.Itoa(before))
-		sel.Select(relaxed)
-		p.Wait(800)
-		check(p.Eval("Object.keys(libData.states || {}).length + Object.keys(libData.ports || {}).length").N() == 0,
-			"the verdicts from the old limits are cleared, not left looking current (decision 30)")
-		check(sel.Value() == relaxed, "choosing the relaxed set switches to it", sel.Value())
-		verAfter := p.L("#critver").Text()
-		check(verAfter != verBefore, "the limit_version on screen changes with it", verBefore+" -> "+verAfter)
-		check(strings.Contains(p.L("#log").Text(), "判据换成"), "and the log records the change, so a report can be traced to it")
-		sel.Select(strict)
-		p.Wait(600)
-		check(sel.Value() == strict, "and it switches back")
-	}
+	p.View("rd")
 	// No editable limit anywhere: that is the property being protected.
 	check(p.L("#itemcards input[data-limit]").Count() == 0, "no limit is editable on the item cards")
 }
@@ -287,6 +312,33 @@ func attrs(l *Loc, name string) []string {
 
 func eqStrings(a []string, b ...string) bool { return slices.Equal(a, b) }
 
+// checkLogFold: below 1400 px the log column folds to a strip by itself, the
+// strip opens it and 收起 folds it again (decision 217); the window then goes
+// back to the bench width.
+func checkLogFold(p *Page) {
+	narrow := func(w int64) {
+		if err := chromedp.Run(p.ctx, emulation.SetDeviceMetricsOverride(w, benchH, 1, false)); err != nil {
+			throw("viewport: %v", err)
+		}
+		p.Wait(400)
+	}
+	folded := func() bool { return p.Eval("() => document.querySelector('main.shell').classList.contains('logfolded')").B() }
+	check(!folded() && p.L("#logfold").Visible() && !p.L("#logopen").Visible(), "at the bench width the log column is open, with 收起")
+	narrow(1280)
+	check(folded() && p.L("#logopen").Visible() && !p.L("#log").Visible() &&
+		p.Eval("() => document.documentElement.scrollWidth <= innerWidth").B(),
+		"at 1280 px the log folds to the strip by itself and the page needs no sideways scrolling")
+	p.L("#logopen").Click()
+	p.Wait(200)
+	check(!folded() && p.L("#log").Visible(), "the strip opens the log")
+	p.L("#logfold").Click()
+	p.Wait(200)
+	check(folded(), "收起 folds it again")
+	p.L("#logopen").Click()
+	narrow(benchW)
+	check(!folded(), "back at the bench width the log is open")
+}
+
 // checkFiveBlocks: the redesigned shell (decision 97; PORTTOOL-FLOW.md
 // C.3.6). Left menus only choose what is shown; clicking every menu sends no pt.start.
 func checkFiveBlocks(p *Page) {
@@ -296,6 +348,7 @@ func checkFiveBlocks(p *Page) {
 		{"#mid", "port list"}, {"#right", "test items"}, {"#logcol", "log"}} {
 		check(p.L(b[0]).Visible(), "R&D: the "+b[1]+" block is on screen")
 	}
+	checkLogFold(p)
 	// The test type is the top bar's chip; the fixture test is the big screen (C.3.6 「顶栏」).
 	check(p.L("#typemenu").Count() == 0 && p.L("#tolinelink").Count() == 0, "no test-type menu and no link back: the type is the top bar's chip")
 
@@ -314,6 +367,10 @@ func checkFiveBlocks(p *Page) {
 	}
 	p.View("rd")
 	p.WaitSel(".lport", 0)
+	// Every page open checks every port again (decision 247): let it finish,
+	// it is not a menu sending pt.start.
+	_ = try(func() { p.WaitFunc("() => rdAutoDone && !rdChecking && ((connInfo.boardIP || state.boardIP || {}).state || 'probing') !== 'probing'", nil, 30000) })
+	p.Wait(1500)
 	// Back on R&D the page is new and replays the log so far: cleared again.
 	p.L("#clear").Click()
 	rows := p.L(".lport:not(.dim)")
@@ -427,8 +484,11 @@ func checkTemplateCards(p *Page) {
 	if p.L("#itemcards [data-sechd]").Count() > 0 {
 		hd = p.L("#itemcards [data-sechd]").Text()
 	}
-	check(p.L("#itemcards [data-sechd]").Count() == 1 && strings.HasSuffix(hd, "· CAN") && strings.Contains(hd, "功能测试"),
-		"layer 3 is headed step · port", hd)
+	// Decision 216: the "this is config, results on the big screen" note is in the
+	// heading's "?", so the heading text now ends with the "?" glyph.
+	check(p.L("#itemcards [data-sechd]").Count() == 1 && strings.Contains(hd, "· CAN") && strings.Contains(hd, "功能测试") &&
+		strings.Contains(p.L("#itemcards [data-sechd] .qtip").First().TextContent(), "改动当场记住"),
+		"layer 3 is headed step · port, with the config note behind a \"?\"", hd)
 	check(p.L("#itemcards button[data-start]").Count() == 0 && p.L(`#itemcards select[data-shell="duration"]`).Count() == 0 &&
 		p.L("#itemcards .pill").Count() == 0,
 		"the cards have no Start, no group duration and no result badge")
@@ -594,8 +654,8 @@ func checkRdHasCfgItems(p *Page) {
 	}
 	p.L(lport("relay")).Click()
 	p.Wait(300)
-	openInfo(p, "#itemcards .relaycard")
-	check(strings.Contains(p.L("#itemcards .relaycard").Text(), "负载反馈的实际开合次数"), "the R&D relay card states its criterion")
+	// Decision 216: the criterion is behind the card's "?" (hidden tip text).
+	check(strings.Contains(p.L(`#itemcards .relaycard [data-relaycrit] .qtip`).First().TextContent(), "负载反馈的实际开合次数"), "the R&D relay card states its criterion in its \"?\"")
 }
 
 // checkSharedRange (decision 139): AI2's range set on the functional page is the
@@ -650,25 +710,16 @@ func checkSharedRange(p *Page) {
 func checkConnZone(p *Page, com string) {
 	Section("connection block")
 	check(p.L("#connzone #ctlrow .crow").Count() == 1 && p.L("#connzone #boardclock").Count() == 1,
-		"step one is one row, the registered control port, with the board time under it")
-	seen := p.L("#seenbox").Text()
-	if isSim(com) {
-		check(strings.Contains(seen, "连着电脑的板子") && !strings.Contains(seen, "模拟板"),
-			"the column starts with the boards connected to this PC; the simulated board is not one", seen)
-	} else {
-		// The UID arrives with the first poll after connecting.
-		re := regexp.MustCompile(`[0-9A-F]{24}\s*` + com)
-		for end := time.Now().Add(10 * time.Second); !re.MatchString(seen) && time.Now().Before(end); {
-			p.Wait(300)
-			seen = p.L("#seenbox").Text()
-		}
-		check(strings.Contains(seen, "连着电脑的板子") && re.MatchString(seen),
-			"the column starts with the boards connected to this PC: the connected one by its UID and port", seen)
-	}
+		"step three is one row, the registered control port, with the board time under it")
+	// With the board connected on the shipped fixture the header shows no
+	// firmware action and step 3 (the other ports) is open (decision 225).
+	check(p.L("header [data-fwhead]").Count() == 0, "the header has no firmware action on the shipped fixture", p.L("header").Text())
+	check(!strings.Contains(p.L("#rdstep3").Text(), "先完成第"),
+		"with the board connected, step 3 (the other ports) is open", p.L("#rdstep3").Text())
 	p.WaitSel("#connrows .crow", 0)
 	keys := attrs(p.L("#connrows .crow"), "data-conn")
-	check(eqStrings(keys, "usb", "eth", "rs485", "can", "ref", "knxusb", "stlink", "instrument"),
-		"USB, network, RS485 / CAN, reference board, KNX USB interface, ST-Link, instrument rows; no RS232 row, it is the control port", show(keys))
+	check(eqStrings(keys, "usb", "eth", "rs485", "can", "ref", "knxusb", "instrument"),
+		"step 3: USB, network, RS485 / CAN, reference board, KNX interface, instrument rows; no RS232 (it is the control port) and no ST-Link (it is step 1)", show(keys))
 	// Decision 163: grouped by machine - the board under test, the reference board, this PC.
 	check(eqStrings(attrs(p.L("#connrows .cgroup"), "data-cgroup"), "dut", "ref", "pc"),
 		"the rows are grouped: board under test, reference board, this PC's devices")
@@ -680,6 +731,19 @@ func checkConnZone(p *Page, com string) {
 	check(eqStrings(names, "被测板", "标准机", "电脑上的设备"), "each group is headed by its name", show(names))
 	check(p.L(`#connrows select[data-pick]`).Count() == 0, "the rows show what the registration chose: no port dropdowns")
 	check(strings.Contains(p.L(`.crow[data-conn="instrument"]`).Text(), "预留"), "the instrument row is reserved")
+
+	// ST-Link: R&D tests one board, so step 1 shows at most one ST-Link row, and
+	// the test instance refuses the blink API like other real hardware (decision 218).
+	check(p.L(`#rdstep1 .crow[data-conn="stlink"]`).Count() == 1,
+		"step 1 shows at most one ST-Link row")
+	blink := p.Eval(`async () => { const r = await fetch('/api/stlink/blink', {method:'POST',` +
+		` headers:{'Content-Type':'application/json'}, body: JSON.stringify({sn:'ANYSN', seconds:5})});` +
+		` return await r.json(); }`)
+	check(blink.Has("error") && !blink.K("ok").B(), "the test instance refuses the ST-Link blink API", blink.String())
+
+	// The simulated board has no ST-Link and is not offline (decision 227).
+	check(p.L(`#rdstep1 [data-rdoffline]`).Count() == 0 && p.L(`#rdstep2 #ctlrow`).Count() == 1,
+		"the simulated board: not offline, step 2 has the board on RS232", p.L("#rdstep1").Text()+" | "+p.L("#rdstep2").Text())
 
 	clock := p.L("#boardclock")
 	_ = try(func() {
@@ -766,7 +830,6 @@ func checkGroups(com string) []checkGroup {
 		{"dout", "the R&D DO card", checkDoutBlink},
 		{"analog", "the R&D AI / AO cards", checkAnalogCards},
 		{"knx", "KNX frames, port verdict, analyser window", func(p *Page) {
-			checkKnxFrames(p)
 			checkKnxPortVerdict(p)
 			checkKnxWindow(p, com)
 		}},

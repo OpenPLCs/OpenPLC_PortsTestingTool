@@ -42,8 +42,8 @@ function liveCmp(lv, ch) {
   let text = analog ? (r.dev === undefined || r.dev === null ? "-" : r.dev.toFixed(2) + " % FS") : "";
   let cls = "mono";
   if (r.pass === true || r.pass === false) {
-    const word = analog ? (r.pass ? "lib.live.pass" : "lib.live.fail") : (r.pass ? "lib.live.match" : "lib.live.mismatch");
-    text = (r.pass ? "✅ " : "❌ ") + (text ? text + " " : "") + T(word);
+    // A tick when it meets the expectation; the deviation stays shown on a miss (decision 237).
+    text = r.pass ? "✅" : "❌" + (text ? " " + text : "");
     cls = "mono " + (r.pass ? "ok" : "bad");
   }
   return html`<td class=${cls} data-cmp=${String(ch)} data-pass=${r.pass === true ? "1" : r.pass === false ? "0" : ""}>${text}</td>`;
@@ -70,7 +70,7 @@ function LibLive({ it, st }) {
   const parts = [];
 
   if (lv.kind === "din") {
-    parts.push(html`<div class="hint">${T("lib.live.di_hint")}</div>`, liveTab([T("lib.live.col.ch"), T("lib.live.col.state"), refHead, cmpHead],
+    parts.push(Help(T("lib.live.di_hint")), liveTab([T("lib.live.col.ch"), T("lib.live.col.state"), refHead, cmpHead],
       (lv.bits || []).map((on, i) => html`<tr data-ch=${String(i + 1)}>
         <td class="mono">${"DI" + (i + 1)}</td>
         <td><span class=${on ? "lamp on" : "lamp"} data-di=${String(i + 1)} data-on=${on ? "1" : "0"}>${T(on ? "lib.live.level.hi" : "lib.live.level.lo")}</span></td>
@@ -78,7 +78,7 @@ function LibLive({ it, st }) {
   }
 
   if (lv.kind === "quad") {
-    parts.push(html`<div class="hint">${T("lib.live.quad_hint")}</div>`, liveTab([T("lib.quad.col.group"), T("lib.quad.col.pins"), T("lib.live.col.count"),
+    parts.push(Help(T("lib.live.quad_hint")), liveTab([T("lib.quad.col.group"), T("lib.quad.col.pins"), T("lib.live.col.count"),
       T("lib.live.col.dir"), T("lib.live.ref_quad_head"), cmpHead], (lv.groups || []).map((g, i) => {
       const dir = g.dir > 0 ? "lib.live.dir.up" : g.dir < 0 ? "lib.live.dir.down" : "lib.live.dir.still";
       return html`<tr data-group=${String(i + 1)}>
@@ -89,7 +89,7 @@ function LibLive({ it, st }) {
   }
 
   if (lv.kind === "dout") {
-    parts.push(html`<div class="hint">${T("lib.live.do_hint")}</div>`, liveTab([T("lib.live.col.ch"), T("lib.live.col.raw_do"), T("lib.live.col.state"), refHead, cmpHead],
+    parts.push(Help(T("lib.live.do_hint")), liveTab([T("lib.live.col.ch"), T("lib.live.col.raw_do"), T("lib.live.col.state"), refHead, cmpHead],
       (lv.bits || []).map((on, i) => html`<tr data-ch=${String(i + 1)}>
         <td class="mono">${"DO" + (i + 1)}</td>
         <td class="mono">${String((lv.duty || [])[i] ?? "-")}</td>
@@ -115,7 +115,7 @@ function LibLive({ it, st }) {
   }
 
   if (lv.kind === "aout") {
-    parts.push(html`<div class="hint">${T("lib.live.ao_hint")}</div>`, liveTab([T("lib.live.col.ch"), T("lib.live.ma_label"), T("lib.live.col.raw_ao"),
+    parts.push(Help(T("lib.live.ao_hint")), liveTab([T("lib.live.col.ch"), T("lib.live.ma_label"), T("lib.live.col.raw_ao"),
       T("lib.live.col.cal_ao"), refHead, devHead("aout")], (lv.analog || []).map(a => {
       const key = it.id + "|" + a.ch;
       // Unit and limits follow this channel's registered range (PORTTOOL-FLOW.md C.3.6 「AO 手动」).
@@ -176,6 +176,6 @@ function LibDrop({ d }) {
         <td class="mono">${"DO" + r.ch}</td><td class="mono">${String(r.duty)}</td><td>${T("lib.live.on")}</td>
         <td class="mono">${r.drop === undefined || r.drop === null ? T("lib.drop.skipped") : r.drop + " V"}</td>
         <td class=${r.pass === true ? "ok" : r.pass === false ? "bad" : ""} data-pass=${r.pass === true ? "1" : r.pass === false ? "0" : ""}>${
-          r.pass === true ? "✅ " + T("lib.live.pass") : r.pass === false ? "❌ " + T("lib.live.fail") : "-"}</td></tr>`)) : null}
+          r.pass === true ? "✅" : r.pass === false ? "❌" : "-"}</td></tr>`)) : null}
   </div>`;
 }

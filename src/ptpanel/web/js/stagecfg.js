@@ -213,14 +213,15 @@ function CfgParams({ v, it, locked }) {
     const en = p && p.limits && p.limits[k] && p.limits[k].enum;
     let field;
     if (en && en.length) {
-      const now = set[k] || "", note = (PARAM_VALUE_NOTE[it.port] || {})[k] || {};
-      const opts = [["", T("param.default_opt", { v: blank })]].concat(en.map(x => [x, note[x] || valueCN(x)]));
+      const now = set[k] || "", notes = paramValueNotes(it.port, k);
+      const opts = [["", T("param.default_opt", { v: blank })]].concat(en.map(x => [x, valueCN(x)]));
       if (now !== "" && !en.includes(String(now))) { opts.push([String(now), String(now)]); }
-      field = html`<select data-cfgparam=${it.id + "|" + k} disabled=${locked} value=${String(now)}
-        onChange=${e => cfgSetParam(v, it, k, e.currentTarget.value.trim())}>${opts.map(([x, t]) => html`<option value=${x}>${t}</option>`)}</select>`;
+      field = html`<span><select data-cfgparam=${it.id + "|" + k} disabled=${locked} value=${String(now)} style=${selWidth(opts.map(o => o[1]))}
+        onChange=${e => cfgSetParam(v, it, k, e.currentTarget.value.trim())}>${opts.map(([x, t]) => html`<option value=${x}>${t}</option>`)}</select>${notes.length ? Help(notes.join(" ")) : null}</span>`;
     } else {
       field = html`<${MemoInput} mkey=${"par|" + it.id + "|" + k} get=${() => set[k] || ""} set=${() => {}}
-        onGood=${x => cfgSetParam(v, it, k, x)} data-cfgparam=${it.id + "|" + k} placeholder=${blank} disabled=${locked}/>`;
+        onGood=${x => cfgSetParam(v, it, k, x)} data-cfgparam=${it.id + "|" + k} placeholder=${blank} disabled=${locked}
+        style=${inWidth(blank)}/>`;
     }
     return html`<label>${paramLabel(it, k) + " "}${field}</label>`;
   })}</div>`;

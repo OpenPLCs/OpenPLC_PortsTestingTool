@@ -60,7 +60,9 @@ type libRun struct {
 }
 
 // rdLiveIDs are the R&D card sessions that may stay open while other ports are shown.
-var rdLiveIDs = map[string]bool{"ain.live": true, "din.quad": true, "aout.manual": true, "dout.manual": true}
+var rdLiveIDs = map[string]bool{"ain.live": true, "din.quad": true, "aout.manual": true, "dout.manual": true,
+	// The analyser windows sit beside the page and do not lock it (decision 228).
+	"knx.live": true, "can.bus": true}
 
 // liveStart is the one R&D card session a start opens, or "" for an ordinary run.
 func liveStart(stage, duration string, picks []ptlib.Pick) string {
@@ -255,6 +257,15 @@ func reasonMsg(key, code, detail string) msg {
 		return dutCalRangeWhy(calstore.Range(detail))
 	case ptlib.ReasonBoardReset:
 		return m(key, "cause", firstNonEmpty(detail, "?"))
+	case ptlib.ReasonKNXExtShort:
+		return m(key, "detail", detail)
+	case ptlib.ReasonNoKNXPeer:
+		// Why there is none, in the KNX window's words (sim, none, pick, open ...).
+		if k := map[string]string{ptlib.KNXWhySim: "knxwin.why.sim", ptlib.KNXWhyNone: "knxwin.why.none", ptlib.KNXWhyPick: "knxwin.why.pick",
+			ptlib.KNXWhyOpen: "knxwin.why.open", ptlib.KNXWhySecure: "knxwin.why.secure", ptlib.KNXWhyBusy: "knxwin.why.busy"}[detail]; k != "" {
+			return m(key, "why", m(k))
+		}
+		return m(key, "why", firstNonEmpty(detail, "-"))
 	}
 	return m(key)
 }
@@ -290,6 +301,7 @@ var (
 		ptlib.ReasonCheckChain: "lib.reason.check_chain", ptlib.ReasonRefUnwired: "lib.reason.ref_unwired",
 		ptlib.ReasonNotLinked: "lib.reason.not_linked", ptlib.ReasonNoBreak: "lib.reason.no_break",
 		ptlib.ReasonNoRecovery: "lib.reason.no_recovery", ptlib.ReasonBoardReset: "lib.reason.board_reset",
+		ptlib.ReasonNoKNXPeer: "lib.reason.knx_no_peer", ptlib.ReasonKNXExtShort: "lib.reason.knx_ext_short",
 	}
 	// recoverCable is what a recover item asks the person to pull (decision 150).
 	recoverCable = map[string]string{

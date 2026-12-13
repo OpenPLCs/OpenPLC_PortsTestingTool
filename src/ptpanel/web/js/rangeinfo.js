@@ -44,7 +44,7 @@ function rngParts(ch, c, opts, redraw) {
   const kb = opts.kb, other = !!(kb && opts.calRange && opts.calRange !== s.id);
   const k = kb ? rngNum(kb.k, 5) : "1", b = kb ? rngNum(kb.b, 4) : "0", ao = ch.startsWith("AO");
   // Collapsed by default; the problem marks stay in the header so collapsing hides no problem.
-  const key = (opts.select ? "rd|" : "ref|") + ch, open = opts.toggle === false || !!rngOpen[key];
+  const key = (opts.select ? "rd|" : "ref|") + ch, open = opts.toggle === false || (opts.oneToggle ? !!opts.open : !!rngOpen[key]);
   const row = (k2, node) => html`<tr><th>${T(k2)}</th><td>${node}</td></tr>`;
   body.push(html`<table class="gtab rngtab" hidden=${!open}><tbody>
     ${row("rng.jumpers", html`<div>${s.jumpers.map(j => html`<span class=${"rngjp " + (j.closed ? "on" : "off")}>${j.name + " " + j.state}</span>`)}</div>`)}
@@ -62,7 +62,7 @@ function rngParts(ch, c, opts, redraw) {
     ${s.warn ? row("rng.warn", html`<span class="pill rngwarn">${s.warn}</span>`) : null}
   </tbody></table>`);
   if (opts.toggle === false) { return out; }
-  tail.push(html`<button class="rngtgl" type="button" data-rngtoggle=${ch} onClick=${() => { rngOpen[key] = !rngOpen[key]; redraw(); }}>${T(open ? "rng.less" : "rng.more")}</button>`,
+  tail.push(opts.oneToggle ? null : html`<button class="rngtgl" type="button" data-rngtoggle=${ch} onClick=${() => { rngOpen[key] = !rngOpen[key]; redraw(); }}>${T(open ? "rng.less" : "rng.more")}</button>`,
     html`<span class="rngmarks" hidden=${open}>
       ${!kb ? html`<span class="pill fail">${T("rng.kb_none")}</span>` : null}
       ${other ? html`<span class="pill fail" title=${T("rng.kb_other_range", { r: anaRangeName(opts.calRange) })}>${T("rng.kb_other_short")}</span>` : null}

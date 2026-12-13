@@ -14,13 +14,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"PortTool/src/ptboard"
+	"PortTool/src/ptproto"
 	"PortTool/src/serialx"
 	"PortTool/src/stlink"
 	"PortTool/tools/localcfg"
@@ -60,9 +60,14 @@ func run() int {
 		return 2
 	}
 	cfg := localcfg.Load(repo)
-	cli := programmerCLI(cfg)
+	cli := localcfg.ProgrammerCLI(cfg)
 	if cli == "" {
 		fmt.Println("STM32_Programmer_CLI not found: run start.sh find-tools")
+		return 2
+	}
+	stlink.CLI = cli
+	if probe, err = stlink.OpenSN(*sn); err != nil {
+		fmt.Println("ST-Link:", err)
 		return 2
 	}
 	if *elf == "" {
@@ -70,7 +75,7 @@ func run() int {
 	}
 
 	fmt.Println("===== T4-07  fixture firmware stays up on a real board")
-	if bad := swdCheck(cli); bad > 0 {
+	if bad := swdCheck(); bad > 0 {
 		fmt.Printf("FAIL  SWD: %d of 10 reads at 8 MHz failed\n", bad)
 		fmt.Println(">>> ACTION: re-seat the ST-Link cable at both ends and check the board is powered, then run again.")
 		return 1
@@ -102,7 +107,7 @@ func run() int {
 	version, ok := ask(b)
 	if !ok {
 		fmt.Println("FAIL  the board does not answer pt.id at the start")
-		return evidence(cli, nil, "")
+		return evidence(nil, "")
 	}
 	fmt.Printf("board answers: porttool=%s\n", version)
 
@@ -119,7 +124,7 @@ func run() int {
 		mu.Unlock()
 		if len(seen) > 0 {
 			fmt.Printf("FAIL  fault report on the control port after %d checks\n", checks)
-			return evidence(cli, seen, version)
+			return evidence(seen, version)
 		}
 		if _, ok := ask(b); !ok {
 			fmt.Printf("FAIL  no answer to pt.id after %d good checks (%s)\n", checks, time.Now().Format("15:04:05"))
@@ -127,7 +132,7 @@ func run() int {
 			mu.Lock()
 			seen = append([]string(nil), faultLines...)
 			mu.Unlock()
-			return evidence(cli, seen, version)
+			return evidence(seen, version)
 		}
 		checks++
 		fmt.Printf("%s  up (%d)\n", time.Now().Format("15:04:05"), checks)
@@ -145,25 +150,24 @@ func inFault(line string, open bool) bool {
 	return open && (strings.Contains(line, " = 0x") || strings.Contains(line, "Fault:") || strings.HasPrefix(strings.TrimSpace(line), "("))
 }
 
-var idRe = regexp.MustCompile(`porttool=(\S+)`)
-
+// ask is one pt.id check: the fixture version, and whether the board answered.
 func ask(b *ptboard.Board) (string, bool) {
 	for try := 0; try < 2; try++ {
 		lines, err := b.Send("pt.id", ptboard.ExpectOne, 3*time.Second)
-		if err == nil && len(lines) > 0 && strings.HasPrefix(lines[0], "OK uid=") {
-			if m := idRe.FindStringSubmatch(lines[0]); m != nil {
-				return m[1], true
-			}
-			return "", true
+		if err != nil {
+			continue
+		}
+		if id, ok := ptproto.FindID(lines); ok {
+			return id.Version, true
 		}
 	}
 	return "", false
 }
 
 // evidence prints what the core and the report say, decoded; always a fail.
-func evidence(cli string, report []string, version string) int {
+func evidence(report []string, version string) int {
 	fmt.Println("----- fault registers (SWD 1 MHz, read only)")
-	icsr, okI := readReg(cli, regICSR, 1000)
+	icsr, okI := readReg(regICSR, 1000)
 	if okI {
 		v := icsr & 0x1FF
 		fmt.Printf("ICSR  = 0x%08X  active exception %d (%s)\n", icsr, v, excName(v))
@@ -174,7 +178,7 @@ func evidence(cli string, report []string, version string) int {
 		name string
 		addr uint32
 	}{{"CFSR ", regCFSR}, {"HFSR ", regHFSR}, {"MMFAR", regMMFAR}, {"BFAR ", regBFAR}} {
-		if v, ok := readReg(cli, r.addr, 1000); ok {
+		if v, ok := readReg(r.addr, 1000); ok {
 			fmt.Printf("%s = 0x%08X\n", r.name, v)
 		} else {
 			fmt.Printf("%s = unreadable over SWD\n", r.name)
@@ -263,63 +267,31 @@ func elfVersion() string {
 }
 
 // swdCheck reads the debug ID register ten times at 8 MHz; it returns the misses.
-func swdCheck(cli string) int {
+func swdCheck() int {
 	bad := 0
 	for i := 0; i < 10; i++ {
-		if _, ok := readReg(cli, regIDCODE, 8000); !ok {
+		if _, ok := readReg(regIDCODE, 8000); !ok {
 			bad++
 		}
 	}
 	return bad
 }
 
-var regRe = regexp.MustCompile(`0x[0-9A-Fa-f]{8}\s*:\s*([0-9A-Fa-f]{8})`)
+// probe is the ST-Link behind the board; every SWD read goes through src/stlink.
+var probe stlink.Programmer
 
-// readReg reads one word without halting or resetting the board.
-func readReg(cli string, addr uint32, khz int) (uint32, bool) {
-	args := []string{"-c", "port=SWD", "freq=" + strconv.Itoa(khz), "mode=HOTPLUG"}
-	if *sn != "" {
-		args = append(args, "sn="+*sn)
-	}
-	args = append(args, "-r32", fmt.Sprintf("0x%08X", addr), "4")
-	out, err := stlink.Run(cli, args...)
-	if err != nil || strings.Contains(out, "Error") {
+// readReg reads one word at khz without halting or resetting the board.
+func readReg(addr uint32, khz int) (uint32, bool) {
+	b, err := probe.ReadLiveAt(int(addr), 4, khz)
+	if err != nil {
 		return 0, false
 	}
-	m := regRe.FindStringSubmatch(out)
-	if m == nil {
-		return 0, false
-	}
-	v, err := strconv.ParseUint(m[1], 16, 32)
-	return uint32(v), err == nil
+	return stlink.Words(b)[0], true
 }
 
-// programmerCLI and addr2line look inside the CubeIDE install that
-// tools/local.json names; the newest plugin wins.
-func programmerCLI(cfg map[string]string) string {
-	if hit := inCubeIDE(cfg, "com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.*", "STM32_Programmer_CLI"); hit != "" {
-		return hit
-	}
-	p, _ := stlink.Find()
-	return p
-}
-
+// addr2line is CubeIDE's, the one tools/local.json names.
 func addr2line() string {
-	return inCubeIDE(localcfg.Load(mustRepo()), "com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.*", "arm-none-eabi-addr2line")
-}
-
-func inCubeIDE(cfg map[string]string, plugin, tool string) string {
-	if cfg["CUBEIDE"] == "" {
-		return ""
-	}
-	if runtime.GOOS == "windows" {
-		tool += ".exe"
-	}
-	hits, _ := filepath.Glob(filepath.Join(cfg["CUBEIDE"], "STM32CubeIDE", "plugins", plugin, "tools", "bin", tool))
-	if len(hits) == 0 {
-		return ""
-	}
-	return hits[len(hits)-1]
+	return localcfg.CubeTool(localcfg.Load(mustRepo()), localcfg.PluginGNU, "arm-none-eabi-addr2line")
 }
 
 func mustRepo() string {
