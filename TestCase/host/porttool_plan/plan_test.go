@@ -1411,6 +1411,39 @@ func TestSerialPeerOpensTheRecordedAdapter(t *testing.T) {
 	}
 }
 
+// The adapter sits on the same RS485 line as the board, so it talks at the
+// baud the step sets the board to, not the one it was registered with: the
+// panel's card moved the board to 9600 while the PC stayed at 115200 and
+// every frame was lost (2026-12-14).
+func TestSerialPeerFollowsTheBaudTheStepSets(t *testing.T) {
+	var gotBaud int
+	var started string
+	open := func(kind, addr string, baud int) (io.ReadWriteCloser, error) {
+		gotBaud = baud
+		return nil, fmt.Errorf("fake")
+	}
+	plan, err := ptplan.Parse([]byte(strings.Replace(serialPeerPlan, `"frames":1,`, `"frames":1,"params":{"baud":9600},`, 1)))
+	if err != nil {
+		t.Fatalf("plan: %v", err)
+	}
+	fake := newScriptBoard(t, func(cmd string, nth int) ([]string, []string) {
+		if strings.HasPrefix(cmd, "pt.start rs485") {
+			started = cmd
+		}
+		return serialPeerReplies(cmd, nth)
+	})
+	board := ptboard.New(fake, 0)
+	t.Cleanup(func() { board.Close() })
+	runner := &ptseq.Runner{OpenPeer: open, FindCDC: noCDC, Board: board, Sleep: func(time.Duration) {}, ToolVersion: "test",
+		SerialPeer: func(string) (string, int, bool) { return "COM8", 115200, true }}
+	if _, err := runner.Run(plan); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if !strings.Contains(started, "baud=9600") || gotBaud != 9600 {
+		t.Fatalf("board started with %q, adapter opened at %d; both must be 9600", started, gotBaud)
+	}
+}
+
 // goldenCaps is the firmware's pt.caps reply as T4-01 last recorded it from
 // the real porttool.c. Read rather than copied (DECISIONS.md 29): a copy drifts
 // the first time a port gains a parameter, and the test stays green against a

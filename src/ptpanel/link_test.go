@@ -190,3 +190,21 @@ func TestLinkMirrorFloods(t *testing.T) {
 		t.Fatal("leaving mirror mode left the flood running")
 	}
 }
+
+func TestCmdBaud(t *testing.T) {
+	for _, c := range []struct {
+		cmd  string
+		port string
+		baud int
+	}{
+		{"pt.start rs485 baud=9600 period=2000", "rs485", 9600},
+		{"pt.set rs485 baud=19200", "rs485", 19200},
+		{"pt.start rs485 period=2000", "rs485", 0},
+		{"pt.stop rs485", "", 0},
+		{"pt.start rs485 baud=fast", "rs485", 0},
+	} {
+		if p, b := cmdBaud(c.cmd); p != c.port || b != c.baud {
+			t.Errorf("cmdBaud(%q) = %q, %d; want %q, %d", c.cmd, p, b, c.port, c.baud)
+		}
+	}
+}

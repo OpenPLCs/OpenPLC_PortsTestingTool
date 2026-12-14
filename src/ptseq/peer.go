@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 
@@ -78,6 +79,16 @@ func newPeerPlan(step ptplan.Step, com string, comBaud int, open peerOpener, fin
 		return &peerPlan{}
 	}
 	baud := step.Peer.Baud
+	// A serial peer sits on the same line as the board: it talks at the
+	// baud the step sets the board to. The adapter's registered baud is only
+	// the fallback for a step that sets none - taking it first left the PC at
+	// 115200 while the card had moved the board to 9600, and every frame was
+	// lost (2026-12-14).
+	if baud == 0 && step.Peer.Serial {
+		if v, err := strconv.Atoi(step.Params["baud"]); err == nil && v > 0 {
+			baud = v
+		}
+	}
 	if baud == 0 {
 		baud = comBaud
 	}

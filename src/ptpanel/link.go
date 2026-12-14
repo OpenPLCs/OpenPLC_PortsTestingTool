@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -180,6 +181,7 @@ func (s *Server) applyLinkMode(cmd string) {
 	if f := strings.Fields(cmd); len(f) >= 2 && f[0] == "pt.start" {
 		s.openChosenLink(f[1])
 	}
+	s.followLinkBaud(cmd)
 	port, mode := linkModeFromCmd(cmd)
 	if port == "" {
 		return
@@ -216,6 +218,42 @@ func (s *Server) applyLinkMode(cmd string) {
 	}
 }
 
+// cmdBaud is the baud= a pt.start / pt.set gives a port, 0 when none.
+func cmdBaud(cmd string) (port string, baud int) {
+	f := strings.Fields(cmd)
+	if len(f) < 3 || (f[0] != "pt.start" && f[0] != "pt.set") {
+		return "", 0
+	}
+	for _, kv := range f[2:] {
+		if v, ok := strings.CutPrefix(kv, "baud="); ok {
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				return f[1], n
+			}
+		}
+	}
+	return f[1], 0
+}
+
+// followLinkBaud reopens a bound serial far end at the baud the command just
+// gave the board: the adapter is on the same line, and left at its old baud
+// it reads every frame as lost (RS485 at 9600 against a PC at 115200,
+// 2026-12-14).
+func (s *Server) followLinkBaud(cmd string) {
+	port, baud := cmdBaud(cmd)
+	if baud == 0 {
+		return
+	}
+	s.mu.Lock()
+	l := s.links[port]
+	s.mu.Unlock()
+	if l == nil || l.Kind != "serial" || l.Baud == baud {
+		return
+	}
+	if _, err := s.bindSerialPeer(port, l.COM, baud); err != nil {
+		s.say(m("go.link.connect_failed", "what", l.COM, "detail", err, "why", m("go.link.hint_busy")))
+	}
+}
+
 // openChosenLink opens the far end chosen in the connection block for a
 // session started from the command box, in the background: the board's USB
 // port and TCP listener only appear once the session runs (decision 168).
@@ -223,6 +261,8 @@ func (s *Server) openChosenLink(port string) {
 	s.mu.Lock()
 	p, found := s.caps.Port(port)
 	sim, held := simboard.IsSim(s.portNam), s.links[port] != nil
+	// The far end talks at the baud the session runs at (0: the default).
+	boardBaud, _ := strconv.Atoi(p.Values["baud"])
 	ip := s.ip.addr
 	gen, genAll := s.linkGen[port], s.linkGen["all"]
 	s.mu.Unlock()
@@ -283,7 +323,7 @@ func (s *Server) openChosenLink(port string) {
 				}
 				var com string
 				if com, err = s.pickedOr(port, find)(); err == nil {
-					if _, err = s.bindSerialPeer(port, com, 0); err == nil {
+					if _, err = s.bindSerialPeer(port, com, boardBaud); err == nil {
 						kept()
 						return
 					}
