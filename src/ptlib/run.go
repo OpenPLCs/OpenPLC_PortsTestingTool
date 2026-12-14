@@ -206,16 +206,12 @@ func (e *Engine) Run(ctx context.Context, picks []Pick, dur time.Duration) (ptre
 		return ptreport.Report{}, err
 	}
 	defer e.loopBack(jobs)()
-	// The reference board echoes CAN at its registered rate (decision 135).
+	// The reference board echoes CAN at its registered rate (decision 135),
+	// or at what the pick sets for it.
 	for _, j := range jobs {
 		for i, st := range j.steps {
-			if st.OnRef() && st.Port == "can" {
-				p := ptplan.Params{}
-				for k, v := range st.Params {
-					p[k] = v
-				}
-				p["baud"] = strconv.Itoa(e.wiring().Params.CANBaud)
-				j.steps[i].Params = p
+			if st.OnRef() {
+				j.steps[i].Params = refStepParams(st.Port, st.Params, e.wiring().Params.CANBaud, j.refParams)
 			}
 		}
 	}
@@ -884,4 +880,21 @@ func (e *Engine) recordSession(ctx context.Context, j *job, t ptitems.Target, at
 	att.DurationMS = time.Since(att.StartedAt).Milliseconds()
 	e.addAttempts(j, *att)
 	return Recorded, ""
+}
+
+// refStepParams is a reference-board step's parameters for one job: CAN at
+// the registered rate (decision 135), then the pick's overrides on top (a
+// user-level baud sweep, user 2026-12-14). The plan's step is not changed.
+func refStepParams(port string, step ptplan.Params, canBaud int, override map[string]string) ptplan.Params {
+	p := ptplan.Params{}
+	for k, v := range step {
+		p[k] = v
+	}
+	if port == "can" {
+		p["baud"] = strconv.Itoa(canBaud)
+	}
+	for k, v := range override {
+		p[k] = v
+	}
+	return p
 }

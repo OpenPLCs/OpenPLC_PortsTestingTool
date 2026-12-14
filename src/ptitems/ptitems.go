@@ -119,6 +119,41 @@ type Item struct {
 	// Ranges are whole-number parameters kept on the PC, with their bounds and
 	// default (rtc.lsemargin's count, decision 166).
 	Ranges map[string]Range `json:"ranges,omitempty"`
+	// Sweep is a required input the user-level test runs on every value (user
+	// 2026-12-14); nil runs the configured value only.
+	Sweep *Sweep `json:"sweep,omitempty"`
+}
+
+// Sweep names the parameter run on every value. Values nil takes the list the
+// board states for it in pt.caps, so the list has one source and follows the
+// firmware.
+type Sweep struct {
+	Param  string   `json:"param"`
+	Values []string `json:"values,omitempty"`
+}
+
+// StaticIP is the eth sweep's second value: the board set to a fixed address,
+// the one DHCP gave it just before (the panel fills it in when it runs).
+const StaticIP = "static"
+
+// SweepValues are the values the item is run on in a sweep: the fixed list, or
+// the one caps states for the parameter; nil when the item is not swept or the
+// board states no list.
+func (it Item) SweepValues(caps ptproto.Caps) []string {
+	if it.Sweep == nil {
+		return nil
+	}
+	if it.Sweep.Values != nil {
+		return append([]string(nil), it.Sweep.Values...)
+	}
+	p, ok := caps.Port(it.Port)
+	if !ok {
+		return nil
+	}
+	if l := p.Limits[it.Sweep.Param]; len(l.Enum) > 0 {
+		return append([]string(nil), l.Enum...)
+	}
+	return nil
 }
 
 // Range is the bounds and default of a whole-number parameter.
@@ -405,6 +440,10 @@ func item(port, id string, ch int, t []Target, stages []Stage, peers []Peer, cri
 }
 
 func once(it Item) Item                    { it.Once = true; return it }
+func sweep(it Item, param string, values ...string) Item {
+	it.Sweep = &Sweep{Param: param, Values: values}
+	return it
+}
 func onceRD(it Item) Item                  { it.OnceRD = true; return it }
 func onRef(it Item, t ...Target) Item      { it.Ref = t; return it }
 func human(it Item, a Answer) Item         { it.Human = a; return it }
@@ -510,7 +549,7 @@ var Catalogue = func() []Item {
 	items := []Item{
 		once(item("eth", "link", 0, []Target{run("eth.link")}, all3, pc, "eth-link")),
 		// Download, upload, then the mirror run: each direction's rate on its own (decision 151).
-		params(item("eth", "xfer", 0, []Target{session("eth", "mode", "mirror")}, all3, pc, "eth-down", "eth-up", "eth-throughput"), "port", "ip"),
+		sweep(params(item("eth", "xfer", 0, []Target{session("eth", "mode", "mirror")}, all3, pc, "eth-down", "eth-up", "eth-throughput"), "port", "ip"), "ip", "dhcp", StaticIP),
 		excl(once(item("usb", "info", 0, []Target{session("usb", "mode", "info")}, all3, pc, "usb-enum")), "usb.mode"),
 		excl(item("usb", "xfer", 0, []Target{session("usb", "mode", "mirror")}, all3, pc, "usb-down", "usb-up", "usb-link"), "usb.mode"),
 		once(item("sd", "probe", 0, []Target{run("sd.probe")}, all3, none, "sd-card")),
@@ -538,11 +577,12 @@ var Catalogue = func() []Item {
 		group(live(item("aout", "manual", 0, []Target{session("aout")}, rdOnly, hum)), "aout.out"),
 		group(human(onRef(load(item("aout", "load", 0, []Target{session("aout")}, []Stage{RD, Aging}, []Peer{PeerRef, PeerHuman, PeerExt}, "ao1-out", "ao2-out")), session("ain", "ch", "1,2")), AnswerNumber), "aout.out"),
 		// baud switches the whole control line for the session (decision 104, PORTTOOL-FLOW.md B.7).
-		params(item("rs232", "peer", 0, []Target{session("rs232")}, all3, pc, "rs232-loopback"), "baud", "period"),
-		params(item("rs485", "peer", 0, []Target{session("rs485")}, all3, pc, "rs485"), "baud", "period"),
+		// Every baud the board states, in the user-level test (user 2026-12-14).
+		sweep(params(item("rs232", "peer", 0, []Target{session("rs232")}, all3, pc, "rs232-loopback"), "baud", "period"), "baud"),
+		sweep(params(item("rs485", "peer", 0, []Target{session("rs485")}, all3, pc, "rs485"), "baud", "period"), "baud"),
 		once(item("rs485", "pins", 0, []Target{run("rs485.pins")}, rdOnly, none, "rs485-pins")),
-		onRef(excl(params(item("can", "peer", 0, []Target{session("can", "mode", "normal")}, all3, []Peer{PeerRef, PeerPC}, "can-peer", "can-pc"), "baud", "period"), "can.mode"),
-			session("can", "mode", "echo")), // the reference board echoes each frame
+		sweep(onRef(excl(params(item("can", "peer", 0, []Target{session("can", "mode", "normal")}, all3, []Peer{PeerRef, PeerPC}, "can-peer", "can-pc"), "baud", "period"), "can.mode"),
+			session("can", "mode", "echo")), "baud"), // the reference board echoes each frame
 		excl(params(item("can", "loop", 0, []Target{session("can", "mode", "loopback")}, rdOnly, none), "baud"), "can.mode"),
 		excl(params(item("can", "ext", 0, []Target{session("can", "mode", "extloop")}, rdOnly, none, "can"), "baud"), "can.mode"),
 		// The CAN analyser window: board in mode=bus, this PC's CANable on the same bus (decision 111).

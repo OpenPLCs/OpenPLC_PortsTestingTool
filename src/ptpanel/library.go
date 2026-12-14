@@ -949,7 +949,7 @@ func (s *Server) runItems(ctx context.Context, picks []ItemPick, timed bool) ptr
 	var lp []ptlib.Pick
 	for _, p := range picks {
 		items = append(items, p.Item)
-		lp = append(lp, ptlib.Pick{ID: p.Item.ID, On: true, Params: p.Params, Peer: p.Peer, Points: p.Points})
+		lp = append(lp, ptlib.Pick{ID: p.Item.ID, On: true, Params: p.Params, Peer: p.Peer, Points: p.Points, RefParams: p.RefParams})
 	}
 	dur := time.Duration(0)
 	if timed {

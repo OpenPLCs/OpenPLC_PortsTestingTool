@@ -587,6 +587,10 @@ type ItemPick struct {
 	Params map[string]string
 	Points []float64 // AI / AO test points; empty = the defaults
 	Note   string
+	// Sweep is "param=value" on one run of a swept required input (sweep.go); "" otherwise.
+	Sweep string
+	// RefParams override the reference board's session for this run (ptlib.Pick.RefParams).
+	RefParams map[string]string
 }
 
 // ItemRunner is what the step executors need from the item runner (lane L2's
@@ -799,13 +803,15 @@ func (s *Server) configStep(st ptitems.Stage) ptstages.Func {
 		if len(picks) == 0 {
 			return fail("the " + string(st) + " configuration picks no item this board has")
 		}
+		// The user-level test runs every value of a swept required input (sweep.go).
+		picks = sweepPicks(st, picks, caps, d)
 		// With a duration the relays run by it, only their counts are configured (decision 123).
 		for i, p := range picks {
 			if d > 0 && ptlib.RunsToCount(p.Item) {
 				picks[i].Params = ptlib.RelayForDuration(p.Params, d)
 			}
 		}
-		return runConfig(ctx, s.RunItems, picks, d)
+		return runConfig(ctx, s.sweepRunner(s.RunItems), picks, d)
 	}
 }
 
@@ -828,7 +834,7 @@ func runConfig(ctx context.Context, run ItemRunner, picks []ItemPick, d time.Dur
 	for _, p := range picks {
 		// Relays join the timed part and are judged at its end (decisions 123, 130);
 		// the AO load holds its current to the end, nobody asked (decision 114).
-		if d > 0 && !p.Item.Once && (p.Peer != ptitems.PeerHuman || ptlib.RunsToCount(p.Item) || p.Item.Load) {
+		if d > 0 && p.Sweep == "" && !p.Item.Once && (p.Peer != ptitems.PeerHuman || ptlib.RunsToCount(p.Item) || p.Item.Load) {
 			timed = append(timed, p)
 		} else {
 			single = append(single, p)
@@ -847,7 +853,11 @@ func runConfig(ctx context.Context, run ItemRunner, picks []ItemPick, d time.Dur
 		got := run(ctx, []ItemPick{p}, false)
 		res.Attempts = append(res.Attempts, got.Attempts...)
 		if !got.Outcome.IsPass() {
-			res.Outcome, res.Reason = got.Outcome, itemReason(p.Item.ID, got.Reason)
+			id := p.Item.ID
+			if p.Sweep != "" {
+				id += " " + p.Sweep
+			}
+			res.Outcome, res.Reason = got.Outcome, itemReason(id, got.Reason)
 			return res
 		}
 		stepProgress(ctx, float64(i+1)/shares)

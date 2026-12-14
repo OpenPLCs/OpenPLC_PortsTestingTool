@@ -32,6 +32,9 @@ type Pick struct {
 	// Points are an AI / AO read or output item's targets in the range's
 	// unit; empty takes the defaults (analog.go).
 	Points []float64 `json:"points,omitempty"`
+	// RefParams override the reference board's session parameters for this
+	// pick: a user-level baud sweep moves both ends together (user 2026-12-14).
+	RefParams map[string]string `json:"ref_params,omitempty"`
 }
 
 // Why an item is not run, or could not be.
@@ -107,6 +110,7 @@ type job struct {
 	item      ptitems.Item
 	peer      ptitems.Peer
 	params    map[string]string
+	refParams map[string]string // the reference board's overrides (Pick.RefParams)
 	points    []float64
 	analog    bool          // an AI / AO walk (analog.go)
 	live      bool          // a person stands in for the reference board (live.go)
@@ -289,7 +293,7 @@ func build(items []ptitems.Item, plan ptplan.Plan, caps ptproto.Caps, picks []Pi
 	var jobs []*job
 	for _, it := range items {
 		p, ok := picked[it.ID]
-		j := &job{item: it, params: p.Params, points: p.Points}
+		j := &job{item: it, params: p.Params, refParams: p.RefParams, points: p.Points}
 		jobs = append(jobs, j)
 		switch {
 		case !ok || !p.On:
