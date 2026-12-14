@@ -16,6 +16,7 @@ import (
 	"PortTool/src/calarea"
 	"PortTool/src/ptcheck"
 	"PortTool/src/ptproto"
+	"PortTool/src/ptspec"
 )
 
 // Schema is the plan format this build understands.
@@ -364,10 +365,38 @@ func Parse(data []byte) (Plan, error) {
 		// error, and the decoder's message names the offending key.
 		return Plan{}, fmt.Errorf("reading plan: %w", err)
 	}
+	if err := p.resolveSpecs(); err != nil {
+		return Plan{}, err
+	}
 	if err := p.Validate(); err != nil {
 		return Plan{}, err
 	}
 	return p, nil
+}
+
+// resolveSpecs takes every check's comparison from the port spec table
+// (decision 255). A plan that names a key the table does not have is refused,
+// the same as any other plan that does not validate (decision 77). The
+// table's version joins the plan's own in limit_version, so a report says
+// which numbers it was judged by.
+func (p *Plan) resolveSpecs() error {
+	used := false
+	for i := range p.Steps {
+		for j := range p.Steps[i].Checks {
+			c := &p.Steps[i].Checks[j]
+			if c.Spec == "" {
+				continue
+			}
+			used = true
+			if err := ptspec.Resolve(c); err != nil {
+				return fmt.Errorf("step %q: %w", p.Steps[i].ID, err)
+			}
+		}
+	}
+	if used && p.LimitVersion != "" {
+		p.LimitVersion += " / specs " + ptspec.Version()
+	}
+	return nil
 }
 
 // Validate checks everything decidable without a board.

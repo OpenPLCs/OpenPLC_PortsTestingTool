@@ -1,0 +1,1834 @@
+{
+  "schema": 1,
+  "version": "2026-12-14-a",
+  "_note": "Port spec table (decision 255): the only place a pass/fail number lives. Meaning, basis and sign-off of every key: $PROD/docs/tables/PORT-SPECS.md. Plans, card defaults and test programs reference keys and never write a number of their own.",
+  "specs": [
+    {
+      "key": "fw.id.porttool",
+      "port": "fw",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0.19.0",
+      "status": "draft"
+    },
+    {
+      "key": "fw.id.uid",
+      "port": "fw",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "contains",
+      "value": "00",
+      "status": "draft"
+    },
+    {
+      "key": "reset.cause.cause",
+      "port": "reset",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "ne",
+      "value": "IWDG",
+      "status": "draft"
+    },
+    {
+      "key": "reset.cause.cause_2",
+      "port": "reset",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "ne",
+      "value": "WWDG",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.probe.size",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "67108864",
+      "unit": "bytes",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.probe.ready",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.probe.databus",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.probe.addrbus",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.sweep.ready",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.sweep.patterns",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "4",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.sweep.mismatches",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.sweep.write_min",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 150,
+      "unit": "MB/s",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.sweep.read_min",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 45,
+      "unit": "MB/s",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.hold.ready",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.hold.cycles",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "sdram.hold.failed",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "sd.detect.detected",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sd.probe.detected",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sd.probe.ready",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sd.probe.fs",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "ne",
+      "value": "none",
+      "status": "draft"
+    },
+    {
+      "key": "sd.integrity.mounted",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sd.integrity.identical",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sd.integrity.fresult",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "sd.integrity.passes",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sd.integrity.passed",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sd.stress.mounted",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sd.stress.passes",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "64",
+      "status": "draft"
+    },
+    {
+      "key": "sd.stress.passed",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "64",
+      "status": "draft"
+    },
+    {
+      "key": "sd.stress.first_bad_pass",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "sd.speed.mounted",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sd.speed.fresult",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "sd.speed.write_min",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1572864,
+      "unit": "B/s",
+      "status": "draft"
+    },
+    {
+      "key": "sd.speed.read_min",
+      "port": "sd",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 3145728,
+      "unit": "B/s",
+      "status": "draft"
+    },
+    {
+      "key": "eth.link.found",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "eth.link.id",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0x0007C131",
+      "status": "draft"
+    },
+    {
+      "key": "eth.link.link",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "eth.link.autoneg",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "eth.link.speed",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "100",
+      "unit": "Mbit/s",
+      "status": "draft"
+    },
+    {
+      "key": "eth.link.fd",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "eth.link.mdio_errors",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "eth.down.rx_bytes",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "eth.down.rate_min",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 75000,
+      "unit": "kbit/s",
+      "status": "draft"
+    },
+    {
+      "key": "eth.wait_max_us",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 4000,
+      "unit": "us",
+      "status": "draft"
+    },
+    {
+      "key": "eth.up.tx_bytes",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "eth.up.rate_min",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 75000,
+      "unit": "kbit/s",
+      "status": "draft"
+    },
+    {
+      "key": "eth.mirror.link",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "eth.mirror.conn",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "eth.mirror.drop",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "eth.mirror.peer_sent",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "eth.mirror.peer_lost",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "eth.mirror.peer_bad",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "eth.mirror.rate_min",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 60000,
+      "unit": "kbit/s",
+      "status": "draft"
+    },
+    {
+      "key": "usb.enum.state",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "cfg",
+      "status": "draft"
+    },
+    {
+      "key": "usb.down.rx_bytes",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "usb.down.rate_min",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 4000,
+      "unit": "kbit/s",
+      "status": "draft"
+    },
+    {
+      "key": "usb.up.tx_bytes",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "usb.up.rate_min",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 3500,
+      "unit": "kbit/s",
+      "status": "draft"
+    },
+    {
+      "key": "usb.mirror.state",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "cfg",
+      "status": "draft"
+    },
+    {
+      "key": "usb.mirror.enum",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "usb.mirror.drop",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "usb.mirror.peer_sent",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "usb.mirror.peer_lost",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "usb.mirror.peer_bad",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "usb.mirror.rate_min",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 3000,
+      "unit": "kbit/s",
+      "status": "draft"
+    },
+    {
+      "key": "rtc.read.clk",
+      "port": "rtc",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "lse",
+      "status": "draft"
+    },
+    {
+      "key": "rtc.read.text",
+      "port": "rtc",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "contains",
+      "value": "time=",
+      "status": "draft"
+    },
+    {
+      "key": "led.blink.pin",
+      "port": "led",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "PE2",
+      "status": "draft"
+    },
+    {
+      "key": "led.blink.pulses",
+      "port": "led",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "6",
+      "status": "draft"
+    },
+    {
+      "key": "dout.hold.mode",
+      "port": "dout",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "hold",
+      "status": "draft"
+    },
+    {
+      "key": "dout.hold.ch1",
+      "port": "dout",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "dout.hold.ch8",
+      "port": "dout",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "dout.drop.value",
+      "port": "dout",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 1.0,
+      "unit": "V",
+      "status": "draft"
+    },
+    {
+      "key": "dout.blink.mode",
+      "port": "dout",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "blink",
+      "status": "draft"
+    },
+    {
+      "key": "dout.blink_seen.value",
+      "port": "dout",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 5,
+      "max": 7,
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "din.ref1.ch1",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "din.level1.v",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0x01",
+      "status": "draft"
+    },
+    {
+      "key": "din.ref2.ch2",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "din.level2.v",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0x02",
+      "status": "draft"
+    },
+    {
+      "key": "din.ref3.ch3",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "din.level3.v",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0x04",
+      "status": "draft"
+    },
+    {
+      "key": "din.ref4.ch4",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "din.level4.v",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0x08",
+      "status": "draft"
+    },
+    {
+      "key": "din.ref5.ch5",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "din.level5.v",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0x10",
+      "status": "draft"
+    },
+    {
+      "key": "din.ref6.ch6",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "din.level6.v",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0x20",
+      "status": "draft"
+    },
+    {
+      "key": "din.ref7.ch7",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "din.level7.v",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0x40",
+      "status": "draft"
+    },
+    {
+      "key": "din.ref8.ch8",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "255",
+      "unit": "count",
+      "status": "draft"
+    },
+    {
+      "key": "din.level8.v",
+      "port": "din",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0x80",
+      "status": "draft"
+    },
+    {
+      "key": "relay.hold.mode",
+      "port": "relay",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "hold",
+      "status": "draft"
+    },
+    {
+      "key": "relay.hold.ch1",
+      "port": "relay",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "relay.hold.ch6",
+      "port": "relay",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "temp.read.ok",
+      "port": "temp",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "temp.read.vdda",
+      "port": "temp",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 2400,
+      "max": 2600,
+      "unit": "mV",
+      "status": "draft"
+    },
+    {
+      "key": "temp.read.ch1_1",
+      "port": "temp",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 0,
+      "max": 600,
+      "unit": "0.1C",
+      "status": "draft"
+    },
+    {
+      "key": "temp.read.ch2_1",
+      "port": "temp",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 0,
+      "max": 600,
+      "unit": "0.1C",
+      "status": "draft"
+    },
+    {
+      "key": "ain.raw.ok",
+      "port": "ain",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "ain.raw.ch1_0",
+      "port": "ain",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 700,
+      "max": 65535,
+      "unit": "raw",
+      "status": "draft"
+    },
+    {
+      "key": "ain.raw.ch2_0",
+      "port": "ain",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 700,
+      "max": 65535,
+      "unit": "raw",
+      "status": "draft"
+    },
+    {
+      "key": "aout.set.ch1_0",
+      "port": "aout",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1000",
+      "unit": "mV",
+      "status": "draft"
+    },
+    {
+      "key": "aout.set.ch2_0",
+      "port": "aout",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "2000",
+      "unit": "mV",
+      "status": "draft"
+    },
+    {
+      "key": "ain.read1.value",
+      "port": "ain",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": -1.0,
+      "max": 1.0,
+      "unit": "% FS",
+      "status": "draft"
+    },
+    {
+      "key": "ain.read2.value",
+      "port": "ain",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": -1.0,
+      "max": 1.0,
+      "unit": "% FS",
+      "status": "draft"
+    },
+    {
+      "key": "aout.out1.value",
+      "port": "aout",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": -1.0,
+      "max": 1.0,
+      "unit": "% FS",
+      "status": "draft"
+    },
+    {
+      "key": "aout.out2.value",
+      "port": "aout",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": -1.0,
+      "max": 1.0,
+      "unit": "% FS",
+      "status": "draft"
+    },
+    {
+      "key": "rs232.loop.miss",
+      "port": "rs232",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "count_zero",
+      "status": "draft"
+    },
+    {
+      "key": "rs232.loop.rxlines",
+      "port": "rs232",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "rs485.pins.checked",
+      "port": "rs485",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "rs485.pins.busy",
+      "port": "rs485",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "rs485.pins.follows",
+      "port": "rs485",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "rs485.peer.miss",
+      "port": "rs485",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "count_zero",
+      "status": "draft"
+    },
+    {
+      "key": "rs485.peer.junk",
+      "port": "rs485",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "rs485.peer.overrun",
+      "port": "rs485",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "count_zero",
+      "status": "draft"
+    },
+    {
+      "key": "can.ext.miss",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "count_zero",
+      "status": "draft"
+    },
+    {
+      "key": "can.ext.rx_frames",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 4,
+      "status": "draft"
+    },
+    {
+      "key": "can.ext.junk",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "can.ext.lec",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "can.ref_echo.mode",
+      "port": "can",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "echo",
+      "status": "draft"
+    },
+    {
+      "key": "can.ref_echo.junk",
+      "port": "can",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "can.peer.rx_frames",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 4,
+      "status": "draft"
+    },
+    {
+      "key": "can.peer.junk",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "can.peer.lec",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "can.pc.rx_frames",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 4,
+      "status": "draft"
+    },
+    {
+      "key": "can.pc.junk",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "can.pc.lec",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "knx.loop.bus",
+      "port": "knx",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "ok",
+      "status": "draft"
+    },
+    {
+      "key": "knx.loop.vcc",
+      "port": "knx",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "knx.loop.chars",
+      "port": "knx",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "knx.loop.bad",
+      "port": "knx",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "eth.recover.recover_ms",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 10000,
+      "unit": "ms",
+      "status": "draft"
+    },
+    {
+      "key": "eth.recover.reset",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "usb.recover.recover_ms",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 10000,
+      "unit": "ms",
+      "status": "draft"
+    },
+    {
+      "key": "usb.recover.reset",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "rs232.recover.recover_ms",
+      "port": "rs232",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 10000,
+      "unit": "ms",
+      "status": "draft"
+    },
+    {
+      "key": "rs232.recover.reset",
+      "port": "rs232",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "rs485.recover.recover_ms",
+      "port": "rs485",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 10000,
+      "unit": "ms",
+      "status": "draft"
+    },
+    {
+      "key": "rs485.recover.reset",
+      "port": "rs485",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "can.recover.recover_ms",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 10000,
+      "unit": "ms",
+      "status": "draft"
+    },
+    {
+      "key": "can.recover.reset",
+      "port": "can",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "knx.recover.recover_ms",
+      "port": "knx",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 10000,
+      "unit": "ms",
+      "status": "draft"
+    },
+    {
+      "key": "knx.recover.reset",
+      "port": "knx",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "fw.stop.text",
+      "port": "fw",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "contains",
+      "value": "OK",
+      "status": "draft"
+    },
+    {
+      "key": "led.blink_any.pin",
+      "port": "led",
+      "kind": "confirm",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "PE2",
+      "status": "draft"
+    },
+    {
+      "key": "led.blink_any.pulses",
+      "port": "led",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "min": 1,
+      "status": "draft"
+    },
+    {
+      "key": "ain.expect.tol_pct",
+      "port": "ain",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 1,
+      "unit": "% FS",
+      "status": "draft"
+    },
+    {
+      "key": "rtc.lsefreq.drift_max_ppm",
+      "port": "rtc",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 5,
+      "unit": "ppm",
+      "status": "draft"
+    },
+    {
+      "key": "rtc.lsemargin.start_ms_max",
+      "port": "rtc",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 2000,
+      "unit": "ms",
+      "status": "draft"
+    }
+  ]
+}

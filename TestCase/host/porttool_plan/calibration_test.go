@@ -22,7 +22,7 @@ import (
 // full scale, and nothing else: calibration has no residual limit (decision 99).
 func TestShippedStationPlansStateTheCalibratedChannels(t *testing.T) {
 	want := map[string]float64{"AI1": 10000, "AI2": 20, "AO1": 20, "AO2": 20}
-	for _, name := range []string{"station6-poweron.json", "station6-poweron-relaxed.json"} {
+	for _, name := range []string{"station6-poweron.json"} {
 		plan, err := ptplan.Load(filepath.Join("..", "..", "..", "src", "plans", name))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)

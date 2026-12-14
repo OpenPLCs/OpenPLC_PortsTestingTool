@@ -15074,11 +15074,11 @@
    "de_of": "0afcf51d"
   },
   "tpl.plan_hint": {
-   "zh": "这个模板的板子按哪套合格标准判。产线一般用默认；relaxed 是模拟量放宽的版本（研发台上设备没调好时用，放宽过的板子不能当合格品出货）；bench-smoke 只测不用接线的几项（只接 RS232 时先确认板子活着）。按「用这个模板」后生效，研发页也跟着用它。",
-   "en": "Which pass limits this template's boards are judged by. The line normally uses the default; relaxed widens the analog limits (for a bench whose equipment is not tuned yet; boards passed on it are not good for shipping); bench-smoke checks only what needs no wiring (proving a board alive with only RS232). In force after 用这个模板; the R&D page follows it too.",
-   "en_of": "e23730c1",
-   "de": "Nach welchen Grenzwerten die Platinen dieser Vorlage beurteilt werden. Die Linie nutzt den Standard; relaxed weitet die Analoggrenzen (für einen noch nicht abgestimmten Prüfplatz; so bestandene Platinen nicht auslieferbar); bench-smoke prüft nur, was keine Verdrahtung braucht. Gilt nach 用这个模板, auch für die F&E-Seite.",
-   "de_of": "e23730c1"
+   "zh": "这个模板的板子按哪套合格标准判。产线一般用默认；bench-smoke 只测不用接线的几项（只接 RS232 时先确认板子活着）。按「用这个模板」后生效，研发页也跟着用它。",
+   "en": "Which pass limits this template's boards are judged by. The line normally uses the default; bench-smoke checks only what needs no wiring (proving a board alive with only RS232). In force after 用这个模板; the R&D page follows it too.",
+   "en_of": "ca8d089d",
+   "de": "Nach welchen Grenzwerten die Platinen dieser Vorlage beurteilt werden. Die Linie nutzt den Standard; bench-smoke prüft nur, was keine Verdrahtung braucht. Gilt nach 用这个模板, auch für die F&E-Seite.",
+   "de_of": "ca8d089d"
   },
   "lib.chan.temp_at": {
    "zh": "温度{n}（{where}）",

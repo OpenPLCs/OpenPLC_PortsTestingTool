@@ -126,7 +126,8 @@ func checkItemRunner(p *Page) {
 	}
 	check(verdicts, "the three items that ran show a verdict", show(pills))
 	sweep := p.L(`#itemcards .item[data-item="sdram.sweep"]`).Text()
-	check(strings.Contains(sweep, "写速率（MB/秒）") && strings.Contains(sweep, "读速率（MB/秒）"),
+	// The label carries no unit since decision 253; the unit goes with the value.
+	check(strings.Contains(sweep, "写速率") && strings.Contains(sweep, "读速率") && strings.Contains(sweep, "MB/s"),
 		"the sweep shows its write and read rate (decision 151)", tail(sweep, 300))
 	hold := p.L(`#itemcards .item[data-item="sdram.hold"]`).Text()
 	check(strings.Contains(hold, "循环数") && strings.Contains(hold, "查过的块") && strings.Contains(hold, "失败的块"),

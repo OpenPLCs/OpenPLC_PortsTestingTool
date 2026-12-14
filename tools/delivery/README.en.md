@@ -62,6 +62,8 @@ The "Wiring" column on the left: R&D testing is station 1, and which port each c
 
 ⚠️ On the R&D test's "Clock (crystal)" page, "Crystal drive level and start-up margin" changes the crystal's drive level. With "All" it switches back to medium-low by itself when it ends or is stopped; **a single level you set stays on the board, even after a reset**: click "Restore factory level" (or run "All" once) to go back.
 
+Every pass limit (the Ethernet, USB and SD card rate floors, the analog tolerances, the crystal's drift limit and so on) comes from the **port spec table** built into PortTool; a test plan only names which entry it uses and writes no number, and the report's "limit version" says which version of the table it was judged by. All of them are engineering starting points today, waiting for your sign-off.
+
 ⚠️ Some pass limits (for example the crystal's deviation, drift and start-up time limits) are not verified yet: the panel gives a default and the card says where it comes from. **Change them on the card; leave one empty to record without judging.**
 
 ⚠️ Opening the panel also opens a black window. **Do not close it** while testing: closing it stops the panel.
@@ -72,7 +74,7 @@ The "Wiring" column on the left: R&D testing is station 1, and which port each c
 
 ## 4. Where a multimeter is needed
 
-Values the board cannot read back itself, such as analog output current or a loaded digital output, make the panel stop and ask what the multimeter reads; it judges what you type. For a loaded digital output, type supply voltage minus DO terminal voltage (supply 20 V, terminal 19.9 V: type 0.1); it is judged against "Drop limit" on its card (the default comes from the test plan; you can change it, or leave it empty to only record). Only in the R&D test; the full fixture test reads them on the reference board and asks nobody.
+Values the board cannot read back itself, such as analog output current or a loaded digital output, make the panel stop and ask what the multimeter reads; it judges what you type. For a loaded digital output, type supply voltage minus DO terminal voltage (supply 20 V, terminal 19.9 V: type 0.1); it is judged against "Drop limit" on its card (the default comes from the port spec table; you can change it, or leave it empty to only record). Only in the R&D test; the full fixture test reads them on the reference board and asks nobody.
 
 Analog calibration is in the **R&D test** only: type the multimeter reading at each point, the panel fits each channel's k and b, keeps them on this PC, and "Burn into board" writes them over the control port (no ST-Link needed).
 

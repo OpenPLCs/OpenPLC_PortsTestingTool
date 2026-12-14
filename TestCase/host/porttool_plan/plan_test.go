@@ -104,7 +104,7 @@ func TestCheckOperators(t *testing.T) {
 // fixture firmware's frame on overrun>0 and pass FixtureDemo's frame, which
 // has no overrun.
 func TestShippedRS485OverrunJudgedOnlyWhenReported(t *testing.T) {
-	for _, name := range []string{"station6-poweron.json", "station6-poweron-relaxed.json"} {
+	for _, name := range []string{"station6-poweron.json"} {
 		p, err := ptplan.Load(filepath.Join("..", "..", "..", "src", "plans", name))
 		if err != nil {
 			t.Fatal(err)
@@ -1015,13 +1015,15 @@ func TestStation6PlanRuns(t *testing.T) {
 	linkMode.Store("mode=mirror")
 	var stopMu sync.Mutex
 	stops := map[string]chan struct{}{}
-	streamPort := func(port, line string) {
+	// frame(i) is the i-th frame (from 0): a board's counters move, so the
+	// runner can work out a rate from them (decision 255 judges it).
+	streamPort := func(port string, frame func(i int) string) {
 		stop := make(chan struct{})
 		stopMu.Lock()
 		stops[port] = stop
 		stopMu.Unlock()
 		go func() {
-			for {
+			for i := 0; ; i++ {
 				select {
 				case <-done:
 					return
@@ -1029,9 +1031,17 @@ func TestStation6PlanRuns(t *testing.T) {
 					return
 				case <-time.After(50 * time.Millisecond):
 				}
-				fake.emit(line)
+				fake.emit(frame(i))
 			}
 		}()
+	}
+	// linkFrame is a sink / source frame of a board moving perHalfSecond bytes
+	// in each 500 ms period: t= is the board's millisecond tick.
+	linkFrame := func(port, state, tail string, perHalfSecond int) func(int) string {
+		return func(i int) string {
+			n := i * perHalfSecond
+			return fmt.Sprintf("!%s t=%d seq=1 rx=0 miss=0 %s rx_bytes=%d tx_bytes=%d %s", port, 1000+500*i, state, n, n, tail)
+		}
 	}
 	stopPort := func(port string) {
 		stopMu.Lock()
@@ -1055,7 +1065,7 @@ func TestStation6PlanRuns(t *testing.T) {
 			return []string{
 				"SDRAM_TEST: full sweep 0x00 OK (write 7100ms, verify 5400ms)",
 				"OK sdram.sweep ready=1 patterns=4 words_each=16777216 mismatches=0 " +
-					"first_bad=0x00000000 bad_pattern=0x00000000 write_ms=28400 verify_ms=21600",
+					"first_bad=0x00000000 bad_pattern=0x00000000 write_ms=1376 verify_ms=4586", // board …3938, 2026-12-14
 			}, nil
 		// Hand-written board: a target the plan names and this switch does not answer is
 		// reported as "unexpected". The step refuses only IWDG and WWDG (the board hung
@@ -1075,13 +1085,12 @@ func TestStation6PlanRuns(t *testing.T) {
 					"bytes_each=1048576 bytes_total=1048576 elapsed_ms=210 " +
 					"first_bad_pass=0 fresult=0",
 			}, nil
-		// ⚠️ Rate only, and the plan records rather than judges it - there is
-		// no measured threshold yet. Answering with a plausible number keeps
-		// the step exercised without asserting a limit nobody has set.
+		// What board …3938 answered on 2026-12-14 with the fixture's test card;
+		// the rates are judged against the port spec table (decision 255).
 		case cmd == "pt.run sd.speed bytes=1048576":
 			return []string{
-				"OK sd.speed mounted=1 bytes=1048576 write_ms=2000 read_ms=1000 " +
-					"write_bps=524288 read_bps=1048576 fresult=0",
+				"OK sd.speed mounted=1 bytes=1048576 write_ms=359 read_ms=202 " +
+					"write_bps=2920824 read_bps=5190970 fresult=0",
 			}, nil
 		// The stress step is the same target with more rounds (DECISIONS.md 48).
 		case cmd == "pt.run sd.integrity passes=64":
@@ -1156,16 +1165,19 @@ func TestStation6PlanRuns(t *testing.T) {
 			cmd == "pt.start eth ip=dhcp mode=source period=500 port=5000":
 			m := strings.Fields(cmd)[3]
 			linkMode.Store(m)
-			streamPort("eth", "!eth t=1 seq=1 rx=0 miss=0 ip=192.168.0.30 link=1 conn=1 "+m+" port=5000 rx_bytes=4096 tx_bytes=4096 kbps=64 drop=0")
+			// About 11 MB/s, what board …3938 moved on 2026-12-14.
+			streamPort("eth", linkFrame("eth", "ip=192.168.0.30 link=1 conn=1 "+m+" port=5000",
+				"kbps=88000 drop=0 loop_hz=90000 eth_wait_max_us=1600", 5500000))
 			return []string{"OK eth started"}, nil
 		case cmd == "pt.start usb mode=sink period=500", cmd == "pt.start usb mode=source period=500":
 			m := strings.Fields(cmd)[2]
 			linkMode.Store(m)
-			streamPort("usb", "!usb t=1 seq=1 rx=0 miss=0 state=cfg enum=0 "+m+" rx_bytes=4096 tx_bytes=4096 kbps=64 busy=0 drop=0")
+			// About 0.7 MB/s, what board …3938 moved on 2026-12-14.
+			streamPort("usb", linkFrame("usb", "state=cfg enum=0 "+m, "kbps=5700 busy=0 drop=0", 356000))
 			return []string{"OK usb started"}, nil
 		case cmd == "pt.start eth ip=dhcp mode=mirror period=500 port=5000":
 			linkMode.Store("mode=mirror")
-			stream("!eth t=1 seq=1 rx=0 miss=0 ip=192.168.0.30 link=1 conn=1 mode=mirror port=5000 rx_bytes=0 tx_bytes=0 kbps=0 drop=0")
+			stream("!eth t=1 seq=1 rx=0 miss=0 ip=192.168.0.30 link=1 conn=1 mode=mirror port=5000 rx_bytes=0 tx_bytes=0 kbps=0 drop=0 loop_hz=20000 eth_wait_max_us=270")
 			return []string{"OK eth started"}, nil
 		// Hand-written board: every port or plan step added needs a case here.
 		// wait=1000 is the floor: cells hold for tens of milliseconds without

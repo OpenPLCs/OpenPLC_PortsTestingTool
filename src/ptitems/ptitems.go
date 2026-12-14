@@ -7,7 +7,10 @@
 // (decision 77).
 package ptitems
 
-import "PortTool/src/ptproto"
+import (
+	"PortTool/src/ptproto"
+	"PortTool/src/ptspec"
+)
 
 // Stage is a test type an item can appear in. R&D lists every item; the
 // others are configurations picked from it (decision 97). Safety has no ports.
@@ -543,7 +546,7 @@ var Catalogue = func() []Item {
 		// With an outside instrument, one way each (decisions 188, 191, PORTTOOL-FLOW.md C.3.8):
 		// inputs judged against set values frame by frame (ptlib/expect.go), outputs only driven.
 		params(item("din", "expect", 0, []Target{session("din", "mode", "level")}, extStages, ext), "ch", "period", ParamHigh),
-		limit(params(item("ain", "expect", 0, []Target{session("ain")}, extStages, ext), "period", ParamIn1, ParamIn2), ParamTol, "1"),
+		limit(params(item("ain", "expect", 0, []Target{session("ain")}, extStages, ext), "period", ParamIn1, ParamIn2), ParamTol, ptspec.Limit("ain.expect.tol_pct")),
 		params(item("dout", "emit", 0, []Target{session("dout", "mode", "hold", "duty", "255")}, extStages, ext), "ch"),
 		// The 32.768 kHz crystal (decision 160): its frequency against the HSE-derived
 		// TIM16, repeated for minutes (decision 162), and a restart on every drive
@@ -551,10 +554,10 @@ var Catalogue = func() []Item {
 		// Limits per decision 164: the deviation includes the HSE error, so it is not judged by default;
 		// drift with margin; start-up one step under the 5 s timeout.
 		limit(limit(choices(params(once(item("rtc", "lsefreq", 0, []Target{run("lse.freq")}, rdOnly, none)), ParamMinutes), ParamMinutes, LseFreqMinutes...),
-			ParamPpmMax, ""), ParamDriftMax, "5"),
+			ParamPpmMax, ""), ParamDriftMax, ptspec.Limit("rtc.lsefreq.drift_max_ppm")),
 		// The restarts are sent by ptlib/lse.go from the drive and count parameters (decision 166).
 		limit(rng(choices(params(once(item("rtc", "lsemargin", 0, []Target{run("lse")}, rdOnly, none)), ParamDrv), ParamDrv, LseDrives...),
-			ParamCount, 1, 100, 1), ParamStartMSMax, "2000"),
+			ParamCount, 1, 100, 1), ParamStartMSMax, ptspec.Limit("rtc.lsemargin.start_ms_max")),
 	)
 	// Pull and plug back, one per communication port, R&D only (decision 150).
 	for _, r := range []struct {

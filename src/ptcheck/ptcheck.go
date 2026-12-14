@@ -43,6 +43,11 @@ type Check struct {
 	// it does: for a field one firmware cannot report (RS485 overrun on
 	// FixtureDemo).
 	IfPresent bool `json:"if_present,omitempty"`
+	// Spec is the port spec table key the comparison came from (decision 255).
+	// A plan check writes only Field and Spec; ptspec.Resolve fills the rest
+	// when the plan is read, and the key stays so a report says which spec a
+	// reading was judged by.
+	Spec string `json:"spec,omitempty"`
 }
 
 // Lookup returns the raw text of a field, exactly as the board wrote it, and

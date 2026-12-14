@@ -21,7 +21,7 @@ GOOS=darwin  GOARCH=arm64 go build -o PortTool ./src/cmd/porttool      # Apple �
 GOOS=windows GOARCH=amd64 go build -o PortTool.exe ./src/cmd/porttool
 ```
 
-网页已经编进可执行文件，测试方案没有：把 `src/plans/*.json`
+网页和端口指标表（`src/ptspec/port-specs.json`，判据的数只在这里，决策 255）已经编进可执行文件，测试方案没有：把 `src/plans/*.json`
 拷到 `PortTool` 旁边的 `plans/` 文件夹里。
 
 在 Linux 上，运行 PortTool 的用户要有串口的访问权限，通常是加入 `dialout` 组。

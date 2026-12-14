@@ -494,7 +494,7 @@ func openSimPair(t *testing.T) (*ptboard.Board, *ptboard.Board) {
 }
 
 func TestShippedReferenceStepsPassOnTwoWiredSimulatedBoards(t *testing.T) {
-	for _, name := range []string{"station6-poweron.json", "station6-poweron-relaxed.json"} {
+	for _, name := range []string{"station6-poweron.json"} {
 		t.Run(name, func(t *testing.T) {
 			shipped, err := ptplan.Load(filepath.Join("..", "..", "..", "src", "plans", name))
 			if err != nil {

@@ -173,7 +173,7 @@ func TestRecoverItemsWithoutCriteriaRecord(t *testing.T) {
 // Both shipped criteria plans judge every port's recover item by the same
 // provisional limits, and the simulated board passes them (decision 150).
 func TestRecoverItemsJudgedByTheShippedPlans(t *testing.T) {
-	for _, name := range []string{"station6-poweron.json", "station6-poweron-relaxed.json"} {
+	for _, name := range []string{"station6-poweron.json"} {
 		plan := shippedPlan(t, name, false)
 		for _, port := range recoverPorts {
 			t.Run(name+"/"+port, func(t *testing.T) {

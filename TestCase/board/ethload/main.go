@@ -26,14 +26,15 @@ import (
 	"PortTool/src/ptboard"
 	"PortTool/src/ptecho"
 	"PortTool/src/ptproto"
+	"PortTool/src/ptspec"
 	"PortTool/src/serialx"
 )
 
 var (
 	port   = flag.String("port", "", "the board's control port (RS232), e.g. COM3")
 	secs   = flag.Float64("secs", 6, "seconds each direction is measured, after one second of warm-up")
-	minMB  = flag.Float64("min", 9, "lowest rate that passes, MB/s (1 MB = 1048576 B); 100 Mbit/s carries about 11.3 of TCP payload")
-	maxGap = flag.Uint64("max-wait-us", 4000, "longest time Ethernet may go unserviced, µs: 32 Rx descriptors hold about 4 ms at full rate")
+	minMB  = flag.Float64("min", specMB("eth.down.rate_min"), "lowest rate that passes, MB/s (1 MB = 1048576 B); default from the port spec table (eth.down.rate_min); 100 Mbit/s carries about 11.3 of TCP payload")
+	maxGap = flag.Uint64("max-wait-us", specUint("eth.wait_max_us"), "longest time Ethernet may go unserviced, µs; default from the port spec table (eth.wait_max_us): 32 Rx descriptors hold about 4 ms at full rate")
 	settle = flag.Duration("settle", 12*time.Second, "pause before a download that follows an upload or echo (TODO-fixture 127: one measured within ~5 s reads low)")
 )
 
@@ -292,4 +293,23 @@ func measure(fr *frames, send func(string) error, mode string, r *rates) (float6
 		return 0, nil
 	}
 	return float64(z-a) / ms * 1000 / mib, nil
+}
+
+// specMB is a kbit/s spec in MB/s (1 MB = 1048576 B), the unit this program
+// prints (decision 253); specUint is a spec's number as is. Both read the port
+// spec table, so this test and the plans judge by the same number (decision 255).
+func specMB(key string) float64 {
+	v, err := strconv.ParseFloat(ptspec.Limit(key), 64)
+	if err != nil {
+		panic(key + ": " + err.Error())
+	}
+	return v * 1000 / 8 / 1048576
+}
+
+func specUint(key string) uint64 {
+	v, err := strconv.ParseUint(ptspec.Limit(key), 10, 64)
+	if err != nil {
+		panic(key + ": " + err.Error())
+	}
+	return v
 }

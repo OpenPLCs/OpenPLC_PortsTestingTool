@@ -975,7 +975,7 @@ func (r *Runner) judge(checks []ptcheck.Check, look ptcheck.Lookup, att *ptrepor
 		att.Err = "this step has no checks, so there is nothing to judge"
 		return
 	}
-	results, all := ptcheck.EvalAll(checks, look)
+	results, all := ptcheck.EvalAll(checks, WithRates(look, att))
 	att.Checks = results
 	if all {
 		att.Outcome = ptreport.OutcomePass

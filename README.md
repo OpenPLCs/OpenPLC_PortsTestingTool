@@ -24,8 +24,10 @@ GOOS=darwin  GOARCH=arm64 go build -o PortTool ./src/cmd/porttool      # Apple s
 GOOS=windows GOARCH=amd64 go build -o PortTool.exe ./src/cmd/porttool
 ```
 
-The web page is compiled into the executable. The test plans are not: copy
-`src/plans/*.json` into a `plans/` folder beside `PortTool`.
+The web page and the port spec table (`src/ptspec/port-specs.json`, the only
+place a pass/fail number lives, decision 255) are compiled into the executable.
+The test plans are not: copy `src/plans/*.json` into a `plans/` folder beside
+`PortTool`.
 
 On Linux the user running PortTool needs access to the serial ports, usually
 by being in the `dialout` group.

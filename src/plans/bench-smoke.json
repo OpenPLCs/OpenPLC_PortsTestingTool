@@ -3,7 +3,6 @@
   "name": "Bench smoke - nothing but the control cable",
   "limit_version": "2026-09-10-a",
   "_note": "Every step here is judgeable with only the USB-RS232 adapter on C05/C06/C02. No fixture board, no loopback wire, no card. It exists to prove the plan file, the executor and the report work on a real board before any of the wired checks are attempted. Limits are engineering starting points, NOT production limits.",
-
   "steps": [
     {
       "id": "identity",
@@ -12,11 +11,16 @@
       "command": "pt.id",
       "timeout_ms": 3000,
       "checks": [
-        { "field": "porttool", "op": "eq", "value": "0.19.0" },
-        { "field": "uid", "op": "contains", "value": "00" }
+        {
+          "field": "porttool",
+          "spec": "fw.id.porttool"
+        },
+        {
+          "field": "uid",
+          "spec": "fw.id.uid"
+        }
       ]
     },
-
     {
       "id": "sdram",
       "type": "PtRun",
@@ -24,29 +28,55 @@
       "target": "sdram.probe",
       "timeout_ms": 20000,
       "checks": [
-        { "field": "size", "op": "eq", "value": "67108864", "unit": "bytes" },
-        { "field": "ready", "op": "eq", "value": "1" },
-        { "field": "databus", "op": "eq", "value": "1" },
-        { "field": "addrbus", "op": "eq", "value": "1" }
+        {
+          "field": "size",
+          "spec": "sdram.probe.size"
+        },
+        {
+          "field": "ready",
+          "spec": "sdram.probe.ready"
+        },
+        {
+          "field": "databus",
+          "spec": "sdram.probe.databus"
+        },
+        {
+          "field": "addrbus",
+          "spec": "sdram.probe.addrbus"
+        }
       ]
     },
-
     {
       "id": "temperature",
       "type": "PtSession",
       "_note": "Two LM50s on the Lower Deck, plus the reference gate they sit behind. ok=1 says VREFBUF came up (without it the analog ports refuse to start at all); vdda is derived from VREFINT, not measured at a terminal. ch<n> is mV/deci-Celsius, so [1] is the temperature - the band is a room-temperature sanity check, not a specification.",
       "port": "temp",
-      "params": { "ch": "1,2", "period": 200 },
+      "params": {
+        "ch": "1,2",
+        "period": 200
+      },
       "frames": 3,
       "timeout_ms": 8000,
       "checks": [
-        { "field": "ok", "op": "eq", "value": "1" },
-        { "field": "vdda", "op": "range", "min": 2400, "max": 2600, "unit": "mV", "_note": "vdda= is the ADC reference, not VDDA: VREFBUF drives VREF+ to a nominal 2.5 V and a healthy board reads about 2501 mV (measured 2026-09-08). The 2000-3600 band this replaces would have passed a board whose VREFBUF had failed and left VREF+ sitting near 3.3 V." },
-        { "field": "ch1[1]", "op": "range", "min": 0, "max": 600, "unit": "0.1C" },
-        { "field": "ch2[1]", "op": "range", "min": 0, "max": 600, "unit": "0.1C" }
+        {
+          "field": "ok",
+          "spec": "temp.read.ok"
+        },
+        {
+          "field": "vdda",
+          "spec": "temp.read.vdda",
+          "_note": "vdda= is the ADC reference, not VDDA: VREFBUF drives VREF+ to a nominal 2.5 V and a healthy board reads about 2501 mV (measured 2026-09-08). The 2000-3600 band this replaces would have passed a board whose VREFBUF had failed and left VREF+ sitting near 3.3 V."
+        },
+        {
+          "field": "ch1[1]",
+          "spec": "temp.read.ch1_1"
+        },
+        {
+          "field": "ch2[1]",
+          "spec": "temp.read.ch2_1"
+        }
       ]
     },
-
     {
       "id": "rtc",
       "type": "PtRun",
@@ -54,11 +84,16 @@
       "target": "rtc.read",
       "timeout_ms": 5000,
       "checks": [
-        { "field": "clk", "op": "eq", "value": "lse" },
-        { "field": "_text", "op": "contains", "value": "time=" }
+        {
+          "field": "clk",
+          "spec": "rtc.read.clk"
+        },
+        {
+          "field": "_text",
+          "spec": "rtc.read.text"
+        }
       ]
     },
-
     {
       "id": "indicator",
       "type": "PtRun",
@@ -66,25 +101,37 @@
       "target": "led.blink",
       "timeout_ms": 15000,
       "checks": [
-        { "field": "pin", "op": "eq", "value": "PE2" },
-        { "field": "pulses", "op": "range", "min": 1 }
+        {
+          "field": "pin",
+          "spec": "led.blink_any.pin"
+        },
+        {
+          "field": "pulses",
+          "spec": "led.blink_any.pulses"
+        }
       ]
     },
-
     {
       "id": "rs232-loopback",
       "type": "PtSession",
       "_note": "loop=self: the link under test IS the control port, so this round trip really does prove that link. rxlines climbs because the executor's own commands arrive on it.",
       "port": "rs232",
-      "params": { "period": 500 },
+      "params": {
+        "period": 500
+      },
       "frames": 4,
       "timeout_ms": 10000,
       "checks": [
-        { "field": "miss", "op": "count_zero" },
-        { "field": "rxlines", "op": "range", "min": 1 }
+        {
+          "field": "miss",
+          "spec": "rs232.loop.miss"
+        },
+        {
+          "field": "rxlines",
+          "spec": "rs232.loop.rxlines"
+        }
       ]
     },
-
     {
       "id": "teardown",
       "type": "PtRaw",
@@ -93,7 +140,10 @@
       "execute_condition": "ALWAYS",
       "timeout_ms": 3000,
       "checks": [
-        { "field": "_text", "op": "contains", "value": "OK" }
+        {
+          "field": "_text",
+          "spec": "fw.stop.text"
+        }
       ]
     }
   ]

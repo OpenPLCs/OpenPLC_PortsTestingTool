@@ -7,10 +7,26 @@
     "_note": "Each calibrated channel's unit and full scale. The worst residual of the straight-line fit is archived as a percentage of this full scale and NOT judged: calibration keeps the least-squares k and b whatever the residual, and the sector-15 image is produced once all four channels are in (decision 99). temperature_c is recorded, not judged.",
     "temperature_c": 25,
     "channels": [
-      { "channel": "AI1", "unit": "mV", "full_scale": 10000 },
-      { "channel": "AI2", "unit": "mA", "full_scale": 20 },
-      { "channel": "AO1", "unit": "mA", "full_scale": 20 },
-      { "channel": "AO2", "unit": "mA", "full_scale": 20 }
+      {
+        "channel": "AI1",
+        "unit": "mV",
+        "full_scale": 10000
+      },
+      {
+        "channel": "AI2",
+        "unit": "mA",
+        "full_scale": 20
+      },
+      {
+        "channel": "AO1",
+        "unit": "mA",
+        "full_scale": 20
+      },
+      {
+        "channel": "AO2",
+        "unit": "mA",
+        "full_scale": 20
+      }
     ]
   },
   "safety": {
@@ -27,13 +43,11 @@
       "checks": [
         {
           "field": "porttool",
-          "op": "eq",
-          "value": "0.19.0"
+          "spec": "fw.id.porttool"
         },
         {
           "field": "uid",
-          "op": "contains",
-          "value": "00"
+          "spec": "fw.id.uid"
         }
       ]
     },
@@ -47,13 +61,11 @@
       "checks": [
         {
           "field": "cause",
-          "op": "ne",
-          "value": "IWDG"
+          "spec": "reset.cause.cause"
         },
         {
           "field": "cause",
-          "op": "ne",
-          "value": "WWDG"
+          "spec": "reset.cause.cause_2"
         }
       ]
     },
@@ -67,24 +79,19 @@
       "checks": [
         {
           "field": "size",
-          "op": "eq",
-          "value": "67108864",
-          "unit": "bytes"
+          "spec": "sdram.probe.size"
         },
         {
           "field": "ready",
-          "op": "eq",
-          "value": "1"
+          "spec": "sdram.probe.ready"
         },
         {
           "field": "databus",
-          "op": "eq",
-          "value": "1"
+          "spec": "sdram.probe.databus"
         },
         {
           "field": "addrbus",
-          "op": "eq",
-          "value": "1"
+          "spec": "sdram.probe.addrbus"
         }
       ]
     },
@@ -97,18 +104,23 @@
       "checks": [
         {
           "field": "ready",
-          "op": "eq",
-          "value": "1"
+          "spec": "sdram.sweep.ready"
         },
         {
           "field": "patterns",
-          "op": "eq",
-          "value": "4"
+          "spec": "sdram.sweep.patterns"
         },
         {
           "field": "mismatches",
-          "op": "eq",
-          "value": "0"
+          "spec": "sdram.sweep.mismatches"
+        },
+        {
+          "field": "write_mbps",
+          "spec": "sdram.sweep.write_min"
+        },
+        {
+          "field": "read_mbps",
+          "spec": "sdram.sweep.read_min"
         }
       ]
     },
@@ -127,18 +139,15 @@
       "checks": [
         {
           "field": "ready",
-          "op": "eq",
-          "value": "1"
+          "spec": "sdram.hold.ready"
         },
         {
           "field": "cycles",
-          "op": "range",
-          "min": 1
+          "spec": "sdram.hold.cycles"
         },
         {
           "field": "failed",
-          "op": "eq",
-          "value": "0"
+          "spec": "sdram.hold.failed"
         }
       ]
     },
@@ -156,8 +165,7 @@
       "checks": [
         {
           "field": "detected",
-          "op": "eq",
-          "value": "1"
+          "spec": "sd.detect.detected"
         }
       ]
     },
@@ -171,18 +179,15 @@
       "checks": [
         {
           "field": "detected",
-          "op": "eq",
-          "value": "1"
+          "spec": "sd.probe.detected"
         },
         {
           "field": "ready",
-          "op": "eq",
-          "value": "1"
+          "spec": "sd.probe.ready"
         },
         {
           "field": "fs",
-          "op": "ne",
-          "value": "none"
+          "spec": "sd.probe.fs"
         }
       ]
     },
@@ -195,28 +200,23 @@
       "checks": [
         {
           "field": "mounted",
-          "op": "eq",
-          "value": "1"
+          "spec": "sd.integrity.mounted"
         },
         {
           "field": "identical",
-          "op": "eq",
-          "value": "1"
+          "spec": "sd.integrity.identical"
         },
         {
           "field": "fresult",
-          "op": "eq",
-          "value": "0"
+          "spec": "sd.integrity.fresult"
         },
         {
           "field": "passes",
-          "op": "eq",
-          "value": "1"
+          "spec": "sd.integrity.passes"
         },
         {
           "field": "passed",
-          "op": "eq",
-          "value": "1"
+          "spec": "sd.integrity.passed"
         }
       ],
       "params": {
@@ -232,23 +232,19 @@
       "checks": [
         {
           "field": "mounted",
-          "op": "eq",
-          "value": "1"
+          "spec": "sd.stress.mounted"
         },
         {
           "field": "passes",
-          "op": "eq",
-          "value": "64"
+          "spec": "sd.stress.passes"
         },
         {
           "field": "passed",
-          "op": "eq",
-          "value": "64"
+          "spec": "sd.stress.passed"
         },
         {
           "field": "first_bad_pass",
-          "op": "eq",
-          "value": "0"
+          "spec": "sd.stress.first_bad_pass"
         }
       ],
       "params": {
@@ -267,13 +263,19 @@
       "checks": [
         {
           "field": "mounted",
-          "op": "eq",
-          "value": "1"
+          "spec": "sd.speed.mounted"
         },
         {
           "field": "fresult",
-          "op": "eq",
-          "value": "0"
+          "spec": "sd.speed.fresult"
+        },
+        {
+          "field": "write_bps",
+          "spec": "sd.speed.write_min"
+        },
+        {
+          "field": "read_bps",
+          "spec": "sd.speed.read_min"
         }
       ]
     },
@@ -287,39 +289,31 @@
       "checks": [
         {
           "field": "found",
-          "op": "eq",
-          "value": "1"
+          "spec": "eth.link.found"
         },
         {
           "field": "id",
-          "op": "eq",
-          "value": "0x0007C131"
+          "spec": "eth.link.id"
         },
         {
           "field": "link",
-          "op": "eq",
-          "value": "1"
+          "spec": "eth.link.link"
         },
         {
           "field": "autoneg",
-          "op": "eq",
-          "value": "1"
+          "spec": "eth.link.autoneg"
         },
         {
           "field": "speed",
-          "op": "eq",
-          "value": "100",
-          "unit": "Mbit/s"
+          "spec": "eth.link.speed"
         },
         {
           "field": "fd",
-          "op": "eq",
-          "value": "1"
+          "spec": "eth.link.fd"
         },
         {
           "field": "mdio_errors",
-          "op": "eq",
-          "value": "0"
+          "spec": "eth.link.mdio_errors"
         }
       ]
     },
@@ -342,8 +336,15 @@
       "checks": [
         {
           "field": "rx_bytes",
-          "op": "range",
-          "min": 1
+          "spec": "eth.down.rx_bytes"
+        },
+        {
+          "field": "down_kbps",
+          "spec": "eth.down.rate_min"
+        },
+        {
+          "field": "eth_wait_max_us",
+          "spec": "eth.wait_max_us"
         }
       ]
     },
@@ -366,8 +367,15 @@
       "checks": [
         {
           "field": "tx_bytes",
-          "op": "range",
-          "min": 1
+          "spec": "eth.up.tx_bytes"
+        },
+        {
+          "field": "up_kbps",
+          "spec": "eth.up.rate_min"
+        },
+        {
+          "field": "eth_wait_max_us",
+          "spec": "eth.wait_max_us"
         }
       ]
     },
@@ -390,33 +398,35 @@
       "checks": [
         {
           "field": "link",
-          "op": "eq",
-          "value": "1"
+          "spec": "eth.mirror.link"
         },
         {
           "field": "conn",
-          "op": "eq",
-          "value": "1"
+          "spec": "eth.mirror.conn"
         },
         {
           "field": "drop",
-          "op": "eq",
-          "value": "0"
+          "spec": "eth.mirror.drop"
         },
         {
           "field": "peer_sent",
-          "op": "range",
-          "min": 1
+          "spec": "eth.mirror.peer_sent"
         },
         {
           "field": "peer_lost",
-          "op": "eq",
-          "value": "0"
+          "spec": "eth.mirror.peer_lost"
         },
         {
           "field": "peer_bad",
-          "op": "eq",
-          "value": "0"
+          "spec": "eth.mirror.peer_bad"
+        },
+        {
+          "field": "peer_kbps",
+          "spec": "eth.mirror.rate_min"
+        },
+        {
+          "field": "eth_wait_max_us",
+          "spec": "eth.wait_max_us"
         }
       ]
     },
@@ -436,8 +446,7 @@
       "checks": [
         {
           "field": "state",
-          "op": "eq",
-          "value": "cfg"
+          "spec": "usb.enum.state"
         }
       ]
     },
@@ -459,8 +468,11 @@
       "checks": [
         {
           "field": "rx_bytes",
-          "op": "range",
-          "min": 1
+          "spec": "usb.down.rx_bytes"
+        },
+        {
+          "field": "down_kbps",
+          "spec": "usb.down.rate_min"
         }
       ]
     },
@@ -481,8 +493,11 @@
       "checks": [
         {
           "field": "tx_bytes",
-          "op": "range",
-          "min": 1
+          "spec": "usb.up.tx_bytes"
+        },
+        {
+          "field": "up_kbps",
+          "spec": "usb.up.rate_min"
         }
       ]
     },
@@ -504,33 +519,31 @@
       "checks": [
         {
           "field": "state",
-          "op": "eq",
-          "value": "cfg"
+          "spec": "usb.mirror.state"
         },
         {
           "field": "enum",
-          "op": "eq",
-          "value": "0"
+          "spec": "usb.mirror.enum"
         },
         {
           "field": "drop",
-          "op": "eq",
-          "value": "0"
+          "spec": "usb.mirror.drop"
         },
         {
           "field": "peer_sent",
-          "op": "range",
-          "min": 1
+          "spec": "usb.mirror.peer_sent"
         },
         {
           "field": "peer_lost",
-          "op": "eq",
-          "value": "0"
+          "spec": "usb.mirror.peer_lost"
         },
         {
           "field": "peer_bad",
-          "op": "eq",
-          "value": "0"
+          "spec": "usb.mirror.peer_bad"
+        },
+        {
+          "field": "peer_kbps",
+          "spec": "usb.mirror.rate_min"
         }
       ]
     },
@@ -544,13 +557,11 @@
       "checks": [
         {
           "field": "clk",
-          "op": "eq",
-          "value": "lse"
+          "spec": "rtc.read.clk"
         },
         {
           "field": "_text",
-          "op": "contains",
-          "value": "time="
+          "spec": "rtc.read.text"
         }
       ]
     },
@@ -564,13 +575,11 @@
       "checks": [
         {
           "field": "pin",
-          "op": "eq",
-          "value": "PE2"
+          "spec": "led.blink.pin"
         },
         {
           "field": "pulses",
-          "op": "eq",
-          "value": "6"
+          "spec": "led.blink.pulses"
         }
       ]
     },
@@ -596,20 +605,15 @@
       "checks": [
         {
           "field": "mode",
-          "op": "eq",
-          "value": "hold"
+          "spec": "dout.hold.mode"
         },
         {
           "field": "ch1",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "dout.hold.ch1"
         },
         {
           "field": "ch8",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "dout.hold.ch8"
         }
       ]
     },
@@ -624,9 +628,7 @@
       "checks": [
         {
           "field": "value",
-          "op": "range",
-          "max": 1.0,
-          "unit": "V"
+          "spec": "dout.drop.value"
         }
       ]
     },
@@ -646,8 +648,7 @@
       "checks": [
         {
           "field": "mode",
-          "op": "eq",
-          "value": "blink"
+          "spec": "dout.blink.mode"
         }
       ]
     },
@@ -658,7 +659,12 @@
       "execute_condition": "ALWAYS",
       "_note": "A person as the peer: counts the DO lights toggling during dout-blink, which makes six; within one passes. Off here: the panel asks it after dout-blink.",
       "prompt": "How many times did the DO lights toggle?",
-      "checks": [{"field": "value", "op": "range", "min": 5, "max": 7, "unit": "count"}]
+      "checks": [
+        {
+          "field": "value",
+          "spec": "dout.blink_seen.value"
+        }
+      ]
     },
     {
       "id": "digital-in-ref-1",
@@ -677,9 +683,7 @@
       "checks": [
         {
           "field": "ch1",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "din.ref1.ch1"
         }
       ]
     },
@@ -697,8 +701,7 @@
       "checks": [
         {
           "field": "v",
-          "op": "eq",
-          "value": "0x01"
+          "spec": "din.level1.v"
         }
       ]
     },
@@ -719,9 +722,7 @@
       "checks": [
         {
           "field": "ch2",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "din.ref2.ch2"
         }
       ]
     },
@@ -739,8 +740,7 @@
       "checks": [
         {
           "field": "v",
-          "op": "eq",
-          "value": "0x02"
+          "spec": "din.level2.v"
         }
       ]
     },
@@ -761,9 +761,7 @@
       "checks": [
         {
           "field": "ch3",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "din.ref3.ch3"
         }
       ]
     },
@@ -781,8 +779,7 @@
       "checks": [
         {
           "field": "v",
-          "op": "eq",
-          "value": "0x04"
+          "spec": "din.level3.v"
         }
       ]
     },
@@ -803,9 +800,7 @@
       "checks": [
         {
           "field": "ch4",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "din.ref4.ch4"
         }
       ]
     },
@@ -823,8 +818,7 @@
       "checks": [
         {
           "field": "v",
-          "op": "eq",
-          "value": "0x08"
+          "spec": "din.level4.v"
         }
       ]
     },
@@ -845,9 +839,7 @@
       "checks": [
         {
           "field": "ch5",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "din.ref5.ch5"
         }
       ]
     },
@@ -865,8 +857,7 @@
       "checks": [
         {
           "field": "v",
-          "op": "eq",
-          "value": "0x10"
+          "spec": "din.level5.v"
         }
       ]
     },
@@ -887,9 +878,7 @@
       "checks": [
         {
           "field": "ch6",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "din.ref6.ch6"
         }
       ]
     },
@@ -907,8 +896,7 @@
       "checks": [
         {
           "field": "v",
-          "op": "eq",
-          "value": "0x20"
+          "spec": "din.level6.v"
         }
       ]
     },
@@ -929,9 +917,7 @@
       "checks": [
         {
           "field": "ch7",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "din.ref7.ch7"
         }
       ]
     },
@@ -949,8 +935,7 @@
       "checks": [
         {
           "field": "v",
-          "op": "eq",
-          "value": "0x40"
+          "spec": "din.level7.v"
         }
       ]
     },
@@ -971,9 +956,7 @@
       "checks": [
         {
           "field": "ch8",
-          "op": "eq",
-          "value": "255",
-          "unit": "count"
+          "spec": "din.ref8.ch8"
         }
       ]
     },
@@ -991,8 +974,7 @@
       "checks": [
         {
           "field": "v",
-          "op": "eq",
-          "value": "0x80"
+          "spec": "din.level8.v"
         }
       ]
     },
@@ -1012,18 +994,15 @@
       "checks": [
         {
           "field": "mode",
-          "op": "eq",
-          "value": "hold"
+          "spec": "relay.hold.mode"
         },
         {
           "field": "ch1",
-          "op": "eq",
-          "value": "1"
+          "spec": "relay.hold.ch1"
         },
         {
           "field": "ch6",
-          "op": "eq",
-          "value": "1"
+          "spec": "relay.hold.ch6"
         }
       ]
     },
@@ -1042,29 +1021,19 @@
       "checks": [
         {
           "field": "ok",
-          "op": "eq",
-          "value": "1"
+          "spec": "temp.read.ok"
         },
         {
           "field": "vdda",
-          "op": "range",
-          "min": 2400,
-          "max": 2600,
-          "unit": "mV"
+          "spec": "temp.read.vdda"
         },
         {
           "field": "ch1[1]",
-          "op": "range",
-          "min": 0,
-          "max": 600,
-          "unit": "0.1C"
+          "spec": "temp.read.ch1_1"
         },
         {
           "field": "ch2[1]",
-          "op": "range",
-          "min": 0,
-          "max": 600,
-          "unit": "0.1C"
+          "spec": "temp.read.ch2_1"
         }
       ]
     },
@@ -1083,22 +1052,15 @@
       "checks": [
         {
           "field": "ok",
-          "op": "eq",
-          "value": "1"
+          "spec": "ain.raw.ok"
         },
         {
           "field": "ch1[0]",
-          "op": "range",
-          "min": 700,
-          "max": 65535,
-          "unit": "raw"
+          "spec": "ain.raw.ch1_0"
         },
         {
           "field": "ch2[0]",
-          "op": "range",
-          "min": 700,
-          "max": 65535,
-          "unit": "raw"
+          "spec": "ain.raw.ch2_0"
         }
       ]
     },
@@ -1118,15 +1080,11 @@
       "checks": [
         {
           "field": "ch1[0]",
-          "op": "eq",
-          "value": "1000",
-          "unit": "mV"
+          "spec": "aout.set.ch1_0"
         },
         {
           "field": "ch2[0]",
-          "op": "eq",
-          "value": "2000",
-          "unit": "mV"
+          "spec": "aout.set.ch2_0"
         }
       ]
     },
@@ -1141,10 +1099,7 @@
       "checks": [
         {
           "field": "value",
-          "op": "range",
-          "min": -1.0,
-          "max": 1.0,
-          "unit": "% FS"
+          "spec": "ain.read1.value"
         }
       ]
     },
@@ -1159,10 +1114,7 @@
       "checks": [
         {
           "field": "value",
-          "op": "range",
-          "min": -1.0,
-          "max": 1.0,
-          "unit": "% FS"
+          "spec": "ain.read2.value"
         }
       ]
     },
@@ -1177,10 +1129,7 @@
       "checks": [
         {
           "field": "value",
-          "op": "range",
-          "min": -1.0,
-          "max": 1.0,
-          "unit": "% FS"
+          "spec": "aout.out1.value"
         }
       ]
     },
@@ -1195,10 +1144,7 @@
       "checks": [
         {
           "field": "value",
-          "op": "range",
-          "min": -1.0,
-          "max": 1.0,
-          "unit": "% FS"
+          "spec": "aout.out2.value"
         }
       ]
     },
@@ -1216,12 +1162,11 @@
       "checks": [
         {
           "field": "miss",
-          "op": "count_zero"
+          "spec": "rs232.loop.miss"
         },
         {
           "field": "rxlines",
-          "op": "range",
-          "min": 1
+          "spec": "rs232.loop.rxlines"
         }
       ]
     },
@@ -1235,18 +1180,15 @@
       "checks": [
         {
           "field": "checked",
-          "op": "eq",
-          "value": "1"
+          "spec": "rs485.pins.checked"
         },
         {
           "field": "busy",
-          "op": "eq",
-          "value": "0"
+          "spec": "rs485.pins.busy"
         },
         {
           "field": "follows",
-          "op": "eq",
-          "value": "1"
+          "spec": "rs485.pins.follows"
         }
       ]
     },
@@ -1268,16 +1210,15 @@
       "checks": [
         {
           "field": "miss",
-          "op": "count_zero"
+          "spec": "rs485.peer.miss"
         },
         {
           "field": "junk",
-          "op": "eq",
-          "value": "0"
+          "spec": "rs485.peer.junk"
         },
         {
           "field": "overrun",
-          "op": "count_zero",
+          "spec": "rs485.peer.overrun",
           "if_present": true
         }
       ]
@@ -1298,22 +1239,19 @@
       "checks": [
         {
           "field": "miss",
-          "op": "count_zero"
+          "spec": "can.ext.miss"
         },
         {
           "field": "rx_frames",
-          "op": "range",
-          "min": 4
+          "spec": "can.ext.rx_frames"
         },
         {
           "field": "junk",
-          "op": "eq",
-          "value": "0"
+          "spec": "can.ext.junk"
         },
         {
           "field": "lec",
-          "op": "eq",
-          "value": "0"
+          "spec": "can.ext.lec"
         }
       ]
     },
@@ -1333,13 +1271,11 @@
       "checks": [
         {
           "field": "mode",
-          "op": "eq",
-          "value": "echo"
+          "spec": "can.ref_echo.mode"
         },
         {
           "field": "junk",
-          "op": "eq",
-          "value": "0"
+          "spec": "can.ref_echo.junk"
         }
       ]
     },
@@ -1358,18 +1294,15 @@
       "checks": [
         {
           "field": "rx_frames",
-          "op": "range",
-          "min": 4
+          "spec": "can.peer.rx_frames"
         },
         {
           "field": "junk",
-          "op": "eq",
-          "value": "0"
+          "spec": "can.peer.junk"
         },
         {
           "field": "lec",
-          "op": "eq",
-          "value": "0"
+          "spec": "can.peer.lec"
         }
       ]
     },
@@ -1393,18 +1326,15 @@
       "checks": [
         {
           "field": "rx_frames",
-          "op": "range",
-          "min": 4
+          "spec": "can.pc.rx_frames"
         },
         {
           "field": "junk",
-          "op": "eq",
-          "value": "0"
+          "spec": "can.pc.junk"
         },
         {
           "field": "lec",
-          "op": "eq",
-          "value": "0"
+          "spec": "can.pc.lec"
         }
       ]
     },
@@ -1423,23 +1353,19 @@
       "checks": [
         {
           "field": "bus",
-          "op": "eq",
-          "value": "ok"
+          "spec": "knx.loop.bus"
         },
         {
           "field": "vcc",
-          "op": "eq",
-          "value": "1"
+          "spec": "knx.loop.vcc"
         },
         {
           "field": "chars",
-          "op": "range",
-          "min": 1
+          "spec": "knx.loop.chars"
         },
         {
           "field": "bad",
-          "op": "eq",
-          "value": "0"
+          "spec": "knx.loop.bad"
         }
       ]
     },
@@ -1457,14 +1383,11 @@
       "checks": [
         {
           "field": "recover_ms",
-          "op": "range",
-          "max": 10000,
-          "unit": "ms"
+          "spec": "eth.recover.recover_ms"
         },
         {
           "field": "reset",
-          "op": "eq",
-          "value": "0"
+          "spec": "eth.recover.reset"
         }
       ]
     },
@@ -1482,14 +1405,11 @@
       "checks": [
         {
           "field": "recover_ms",
-          "op": "range",
-          "max": 10000,
-          "unit": "ms"
+          "spec": "usb.recover.recover_ms"
         },
         {
           "field": "reset",
-          "op": "eq",
-          "value": "0"
+          "spec": "usb.recover.reset"
         }
       ]
     },
@@ -1506,14 +1426,11 @@
       "checks": [
         {
           "field": "recover_ms",
-          "op": "range",
-          "max": 10000,
-          "unit": "ms"
+          "spec": "rs232.recover.recover_ms"
         },
         {
           "field": "reset",
-          "op": "eq",
-          "value": "0"
+          "spec": "rs232.recover.reset"
         }
       ]
     },
@@ -1530,14 +1447,11 @@
       "checks": [
         {
           "field": "recover_ms",
-          "op": "range",
-          "max": 10000,
-          "unit": "ms"
+          "spec": "rs485.recover.recover_ms"
         },
         {
           "field": "reset",
-          "op": "eq",
-          "value": "0"
+          "spec": "rs485.recover.reset"
         }
       ]
     },
@@ -1555,14 +1469,11 @@
       "checks": [
         {
           "field": "recover_ms",
-          "op": "range",
-          "max": 10000,
-          "unit": "ms"
+          "spec": "can.recover.recover_ms"
         },
         {
           "field": "reset",
-          "op": "eq",
-          "value": "0"
+          "spec": "can.recover.reset"
         }
       ]
     },
@@ -1580,14 +1491,11 @@
       "checks": [
         {
           "field": "recover_ms",
-          "op": "range",
-          "max": 10000,
-          "unit": "ms"
+          "spec": "knx.recover.recover_ms"
         },
         {
           "field": "reset",
-          "op": "eq",
-          "value": "0"
+          "spec": "knx.recover.reset"
         }
       ]
     },
@@ -1601,8 +1509,7 @@
       "checks": [
         {
           "field": "_text",
-          "op": "contains",
-          "value": "OK"
+          "spec": "fw.stop.text"
         }
       ]
     },

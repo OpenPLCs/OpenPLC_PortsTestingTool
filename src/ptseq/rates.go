@@ -24,6 +24,25 @@ const (
 // RateFields are the derived rates, in the order a card lists them.
 var RateFields = []string{RateDown, RateUp, RateSDRAMWr, RateSDRAMRd}
 
+// WithRates adds the rates this attempt worked out (RateFields) to what a
+// check can read, so a plan judges a transfer rate like any other field
+// (decision 255: eth / usb down_kbps and up_kbps, sdram write_mbps and
+// read_mbps). The board's own fields win on a name clash; there is none today.
+func WithRates(look ptcheck.Lookup, att *ptreport.Attempt) ptcheck.Lookup {
+	return func(field string) (string, bool) {
+		if v, ok := look(field); ok {
+			return v, true
+		}
+		for _, k := range RateFields {
+			if k == field {
+				v, ok := att.Extra[k]
+				return v, ok
+			}
+		}
+		return "", false
+	}
+}
+
 // setRate is kbit/s of a byte counter between two frames, from the board's
 // own counts: what the PC wrote into its buffers is more than what arrived.
 func setRate(att *ptreport.Attempt, name string, first, last ptproto.Frame, counter string) {

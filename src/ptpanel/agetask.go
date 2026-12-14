@@ -3,6 +3,7 @@ package ptpanel
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"PortTool/src/ptitems"
 	"PortTool/src/ptplan"
 	"PortTool/src/ptproto"
+	"PortTool/src/ptseq"
 )
 
 // The aging task the board runs by itself: one line per item,
@@ -114,6 +116,12 @@ func agingTask(plan *ptplan.Plan, c stageCfg, ppmMax string) ([]string, error) {
 			}
 			var checks []string
 			for _, ck := range st.Checks {
+				// A rate this program works out from two frames (ptseq.RateFields)
+				// is not something the board reports, and aging runs without this
+				// program: the board judges only its own fields.
+				if slices.Contains(ptseq.RateFields, ck.Field) {
+					continue
+				}
 				if a.Port == "temp" && agingTempFields[ck.Field] && ck.Op == ptcheck.OpRange {
 					mx := float64(c.agingTemp() * 10)
 					ck.Max = &mx

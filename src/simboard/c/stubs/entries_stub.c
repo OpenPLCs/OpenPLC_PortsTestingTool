@@ -98,9 +98,12 @@ int test_sd_stress_fail_at = 0;
 
 #define TEST_SD_STRESS_PASSES 64u
 
-/* Fixed timings, not a real clock. */
-uint32_t test_sd_write_ms = 2000u;
-uint32_t test_sd_read_ms  = 1000u;
+/* Fixed timings, not a real clock: milliseconds per MiB, what board ...3938
+ * took with the fixture's test card on 2026-12-14, so the simulated board
+ * reports the rates real hardware does and is judged by the same port spec
+ * table (decision 255). A test sets them to something slow to see a fail. */
+uint32_t test_sd_write_ms = 359u;
+uint32_t test_sd_read_ms  = 202u;
 
 int SD_Test_Speed(uint32_t bytes, sd_speed_t *out)
 {
@@ -115,8 +118,9 @@ int SD_Test_Speed(uint32_t bytes, sd_speed_t *out)
         return 0;
     }
     out->mounted   = 1;
-    out->write_ms  = test_sd_write_ms;
-    out->read_ms   = test_sd_read_ms;
+    /* Scaled to the bytes asked for, at least 1 ms. */
+    out->write_ms  = (uint32_t)(((uint64_t)test_sd_write_ms * out->bytes + 1048575ull) / 1048576ull);
+    out->read_ms   = (uint32_t)(((uint64_t)test_sd_read_ms * out->bytes + 1048575ull) / 1048576ull);
     out->write_bps = (out->write_ms != 0u)
                    ? (uint32_t)(((uint64_t)out->bytes * 1000ull) / out->write_ms) : 0u;
     out->read_bps  = (out->read_ms != 0u)
@@ -194,8 +198,10 @@ int SDRAM_Test_SweepOnce(sdram_sweep_t *out)
 
     out->patterns = 4u;
     out->words_each = 0x04000000UL / 4u;
-    out->write_ms = 8000u;
-    out->verify_ms = 6000u;
+    /* Board ...3938 on 2026-12-14: the rates real hardware reaches, so the
+     * port spec table judges the simulated board as it does a real one. */
+    out->write_ms = 1376u;
+    out->verify_ms = 4586u;
     out->mismatches = (uint32_t)test_sdram_sweep_mismatches;
     if (out->mismatches > 0u) {
         out->first_bad_offset = 0x00A0B000UL;

@@ -256,17 +256,18 @@ func checkWhichLimits(p *Page) {
 	sel := p.L(`select[data-tplplanpick]`)
 	if check(sel.Count() == 1, "the template window has a criteria plan picker") {
 		options := sel.L("option").AllTextContents()
-		relaxed := ""
+		// One standard (decision 255): the other plan is the no-wiring smoke run.
+		smoke := ""
 		for _, o := range options {
-			if strings.Contains(o, "relaxed") {
-				relaxed = o
+			if strings.Contains(o, "bench-smoke") {
+				smoke = o
 			}
 		}
-		if check(relaxed != "", "a relaxed limit set is offered next to the default", strings.Join(options, ", ")) {
-			sel.Select(relaxed)
+		if check(smoke != "", "the smoke plan is offered next to the default", strings.Join(options, ", ")) {
+			sel.Select(smoke)
 			p.Wait(600)
 			got := p.Eval("() => fetch('/api/stagecfg').then(r => r.json()).then(j => j.plan)").S()
-			check(got == relaxed, "choosing it keeps it with the template", got)
+			check(got == smoke, "choosing it keeps it with the template", got)
 			sel.Select("")
 			p.Wait(600)
 		}
