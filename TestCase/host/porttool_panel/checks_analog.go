@@ -467,7 +467,10 @@ func checkAiBlocks(p *Page, sim func(string), calOK bool, kbShown func(string) b
 	clickSettled(p, `button[data-vrefsrc="ext"]`)
 	anaWait(p, "() => !!document.querySelector('[data-vrefsrc=\"ext\"][data-active=\"1\"]')",
 		"外部 switches the board to the external reference", vrefBox, nil, 0)
-	check(strings.Contains(p.L("#log").Text(), "pt.run vref src=ext"), "外部 sends pt.run vref src=ext")
+	// The log pane draws once per animation frame (core.js flushLog), so read
+	// what it holds rather than what it has drawn yet.
+	anaWait(p, "() => logBuf.some(e => String(lineText(e)).includes('pt.run vref src=ext'))",
+		"外部 sends pt.run vref src=ext", "() => logBuf.slice(-5).map(e => String(lineText(e))).join(' | ')", nil, 0)
 	n := p.Eval("() => anaVrefSet('int').then(() => anaNoise[1].length)").v
 	check(fmt.Sprint(n) == "0" || fmt.Sprint(n) == "1", "switching back to 片内 clears the noise statistics", fmt.Sprint(n))
 	anaWait(p, "() => !!document.querySelector('[data-vrefsrc=\"int\"][data-active=\"1\"]')",

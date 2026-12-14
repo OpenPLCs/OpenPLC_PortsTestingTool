@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -196,9 +197,12 @@ func checkWorld(p *Page, exe string) {
 	// ---- firmware versions (decision 227) ----
 	set(func() { w.Board.Power = &off })
 	await(offJS(unpowered), 12000, "W9 board off (to put older firmware on it)")
-	set(func() { w.Board.FW = "0.18.9"; w.Board.Power = &on })
-	await(`() => state.connected && state.firmware === '0.18.9' && (document.querySelector('header [data-fwhead]')||{}).innerText.includes(T('rd.fw_upgrade'))`,
-		30000, "W9 same first two numbers (0.18.9): usable, the header says 建议升级")
+	// Same first two numbers as this package's fixture, another third one:
+	// derived from the package, so a version bump does not break the case.
+	sibling := siblingVersion(p.Eval(`() => (typeof rdTile === 'undefined' ? {} : rdTile || {}).want || ''`).S())
+	set(func() { w.Board.FW = sibling; w.Board.Power = &on })
+	await(`() => state.connected && state.firmware === '`+sibling+`' && (document.querySelector('header [data-fwhead]')||{}).innerText.includes(T('rd.fw_upgrade'))`,
+		30000, "W9 same first two numbers ("+sibling+"): usable, the header says 建议升级")
 	await(`() => document.querySelectorAll('#rdstep3 #connrows .crow').length >= 4`, 5000, "W9 and step 3 stays open")
 	set(func() { w.Board.Power = &off })
 	await(offJS(unpowered), 12000, "W10 board off")
@@ -406,4 +410,24 @@ func checkWorldKNX(p *Page, set func(func()), w *simboard.World, await func(stri
 	await(canRun, 20000, "WC4 打开高级窗口 while it runs: it starts over and runs")
 	p.L("#cwclose").Click()
 	await(`() => !(libState('can.bus') || {}).running`, 10000, "WC5 closing the CAN window ends the session")
+}
+
+// siblingVersion is a version with want's first two numbers and another
+// third: one lower, or one higher when want's is 0 (decision 227 treats both
+// as 建议升级). "" when want is not x.y.z.
+func siblingVersion(want string) string {
+	f := strings.Split(want, ".")
+	if len(f) != 3 {
+		return ""
+	}
+	n, err := strconv.Atoi(f[2])
+	if err != nil {
+		return ""
+	}
+	if n > 0 {
+		n--
+	} else {
+		n++
+	}
+	return f[0] + "." + f[1] + "." + strconv.Itoa(n)
 }
