@@ -4,8 +4,10 @@
 // unit come from here. What each key means, where its number comes from and
 // whether it is signed off: $PROD/docs/tables/PORT-SPECS.md.
 //
-// The table is compiled into the program, so it cannot be separated from the
-// code that reads it, and the plans directory holds nothing but plans.
+// PortTool judges by port-specs.json beside the exe (file.go); the copy
+// compiled in is the initial values, written out when the file is missing
+// and by Reset. Until UseFile runs - tests, tools - the initial values are
+// in use.
 package ptspec
 
 import (
@@ -81,11 +83,7 @@ func init() {
 		// and TestEmbeddedTable says why before it gets that far.
 		panic("ptspec: " + err.Error())
 	}
-	table = t
-	byKey = make(map[string]Spec, len(t.Specs))
-	for _, s := range t.Specs {
-		byKey[s.Key] = s
-	}
+	use(t)
 }
 
 var keyRE = regexp.MustCompile(`^[a-z0-9]+(\.[a-z0-9_]+)+$`)
@@ -128,8 +126,13 @@ func Parse(data []byte) (Table, error) {
 		if s.Status != StatusDraft && s.Status != StatusSigned {
 			return Table{}, fmt.Errorf("spec %s: status %q is neither %s nor %s", s.Key, s.Status, StatusDraft, StatusSigned)
 		}
-		// The field name is the caller's; any one is enough to validate the rest.
-		if err := s.Check("x").Validate(); err != nil {
+		switch s.Op {
+		case ptcheck.OpRange, ptcheck.OpEq, ptcheck.OpNe, ptcheck.OpContains, ptcheck.OpCountZero:
+		default:
+			return Table{}, fmt.Errorf("spec %s: op %q is not one of range, eq, ne, contains, count_zero", s.Key, s.Op)
+		}
+		// The field name is the caller's; the key reads better in a message.
+		if err := s.Check(s.Key).Validate(); err != nil {
 			return Table{}, fmt.Errorf("spec %s: %w", s.Key, err)
 		}
 	}

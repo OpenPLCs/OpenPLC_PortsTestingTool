@@ -153,20 +153,20 @@ func TestEverySpecIsUsed(t *testing.T) {
 var externalUse = map[string]bool{}
 
 // TestCardDefaultsComeFromTheTable: a card parameter's default limit
-// (ptitems limit(), decision 164) is either "" (record only) or a
-// ptspec.Limit call - never a number typed into the catalogue.
+// (ptitems limit() / limitSpec(), decision 164) is either "" (record only) or
+// a key of the table - never a number typed into the catalogue.
 func TestCardDefaultsComeFromTheTable(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(repoRoot(t), "src", "ptitems", "ptitems.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The third argument of limit(..., ParamX, <default>).
-	re := regexp.MustCompile(`Param[A-Za-z]+, ("[^"]*"|ptspec\.Limit\("[^"]+"\))\)`)
+	re := regexp.MustCompile(`Param[A-Za-z]+, "([^"]*)"\)`)
 	found := 0
 	for _, m := range re.FindAllStringSubmatch(string(b), -1) {
 		found++
-		if strings.HasPrefix(m[1], `"`) && m[1] != `""` {
-			t.Errorf("ptitems: a card limit defaults to %s; name a spec with ptspec.Limit instead (decision 255)", m[1])
+		if _, ok := Get(m[1]); m[1] != "" && !ok {
+			t.Errorf("ptitems: a card limit defaults to %q; give limitSpec a key of the spec table instead (decision 255)", m[1])
 		}
 	}
 	if found == 0 {

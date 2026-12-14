@@ -42,14 +42,31 @@ func main() {
 	}
 
 	switch flag.Arg(0) {
+	case "version":
+		fmt.Printf("PortTool %s\n", version)
+		return
+	case "specs":
+		os.Exit(cmdSpecs(flag.Args()[1:]))
+	}
+	// Every pass/fail number comes from port-specs.json beside the exe
+	// (decision 255); a missing one is written from the initial values.
+	if code := loadSpecs(); code != 0 {
+		// Double-clicked (start.cmd opens it in a window of its own): keep the
+		// reason on screen instead of closing the window at once.
+		if flag.Arg(0) == "" && !*testInstance {
+			fmt.Fprintln(os.Stderr, "\nPress Enter to close.")
+			_, _ = fmt.Scanln()
+		}
+		os.Exit(code)
+	}
+
+	switch flag.Arg(0) {
 	case "ports":
 		os.Exit(cmdPorts())
 	case "validate":
 		os.Exit(cmdValidate(flag.Args()[1:]))
 	case "run":
 		os.Exit(cmdRun(flag.Args()[1:]))
-	case "version":
-		fmt.Printf("PortTool %s\n", version)
 	case "":
 		// No subcommand is the double-click case: open the panel.
 		os.Exit(ptpanel.Serve(!*noOpen, version, *testInstance))
@@ -73,6 +90,8 @@ On a line:
   porttool run PLAN --port P [--sn S] [--json F] [--csv F]
 
   porttool version
+  porttool specs           where the pass limits come from (port-specs.json beside this exe)
+  porttool specs --reset   write the initial values back into port-specs.json
 
 For the automated tests only (not for normal use):
   porttool --test-instance --data-dir DIR

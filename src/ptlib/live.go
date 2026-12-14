@@ -617,7 +617,7 @@ func (e *Engine) blockRefs(block string, st *LiveState, refs map[int]string, dro
 			row.Pass = judgeDrop(dropMax.drop, supply-want)
 		case "low":
 			// 输出低: the terminal measured with the output off is at most DOLowMax.
-			p := want <= DOLowMax
+			p := want <= DOLowMax()
 			row.Pass = &p
 		case "blink":
 			b := float64(st.Blink)

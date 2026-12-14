@@ -394,7 +394,7 @@ func (p *Plan) resolveSpecs() error {
 		}
 	}
 	if used && p.LimitVersion != "" {
-		p.LimitVersion += " / specs " + ptspec.Version()
+		p.LimitVersion += " / specs " + ptspec.Label()
 	}
 	return nil
 }

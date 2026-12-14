@@ -69,14 +69,15 @@ type doLimits struct{ drop, supply string }
 const DOSupplyDefault = "24"
 
 // DOLowMax is the most an output held off (输出低) may read at its terminal (V),
-// from the port spec table (dout.low.max_v, decision 255).
-var DOLowMax = func() float64 {
+// from the port spec table in use (dout.low.max_v, decision 255): read when
+// needed, so the table beside the exe counts.
+func DOLowMax() float64 {
 	v, err := strconv.ParseFloat(ptspec.Limit("dout.low.max_v"), 64)
 	if err != nil {
 		panic(err)
 	}
 	return v
-}()
+}
 
 func judgeDrop(limit string, v float64) *bool {
 	checks := dropChecks(limit)

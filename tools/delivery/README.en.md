@@ -62,7 +62,7 @@ The "Wiring" column on the left: R&D testing is station 1, and which port each c
 
 ⚠️ On the R&D test's "Clock (crystal)" page, "Crystal drive level and start-up margin" changes the crystal's drive level. With "All" it switches back to medium-low by itself when it ends or is stopped; **a single level you set stays on the board, even after a reset**: click "Restore factory level" (or run "All" once) to go back.
 
-Every pass limit (the Ethernet, USB and SD card rate floors, the analog tolerances, the crystal's drift limit and so on) comes from the **port spec table** built into PortTool; a test plan only names which entry it uses and writes no number, and the report's "limit version" says which version of the table it was judged by. All of them are engineering starting points today, waiting for your sign-off.
+Every pass limit (the Ethernet, USB and SD card rate floors, the analog tolerances, the crystal's drift limit and so on) is in **`port-specs.json` (the port spec table)** beside PortTool; a test plan only names which entry it uses and writes no number. Edit the file and it takes effect, no rebuild; once edited, the report's "limit version" says `edited` with the file's fingerprint. A broken file stops PortTool with the entry at fault; to get the initial values back, delete the file (it is written again at the next start) or run `PortTool specs --reset`. All of them are engineering starting points today, waiting for your sign-off.
 
 ⚠️ Some pass limits (for example the crystal's deviation, drift and start-up time limits) are not verified yet: the panel gives a default and the card says where it comes from. **Change them on the card; leave one empty to record without judging.**
 

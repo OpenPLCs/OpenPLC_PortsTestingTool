@@ -113,6 +113,9 @@ type Item struct {
 	// Limits are pass/fail thresholds kept on the PC, with their defaults; a
 	// cleared one is not judged, only recorded (decision 164).
 	Limits map[string]string `json:"limits,omitempty"`
+	// LimitSpecs: the port spec table key each of those defaults comes from
+	// (limitSpec); ApplySpecs refreshes Limits from it.
+	LimitSpecs map[string]string `json:"-"`
 	// Ranges are whole-number parameters kept on the PC, with their bounds and
 	// default (rtc.lsemargin's count, decision 166).
 	Ranges map[string]Range `json:"ranges,omitempty"`
@@ -443,6 +446,28 @@ func limit(it Item, k, def string) Item {
 	return it
 }
 
+// limitSpec is limit with its default from the port spec table: the key is
+// kept so ApplySpecs can take the number again once PortTool has read the
+// table beside the exe (the catalogue is built before that).
+func limitSpec(it Item, k, key string) Item {
+	it = limit(it, k, ptspec.Limit(key))
+	if it.LimitSpecs == nil {
+		it.LimitSpecs = map[string]string{}
+	}
+	it.LimitSpecs[k] = key
+	return it
+}
+
+// ApplySpecs takes every card default that names a spec from the table in use;
+// PortTool calls it right after ptspec.UseFile.
+func ApplySpecs() {
+	for i := range Catalogue {
+		for k, key := range Catalogue[i].LimitSpecs {
+			Catalogue[i].Limits[k] = ptspec.Limit(key)
+		}
+	}
+}
+
 // Ports is the catalogue's port order and labels. Labels already used by the
 // panel are reused.
 var Ports = []PortInfo{
@@ -546,18 +571,18 @@ var Catalogue = func() []Item {
 		// With an outside instrument, one way each (decisions 188, 191, PORTTOOL-FLOW.md C.3.8):
 		// inputs judged against set values frame by frame (ptlib/expect.go), outputs only driven.
 		params(item("din", "expect", 0, []Target{session("din", "mode", "level")}, extStages, ext), "ch", "period", ParamHigh),
-		limit(params(item("ain", "expect", 0, []Target{session("ain")}, extStages, ext), "period", ParamIn1, ParamIn2), ParamTol, ptspec.Limit("ain.expect.tol_pct")),
+		limitSpec(params(item("ain", "expect", 0, []Target{session("ain")}, extStages, ext), "period", ParamIn1, ParamIn2), ParamTol, "ain.expect.tol_pct"),
 		params(item("dout", "emit", 0, []Target{session("dout", "mode", "hold", "duty", "255")}, extStages, ext), "ch"),
 		// The 32.768 kHz crystal (decision 160): its frequency against the HSE-derived
 		// TIM16, repeated for minutes (decision 162), and a restart on every drive
 		// ending back on mlow.
 		// Limits per decision 164: the deviation includes the HSE error, so it is not judged by default;
 		// drift with margin; start-up one step under the 5 s timeout.
-		limit(limit(choices(params(once(item("rtc", "lsefreq", 0, []Target{run("lse.freq")}, rdOnly, none)), ParamMinutes), ParamMinutes, LseFreqMinutes...),
-			ParamPpmMax, ""), ParamDriftMax, ptspec.Limit("rtc.lsefreq.drift_max_ppm")),
+		limitSpec(limit(choices(params(once(item("rtc", "lsefreq", 0, []Target{run("lse.freq")}, rdOnly, none)), ParamMinutes), ParamMinutes, LseFreqMinutes...),
+			ParamPpmMax, ""), ParamDriftMax, "rtc.lsefreq.drift_max_ppm"),
 		// The restarts are sent by ptlib/lse.go from the drive and count parameters (decision 166).
-		limit(rng(choices(params(once(item("rtc", "lsemargin", 0, []Target{run("lse")}, rdOnly, none)), ParamDrv), ParamDrv, LseDrives...),
-			ParamCount, 1, 100, 1), ParamStartMSMax, ptspec.Limit("rtc.lsemargin.start_ms_max")),
+		limitSpec(rng(choices(params(once(item("rtc", "lsemargin", 0, []Target{run("lse")}, rdOnly, none)), ParamDrv), ParamDrv, LseDrives...),
+			ParamCount, 1, 100, 1), ParamStartMSMax, "rtc.lsemargin.start_ms_max"),
 	)
 	// Pull and plug back, one per communication port, R&D only (decision 150).
 	for _, r := range []struct {

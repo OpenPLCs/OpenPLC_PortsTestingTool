@@ -13,6 +13,8 @@ import (
 
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/chromedp"
+
+	"PortTool/src/ptspec"
 )
 
 func runChecks(p *Page, com string) {
@@ -543,7 +545,7 @@ func checkCfgItemNotes(p *Page) {
 				if note.Count() > 0 {
 					text = note.Text()
 				}
-				check(note.Count() == 1 && strings.Contains(text, "测法") && strings.Contains(text, "判据") && strings.Contains(text, "1 %") &&
+				check(note.Count() == 1 && strings.Contains(text, "测法") && strings.Contains(text, "判据") && strings.Contains(text, "±"+ptspec.AnalogTolPct()+" %") &&
 					p.L(`#itemcards [data-cfgrun="`+reads[0]+`"]`).Count() == 0,
 					stage+" · "+port+": one short note, method and criterion only (decision 139)", cut(text, 200))
 			}
@@ -610,7 +612,7 @@ func checkCfgItemNotes(p *Page) {
 		p.L(`#itemcards select[data-cfgrange="AI1"]`).Count() == 1,
 		"the configuration card has AI1's range dropdown and a summary holding the range block (decisions 136, 139)", rsText)
 	check(p.L(`#itemcards [data-cfghuman="ain.read2"]`).Count() == 0 &&
-		strings.Count(p.L(`#itemcards [data-cfgananote="ain"]`).Text(), "1 %") >= 1,
+		strings.Count(p.L(`#itemcards [data-cfgananote="ain"]`).Text(), "±"+ptspec.AnalogTolPct()+" %") >= 1,
 		"AI2 read: nobody types anything, the analog-accuracy criterion is on the card",
 		cut(p.L(`#itemcards [data-cfgananote="ain"]`).Text(), 200))
 	checkSharedRange(p)
