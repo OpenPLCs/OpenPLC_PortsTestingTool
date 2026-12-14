@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2026-12-14-a",
+  "version": "2026-12-14-b",
   "_note": "Port spec table (decision 255): the only place a pass/fail number lives. Meaning, basis and sign-off of every key: $PROD/docs/tables/PORT-SPECS.md. Plans, card defaults and test programs reference keys and never write a number of their own.",
   "specs": [
     {
@@ -1828,6 +1828,108 @@
       "op": "range",
       "max": 2000,
       "unit": "ms",
+      "status": "draft"
+    },
+    {
+      "key": "dout.low.max_v",
+      "port": "dout",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "range",
+      "max": 1.0,
+      "unit": "V",
+      "status": "draft"
+    },
+    {
+      "key": "aout.aging.tol_pct",
+      "port": "aout",
+      "kind": "metric",
+      "firmware": [
+        "fixture"
+      ],
+      "op": "range",
+      "max": 2,
+      "unit": "% FS",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.aging.ready",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "sdram.aging.mismatches",
+      "port": "sdram",
+      "kind": "metric",
+      "firmware": [
+        "fixture"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "rtc.aging.ready",
+      "port": "rtc",
+      "kind": "metric",
+      "firmware": [
+        "fixture"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "dout.aging.ok",
+      "port": "dout",
+      "kind": "metric",
+      "firmware": [
+        "fixture"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "rs232.aging.ok",
+      "port": "rs232",
+      "kind": "metric",
+      "firmware": [
+        "fixture"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "eth.aging.ok",
+      "port": "eth",
+      "kind": "metric",
+      "firmware": [
+        "fixture"
+      ],
+      "op": "eq",
+      "value": "1",
+      "status": "draft"
+    },
+    {
+      "key": "usb.aging.ok",
+      "port": "usb",
+      "kind": "metric",
+      "firmware": [
+        "fixture"
+      ],
+      "op": "eq",
+      "value": "1",
       "status": "draft"
     }
   ]

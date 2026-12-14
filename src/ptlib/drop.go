@@ -17,6 +17,7 @@ import (
 	"PortTool/src/ptitems"
 	"PortTool/src/ptplan"
 	"PortTool/src/ptreport"
+	"PortTool/src/ptspec"
 )
 
 // dropWalk are items a person measures channel by channel while the output is on.
@@ -67,8 +68,15 @@ type doLimits struct{ drop, supply string }
 // DOSupplyDefault is the DO supply assumed until the card sends its own (V).
 const DOSupplyDefault = "24"
 
-// DOLowMax is the most an output held off (输出低) may read at its terminal (V).
-const DOLowMax = 1.0
+// DOLowMax is the most an output held off (输出低) may read at its terminal (V),
+// from the port spec table (dout.low.max_v, decision 255).
+var DOLowMax = func() float64 {
+	v, err := strconv.ParseFloat(ptspec.Limit("dout.low.max_v"), 64)
+	if err != nil {
+		panic(err)
+	}
+	return v
+}()
 
 func judgeDrop(limit string, v float64) *bool {
 	checks := dropChecks(limit)

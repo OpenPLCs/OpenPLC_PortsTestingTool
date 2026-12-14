@@ -13,15 +13,17 @@ import (
 	"PortTool/src/ptplan"
 	"PortTool/src/ptproto"
 	"PortTool/src/ptseq"
+	"PortTool/src/ptspec"
 )
 
 // The aging task the board runs by itself: one line per item,
 // "<code> <target> <args>|<field>:<op>:<value>[:<max>];...", "-" for an item
-// run but never judged; the limits taken from the criteria plan
-// (PORTTOOL-FLOW.md C.3.9).
+// run but never judged; the limits taken from the criteria plan or the port
+// spec table (PORTTOOL-FLOW.md C.3.9, decision 255).
 
 // agingSpec is each aging item: its LED3 code (decision 189), the criteria
-// plan step its checks come from, else its own checks. AO -> AI (code 6) is
+// plan step its checks come from, else its own checks as field=spec-key pairs
+// from the port spec table, or "-" for none. AO -> AI (code 6) is
 // agingAnalog's: its limits come from the board's calibration.
 var agingSpec = []struct {
 	Port   string
@@ -29,21 +31,43 @@ var agingSpec = []struct {
 	Step   string
 	Target string
 	Args   string
-	Checks string
+	Specs  []string
 }{
-	{"temp", 1, "temperature", "temp.read", "ch=1,2", ""},
-	{"sd", 2, "sd-integrity", "", "", ""},
-	{"sdram", 3, "", "bg.sdram", "", "ready:eq:1;mismatches:eq:0"},
-	{"rtc", 4, "", "lse.freq", "", ""},        // the card's limits: rtcChecks
-	{"dout", 5, "", "bg.dodi", "", "ok:eq:1"}, // args: relay_ms, built in agingTask
-	{"rs232", 7, "", "bg.rs232", "", "ok:eq:1"},
+	{"temp", 1, "temperature", "temp.read", "ch=1,2", nil},
+	{"sd", 2, "sd-integrity", "", "", nil},
+	{"sdram", 3, "", "bg.sdram", "", []string{"ready=sdram.aging.ready", "mismatches=sdram.aging.mismatches"}},
+	{"rtc", 4, "", "lse.freq", "", nil},                             // rtcChecks: the table and the card's ppm_max
+	{"dout", 5, "", "bg.dodi", "", []string{"ok=dout.aging.ok"}}, // args: relay_ms, built in agingTask
+	{"rs232", 7, "", "bg.rs232", "", []string{"ok=rs232.aging.ok"}},
 	// RS485, CAN and KNX only transmit; step ⑤ judges them (decision 201).
-	{"rs485", 8, "", "bg.rs485", "", "-"},
-	{"can", 9, "", "bg.can", "", "-"},
-	{"eth", 10, "", "bg.eth", "", "ok:eq:1"},
-	{"knx", 11, "", "bg.knx", "", "-"},
+	{"rs485", 8, "", "bg.rs485", "", []string{"-"}},
+	{"can", 9, "", "bg.can", "", []string{"-"}},
+	{"eth", 10, "", "bg.eth", "", []string{"ok=eth.aging.ok"}},
+	{"knx", 11, "", "bg.knx", "", []string{"-"}},
 	// Runs only with 「USB 陪跑」, which ticks it (decision 202).
-	{"usb", 12, "", "bg.usb", "", "ok:eq:1"},
+	{"usb", 12, "", "bg.usb", "", []string{"ok=usb.aging.ok"}},
+}
+
+// specChecks are field=key pairs in the board's form, each comparison from
+// the port spec table; "-" stays "-" (run, never judged).
+func specChecks(pairs []string) (string, error) {
+	if len(pairs) == 1 && pairs[0] == "-" {
+		return "-", nil
+	}
+	var out []string
+	for _, p := range pairs {
+		field, key, ok := strings.Cut(p, "=")
+		s, found := ptspec.Get(key)
+		if !ok || !found {
+			return "", fmt.Errorf("aging check %q names no spec in the table", p)
+		}
+		c, err := agingCheck(s.Check(field))
+		if err != nil {
+			return "", err
+		}
+		out = append(out, c)
+	}
+	return strings.Join(out, ";"), nil
 }
 
 // agingDefaultOff are the aging items needing a resistor, a switch, a bus or a
@@ -74,9 +98,18 @@ func ageLineFits(line string) bool { return len("pt.age add ")+len(line) <= ageC
 func rtcChecks(ppmMax string) []string {
 	if x, err := strconv.ParseFloat(strings.TrimSpace(ppmMax), 64); err == nil && x >= 0 {
 		f := strconv.FormatFloat(x, 'f', -1, 64)
-		return []string{"ready:eq:1", "ppm:range:-" + f + ":" + f}
+		return []string{rtcReady(), "ppm:range:-" + f + ":" + f}
 	}
-	return []string{"ready:eq:1", "ppm:range:-1000000:1000000"} // only that a deviation was measured
+	return []string{rtcReady(), "ppm:range:-1000000:1000000"} // no limit: only that a deviation was measured
+}
+
+// rtcReady is the crystal-running check, from the port spec table.
+func rtcReady() string {
+	c, err := specChecks([]string{"ready=rtc.aging.ready"})
+	if err != nil {
+		panic(err) // a key this file names; TestEverySpecIsUsed and the aging tests keep it there
+	}
+	return c
 }
 
 // agingTempFields are temp.read's temperatures, in 0.1 °C.
@@ -97,7 +130,11 @@ func agingTask(plan *ptplan.Plan, c stageCfg, ppmMax string) ([]string, error) {
 		}
 		var line string
 		if a.Step == "" {
-			checks, args := a.Checks, a.Args
+			checks, err := specChecks(a.Specs)
+			if err != nil {
+				return nil, fmt.Errorf("aging item %s: %w", a.Port, err)
+			}
+			args := a.Args
 			switch a.Port {
 			case "rtc":
 				checks = strings.Join(rtcChecks(ppmMax), ";")
@@ -181,9 +218,16 @@ func cardPpmMax() string {
 	return ""
 }
 
-// agingTolPct is the AO -> AI tolerance, % of full scale: a default, the two
-// channels' calibration errors added, not measured (PORTTOOL-FLOW.md C.3.9).
-const agingTolPct = 2.0
+// agingTolPct is the AO -> AI tolerance, % of full scale, from the port spec
+// table (aout.aging.tol_pct): the two channels' calibration errors added, not
+// measured (PORTTOOL-FLOW.md C.3.9).
+func agingTolPct() float64 {
+	v, err := strconv.ParseFloat(ptspec.Limit("aout.aging.tol_pct"), 64)
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
 
 // agingAnalog is the AO -> AI task line: per channel the 25 % and 75 % points
 // of the range both pairs share, as DAC millivolts to set (lo1 hi1 lo2 hi2),
@@ -206,7 +250,7 @@ func agingAnalog(cal map[string]kb, ranges calstore.Ranges) (string, error) {
 		ilo, ifs := ri.Scale()
 		lo, fs := math.Max(math.Max(alo, ilo), ra.Min()), math.Min(afs, ifs)
 		perRaw := ri.AINominal(1) // AI nominal per raw count
-		tol := agingTolPct / 100 * (fs - lo)
+		tol := agingTolPct() / 100 * (fs - lo)
 		raw := func(x float64) int { return int(math.Round((x - kbi.B) / kbi.K / perRaw)) }
 		for _, p := range []struct {
 			name string

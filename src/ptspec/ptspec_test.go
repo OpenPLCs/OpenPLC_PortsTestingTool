@@ -107,7 +107,8 @@ func specUse(t *testing.T) map[string][]string {
 			}
 		}
 	}
-	lit := regexp.MustCompile(`"([a-z0-9]+(?:\.[a-z0-9_]+)+)"`)
+	// A key is a whole string literal, or the key half of a "field=key" pair.
+	lit := regexp.MustCompile(`["=]([a-z0-9]+(?:\.[a-z0-9_]+)+)"`)
 	root := repoRoot(t)
 	for _, dir := range []string{"src", "TestCase", "tools"} {
 		_ = filepath.WalkDir(filepath.Join(root, dir), func(path string, d os.DirEntry, err error) error {
@@ -170,6 +171,30 @@ func TestCardDefaultsComeFromTheTable(t *testing.T) {
 	if found == 0 {
 		t.Fatal("found no limit() defaults in ptitems.go; the pattern above no longer matches the catalogue")
 	}
+}
+
+// TestNoBoardCheckLiterals: the aging task's checks in the board's own form
+// ("field:op:value", PORTTOOL-FLOW.md C.3.9) are built from the table, never
+// typed in. Two literals are left in agetask.go: the head of the window built
+// from the card's ppm_max (the number is the card's, decision 164), and the
+// record-only window used when the card sets none: it judges nothing.
+func TestNoBoardCheckLiterals(t *testing.T) {
+	re := regexp.MustCompile(`"[a-z0-9_]+:(eq|ne|range|contains):[^"]*"`)
+	allowed := map[string]bool{`"ppm:range:-"`: true, `"ppm:range:-1000000:1000000"`: true}
+	root := repoRoot(t)
+	_ = filepath.WalkDir(filepath.Join(root, "src"), func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		b, _ := os.ReadFile(path)
+		for _, m := range re.FindAllString(string(b), -1) {
+			if !allowed[m] {
+				rel, _ := filepath.Rel(root, path)
+				t.Errorf("%s: board check %s is typed in; build it from the spec table (decision 255)", filepath.ToSlash(rel), m)
+			}
+		}
+		return nil
+	})
 }
 
 func TestResolve(t *testing.T) {
