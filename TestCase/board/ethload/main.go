@@ -35,7 +35,7 @@ var (
 	secs   = flag.Float64("secs", 6, "seconds each direction is measured, after one second of warm-up")
 	minMB  = flag.Float64("min", specMB("eth.down.rate_min"), "lowest rate that passes, MB/s (1 MB = 1048576 B); default from the port spec table (eth.down.rate_min); 100 Mbit/s carries about 11.3 of TCP payload")
 	maxGap = flag.Uint64("max-wait-us", specUint("eth.wait_max_us"), "longest time Ethernet may go unserviced, µs; default from the port spec table (eth.wait_max_us): 32 Rx descriptors hold about 4 ms at full rate")
-	settle = flag.Duration("settle", 12*time.Second, "pause before a download that follows an upload or echo (TODO-fixture 127: one measured within ~5 s reads low)")
+	settle = flag.Duration("settle", 12*time.Second, "pause before a download that follows an upload or echo: over Wi-Fi one measured within ~10 s reads low (PORTTOOL-FLOW B.9); 0 on a wired link")
 )
 
 // others are the sessions that run without a PC peer or an operator. Each is
