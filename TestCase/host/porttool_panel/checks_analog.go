@@ -16,6 +16,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"PortTool/src/ptspec"
 )
 
 // ai1PinMV is the pin millivolts the simulated AI1 needs to read v terminal mV
@@ -205,15 +207,17 @@ func checkAnalogCards(p *Page) {
 		"pressing the point in effect again cancels it: AO1 to 0, nothing in effect")
 	row := p.L(`[data-anachan="aout.cal1"] tr[data-row="1"]`).Text()
 	check(strings.Contains(row, "%"), "the error column fills in by itself", row)
-	// The error is marked against ±1 % FS for AO as for AI, as a reference only;
+	// The error is marked against the analog accuracy (the port spec table,
+	// decision 255) for AO as for AI, as a reference only;
 	// the column head only names the column, the block's hint says the rest
 	// (decision 209). Decision 216: the hint is no longer shown inline — it lives
 	// in the block heading's "?" tip, and nothing visible in the block repeats it.
 	head := p.L(`[data-anachan="aout.cal1"] table.anapts tr`).First().Text()
 	hint := p.L(`[data-anablk="cal"] .khead .qtip`).First().TextContent()
-	inlineHasTol := p.Eval(`() => [...document.querySelectorAll('[data-anablk="cal"] .hint, [data-anablk="cal"] .sub, [data-anablk="cal"] .khead')].some(e => (e.innerText || '').includes('±1 %'))`).B()
-	check(strings.Contains(head, "修正前误差") && strings.Contains(head, "修正后误差") && !strings.Contains(head, "±1 %") && strings.Contains(hint, "±1 %") && !inlineHasTol && strings.Contains(row, "✅"),
-		"the cal table's ±1 % FS reference is in the block heading's \"?\" tip, not shown inline (decisions 209, 211, 216)", head+" | "+hint+" | inline="+fmt.Sprint(inlineHasTol))
+	tol := "±" + ptspec.AnalogTolPct() + " %"
+	inlineHasTol := p.Eval(`t => [...document.querySelectorAll('[data-anablk="cal"] .hint, [data-anablk="cal"] .sub, [data-anablk="cal"] .khead')].some(e => (e.innerText || '').includes(t))`, tol).B()
+	check(strings.Contains(head, "修正前误差") && strings.Contains(head, "修正后误差") && !strings.Contains(head, tol) && strings.Contains(hint, tol) && !inlineHasTol && strings.Contains(row, "✅"),
+		"the cal table's "+tol+" FS reference (the spec table's) is in the block heading's \"?\" tip, not shown inline (decisions 209, 211, 216, 255)", head+" | "+hint+" | inline="+fmt.Sprint(inlineHasTol))
 	got := p.L(`input[data-anagot="aout.cal1|2"]`)
 	got.Fill("19.70")
 	got.Dispatch("change")
@@ -271,7 +275,7 @@ func checkAnalogCards(p *Page) {
 	aoRow := "() => (document.querySelector('[data-anablk=\"meas\"] tr[data-item=\"aout.out1\"]') || {}).innerText"
 	aoCmp := "() => (document.querySelector('[data-anablk=\"meas\"] tr[data-item=\"aout.out1\"] [data-cmp=\"1\"]') || {dataset: {}}).dataset.pass"
 	anaType(p, `input[data-anaactual="aout.out1"]`, "12.02")
-	anaWait(p, aoCmp+" === '1'", "the meter's 12.02 mA is judged within ±1 % FS as it is typed", aoRow, nil, 0)
+	anaWait(p, aoCmp+" === '1'", "the meter's 12.02 mA is judged within the analog accuracy as it is typed", aoRow, nil, 0)
 	anaType(p, `input[data-anaactual="aout.out1"]`, "12.50")
 	anaWait(p, aoCmp+" === '0'", "changing the meter's value to 12.50 mA re-judges at once: +2.5 % FS is over", aoRow, nil, 0)
 	anaType(p, `input[data-anaactual="aout.out1"]`, "12.02")
@@ -444,7 +448,7 @@ func checkAiBlocks(p *Page, sim func(string), calOK bool, kbShown func(string) b
 		skip("AI1 at a 5000 mV target is judged as it reads, and again when the target changes", anaSimOnly)
 	} else {
 		sim(fmt.Sprintf("sim.ain 1 %d", ai1PinMV(5000)))
-		anaWait(p, aiCmp+" === '1'", "AI1 at 5000 mV against a 5000 mV target is judged within ±1 % FS as it reads", aiRow, nil, 0)
+		anaWait(p, aiCmp+" === '1'", "AI1 at 5000 mV against a 5000 mV target is judged within the analog accuracy as it reads", aiRow, nil, 0)
 		anaType(p, `input[data-anatarget="ain.read1"]`, "6000")
 		anaWait(p, aiCmp+" === '0'", "changing the target to 6000 mV re-judges at once: -10 % FS is over", aiRow, nil, 0)
 		anaType(p, `input[data-anatarget="ain.read1"]`, "5000")

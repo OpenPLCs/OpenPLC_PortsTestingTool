@@ -1669,11 +1669,11 @@
    "de_of": "100e6745"
   },
   "lib.group.ain.read.how": {
-   "zh": "每个测试点给 AI1、AI2 加上标准信号\n面板读两路，按板上的 k、b 换算\n和标准值比，每点偏差在 ±1 % 满量程以内算过\n• 没开始时，实际值一栏显示现在的读数",
-   "en": "Apply the reference signal to AI1 and AI2 at each test point\nThe panel reads both channels and converts them with the board's k and b\nEach point passes within ±1 % of full scale of the reference\n• Before the start, the actual-value column shows the current reading",
-   "en_of": "21790062",
-   "de": "An jedem Prüfpunkt das Referenzsignal an AI1 und AI2 anlegen\nDas Panel liest beide Kanäle und rechnet mit k und b der Platine um\nJeder Punkt besteht innerhalb ±1 % vom Messbereichsendwert des Sollwerts\n• Vor dem Start zeigt die Istwert-Spalte die aktuelle Messung",
-   "de_of": "21790062"
+   "zh": "每个测试点给 AI1、AI2 加上标准信号\n面板读两路，按板上的 k、b 换算\n和标准值比，每点偏差在 ±{ana_tol} % 满量程以内算过\n• 没开始时，实际值一栏显示现在的读数",
+   "en": "Apply the reference signal to AI1 and AI2 at each test point\nThe panel reads both channels and converts them with the board's k and b\nEach point passes within ±{ana_tol} % of full scale of the reference\n• Before the start, the actual-value column shows the current reading",
+   "en_of": "305e9ea3",
+   "de": "An jedem Prüfpunkt das Referenzsignal an AI1 und AI2 anlegen\nDas Panel liest beide Kanäle und rechnet mit k und b der Platine um\nJeder Punkt besteht innerhalb ±{ana_tol} % vom Messbereichsendwert des Sollwerts\n• Vor dem Start zeigt die Istwert-Spalte die aktuelle Messung",
+   "de_of": "305e9ea3"
   },
   "lib.group.ain.cal.name": {
    "zh": "AI 校准",
@@ -1711,11 +1711,11 @@
    "de_of": "117f4548"
   },
   "lib.group.aout.out.how": {
-   "zh": "两路 AO 依次输出每个测试点\n量到的值和预期比，每点偏差在 ±1 % 满量程以内算过",
-   "en": "Both AO channels output each test point in turn\nThe measured value is compared with the expected one; each point passes within ±1 % of full scale",
-   "en_of": "0c704285",
-   "de": "Beide AO-Kanäle geben nacheinander jeden Prüfpunkt aus\nDer gemessene Wert wird mit dem Erwartungswert verglichen; jeder Punkt besteht innerhalb ±1 % vom Messbereichsendwert",
-   "de_of": "0c704285"
+   "zh": "两路 AO 依次输出每个测试点\n量到的值和预期比，每点偏差在 ±{ana_tol} % 满量程以内算过",
+   "en": "Both AO channels output each test point in turn\nThe measured value is compared with the expected one; each point passes within ±{ana_tol} % of full scale",
+   "en_of": "15555334",
+   "de": "Beide AO-Kanäle geben nacheinander jeden Prüfpunkt aus\nDer gemessene Wert wird mit dem Erwartungswert verglichen; jeder Punkt besteht innerhalb ±{ana_tol} % vom Messbereichsendwert",
+   "de_of": "15555334"
   },
   "lib.group.aout.cal.name": {
    "zh": "AO 校准",
@@ -4539,11 +4539,11 @@
    "de_of": "9d483959"
   },
   "lib.item.aout.load.how": {
-   "zh": "AO 接上负载\n在卡片上给每一路填输出值（单位跟这一路的档位，必填）\n点「开始」，每路按板上的校准值换算后输出，量一次\n和设定值比，偏差在 ±1 % 满量程以内算过",
-   "en": "Connect a load to the AO\nOn the card, enter an output value for each channel (in that channel's range unit; required)\nPress “Start”; each channel outputs it through the board's calibration and is measured once\nIt passes within ±1 % of full scale of the set value",
-   "en_of": "de864621",
-   "de": "Eine Last an den AO anschließen\nAuf der Karte für jeden Kanal einen Ausgabewert eintragen (in der Einheit seines Messbereichs; Pflicht)\n„Start“ drücken; jeder Kanal gibt ihn über die Kalibrierung der Platine aus und wird einmal gemessen\nBestanden innerhalb ±1 % vom Messbereichsendwert des eingestellten Werts",
-   "de_of": "de864621"
+   "zh": "AO 接上负载\n在卡片上给每一路填输出值（单位跟这一路的档位，必填）\n点「开始」，每路按板上的校准值换算后输出，量一次\n和设定值比，偏差在 ±{ana_tol} % 满量程以内算过",
+   "en": "Connect a load to the AO\nOn the card, enter an output value for each channel (in that channel's range unit; required)\nPress “Start”; each channel outputs it through the board's calibration and is measured once\nIt passes within ±{ana_tol} % of full scale of the set value",
+   "en_of": "6c25c5c1",
+   "de": "Eine Last an den AO anschließen\nAuf der Karte für jeden Kanal einen Ausgabewert eintragen (in der Einheit seines Messbereichs; Pflicht)\n„Start“ drücken; jeder Kanal gibt ihn über die Kalibrierung der Platine aus und wird einmal gemessen\nBestanden innerhalb ±{ana_tol} % vom Messbereichsendwert des eingestellten Werts",
+   "de_of": "6c25c5c1"
   },
   "lib.item.rs232.peer.name": {
    "zh": "与上位机收发",
@@ -6625,11 +6625,11 @@
    "de_of": "9c5284e1"
   },
   "lib.item.ain.live.how": {
-   "zh": "给 AI 加信号，电压或电流跟登记的档位\n点「开始读取」，卡片随板子每一帧刷新读数，已按档位和板上的校准值换成端子上的值\n在「标准值」里填加上去的值\n点「结束这一项」，按填的标准值判（±1 % 满量程）；没填就只显示",
-   "en": "Apply a signal to the AI, voltage or current as in the registered range\nPress “Start reading”; the card updates with every board frame, already converted to the terminal value with the range and the board's calibration\nEnter the applied value under “Reference”\nPress “End this item”; it is judged against the reference (±1 % of full scale); without one it is only shown",
-   "en_of": "5765e0fc",
-   "de": "Ein Signal an den AI anlegen, Spannung oder Strom wie im eingetragenen Messbereich\n„Lesen starten“ drücken; die Karte aktualisiert mit jedem Rahmen der Platine, schon mit Messbereich und Kalibrierung in den Klemmenwert umgerechnet\nDen angelegten Wert unter „Sollwert“ eintragen\n„Diesen Test beenden“ drücken; bewertet wird gegen den Sollwert (±1 % vom Messbereichsendwert); ohne Sollwert nur Anzeige",
-   "de_of": "5765e0fc"
+   "zh": "给 AI 加信号，电压或电流跟登记的档位\n点「开始读取」，卡片随板子每一帧刷新读数，已按档位和板上的校准值换成端子上的值\n在「标准值」里填加上去的值\n点「结束这一项」，按填的标准值判（±{ana_tol} % 满量程）；没填就只显示",
+   "en": "Apply a signal to the AI, voltage or current as in the registered range\nPress “Start reading”; the card updates with every board frame, already converted to the terminal value with the range and the board's calibration\nEnter the applied value under “Reference”\nPress “End this item”; it is judged against the reference (±{ana_tol} % of full scale); without one it is only shown",
+   "en_of": "6edd85ac",
+   "de": "Ein Signal an den AI anlegen, Spannung oder Strom wie im eingetragenen Messbereich\n„Lesen starten“ drücken; die Karte aktualisiert mit jedem Rahmen der Platine, schon mit Messbereich und Kalibrierung in den Klemmenwert umgerechnet\nDen angelegten Wert unter „Sollwert“ eintragen\n„Diesen Test beenden“ drücken; bewertet wird gegen den Sollwert (±{ana_tol} % vom Messbereichsendwert); ohne Sollwert nur Anzeige",
+   "de_of": "6edd85ac"
   },
   "lib.item.aout.manual.name": {
    "zh": "AO 手动输出",
@@ -6646,11 +6646,11 @@
    "de_of": "e4c6d9a5"
   },
   "lib.item.aout.manual.how": {
-   "zh": "万用表串在 AO 回路里\n给 AO1、AO2 各填一个电流（0–20 mA），点「输出」\n把量到的填进「标准值」\n点「结束这一项」，按标准值判（±1 % 满量程）；没填就只显示\n• 结束时两路回到 0",
-   "en": "Put the multimeter in series in the AO loop\nEnter a current (0–20 mA) for AO1 and AO2 and press “Output”\nEnter what you measured under “Reference”\nPress “End this item”; it is judged against the reference (±1 % of full scale); without one it is only shown\n• Both channels go back to 0 at the end",
-   "en_of": "f0798827",
-   "de": "Das Multimeter in Reihe in den AO-Kreis schalten\nFür AO1 und AO2 je einen Strom (0–20 mA) eintragen und „Ausgeben“ drücken\nDen gemessenen Wert unter „Sollwert“ eintragen\n„Diesen Test beenden“ drücken; bewertet wird gegen den Sollwert (±1 % vom Messbereichsendwert); ohne Sollwert nur Anzeige\n• Am Ende gehen beide Kanäle auf 0",
-   "de_of": "f0798827"
+   "zh": "万用表串在 AO 回路里\n给 AO1、AO2 各填一个电流（0–20 mA），点「输出」\n把量到的填进「标准值」\n点「结束这一项」，按标准值判（±{ana_tol} % 满量程）；没填就只显示\n• 结束时两路回到 0",
+   "en": "Put the multimeter in series in the AO loop\nEnter a current (0–20 mA) for AO1 and AO2 and press “Output”\nEnter what you measured under “Reference”\nPress “End this item”; it is judged against the reference (±{ana_tol} % of full scale); without one it is only shown\n• Both channels go back to 0 at the end",
+   "en_of": "ebefb8ce",
+   "de": "Das Multimeter in Reihe in den AO-Kreis schalten\nFür AO1 und AO2 je einen Strom (0–20 mA) eintragen und „Ausgeben“ drücken\nDen gemessenen Wert unter „Sollwert“ eintragen\n„Diesen Test beenden“ drücken; bewertet wird gegen den Sollwert (±{ana_tol} % vom Messbereichsendwert); ohne Sollwert nur Anzeige\n• Am Ende gehen beide Kanäle auf 0",
+   "de_of": "ebefb8ce"
   },
   "lib.item.dout.manual.name": {
    "zh": "DO 手动开关",
@@ -10279,11 +10279,11 @@
    "de_of": "c61f5c73"
   },
   "rng.fs_v": {
-   "zh": "{fs} {unit}（判据 ±1 % 满量程按它算）",
-   "en": "{fs} {unit} (the ±1 % of full scale limit is taken from it)",
-   "en_of": "49f08f65",
-   "de": "{fs} {unit} (die Grenze ±1 % vom Messbereichsende bezieht sich darauf)",
-   "de_of": "49f08f65"
+   "zh": "{fs} {unit}（判据 ±{ana_tol} % 满量程按它算）",
+   "en": "{fs} {unit} (the ±{ana_tol} % of full scale limit is taken from it)",
+   "en_of": "c8890113",
+   "de": "{fs} {unit} (die Grenze ±{ana_tol} % vom Messbereichsende bezieht sich darauf)",
+   "de_of": "c8890113"
   },
   "rng.cal": {
    "zh": "校准值",
@@ -10678,25 +10678,25 @@
    "de_of": "3f336578"
   },
   "ana.cal_hint_ai": {
-   "zh": "人工：点这一块的「开始」读数，把信号源调到某个点，点这一行的「记录该点」，取接着来的 8 帧读数平均当实测值，记过的行标绿。≥ 3 个点后点「拟合」。误差超过满量程的 ±1 % 标 ❌，只作参考，不影响拟合和保存。",
-   "en": "By hand: press 'Start' on this block, set the source to a point and press 'Record this point' on its row; the next 8 readings are averaged as the measured value and the row turns green. With ≥ 3 points press 'Fit'. An error beyond ±1 % of full scale is marked ❌ for reference only: fitting and saving are not held back.",
-   "en_of": "ea08998c",
-   "de": "Von Hand: in diesem Block „Start“ drücken, die Quelle auf einen Punkt stellen und in seiner Zeile „Diesen Punkt aufnehmen“ drücken; die nächsten 8 Messwerte werden gemittelt, die Zeile wird grün. Bei ≥ 3 Punkten „Anpassen“ drücken. Ein Fehler über ±1 % vom Endwert wird nur als Richtwert mit ❌ markiert: Anpassen und Speichern bleiben möglich.",
-   "de_of": "ea08998c"
+   "zh": "人工：点这一块的「开始」读数，把信号源调到某个点，点这一行的「记录该点」，取接着来的 8 帧读数平均当实测值，记过的行标绿。≥ 3 个点后点「拟合」。误差超过满量程的 ±{ana_tol} % 标 ❌，只作参考，不影响拟合和保存。",
+   "en": "By hand: press 'Start' on this block, set the source to a point and press 'Record this point' on its row; the next 8 readings are averaged as the measured value and the row turns green. With ≥ 3 points press 'Fit'. An error beyond ±{ana_tol} % of full scale is marked ❌ for reference only: fitting and saving are not held back.",
+   "en_of": "4a3385c8",
+   "de": "Von Hand: in diesem Block „Start“ drücken, die Quelle auf einen Punkt stellen und in seiner Zeile „Diesen Punkt aufnehmen“ drücken; die nächsten 8 Messwerte werden gemittelt, die Zeile wird grün. Bei ≥ 3 Punkten „Anpassen“ drücken. Ein Fehler über ±{ana_tol} % vom Endwert wird nur als Richtwert mit ❌ markiert: Anpassen und Speichern bleiben möglich.",
+   "de_of": "4a3385c8"
   },
   "ana.cal_hint_ao": {
-   "zh": "人工：点这一行的「输出该点」，板子按标称输出这个点，按钮变色；再点一次取消、回 0。每路同一时间一个点，AO1、AO2 可以同时输出；改了点的值，离开输入框后输出跟着变。把表上读到的填进实测值，≥ 3 个点后点「拟合」。误差超过满量程的 ±1 % 标 ❌，只作参考，不影响拟合和保存。",
-   "en": "By hand: press 'Output this point' on a row and the board outputs it; the button changes colour, and pressing it again cancels, back to 0. One point per channel at a time, AO1 and AO2 can both be on; change a point's value and the output follows once you leave the box. Type the meter's reading as the measured value; with ≥ 3 points press 'Fit'. An error beyond ±1 % of full scale is marked ❌ for reference only: fitting and saving are not held back.",
-   "en_of": "9ad8a6a5",
-   "de": "Von Hand: In einer Zeile „Diesen Punkt ausgeben“ drücken, die Platine gibt ihn aus; die Schaltfläche wechselt die Farbe, erneutes Drücken bricht ab, zurück auf 0. Je Kanal ein Punkt zur Zeit, AO1 und AO2 können gleichzeitig ausgeben; wird der Wert eines Punkts geändert, folgt der Ausgang beim Verlassen des Felds. Den Messgerätewert als Messwert eintragen; ab ≥ 3 Punkten „Anpassen“ drücken. Ein Fehler über ±1 % vom Endwert wird nur als Richtwert mit ❌ markiert: Anpassen und Speichern bleiben möglich.",
-   "de_of": "9ad8a6a5"
+   "zh": "人工：点这一行的「输出该点」，板子按标称输出这个点，按钮变色；再点一次取消、回 0。每路同一时间一个点，AO1、AO2 可以同时输出；改了点的值，离开输入框后输出跟着变。把表上读到的填进实测值，≥ 3 个点后点「拟合」。误差超过满量程的 ±{ana_tol} % 标 ❌，只作参考，不影响拟合和保存。",
+   "en": "By hand: press 'Output this point' on a row and the board outputs it; the button changes colour, and pressing it again cancels, back to 0. One point per channel at a time, AO1 and AO2 can both be on; change a point's value and the output follows once you leave the box. Type the meter's reading as the measured value; with ≥ 3 points press 'Fit'. An error beyond ±{ana_tol} % of full scale is marked ❌ for reference only: fitting and saving are not held back.",
+   "en_of": "26a916d4",
+   "de": "Von Hand: In einer Zeile „Diesen Punkt ausgeben“ drücken, die Platine gibt ihn aus; die Schaltfläche wechselt die Farbe, erneutes Drücken bricht ab, zurück auf 0. Je Kanal ein Punkt zur Zeit, AO1 und AO2 können gleichzeitig ausgeben; wird der Wert eines Punkts geändert, folgt der Ausgang beim Verlassen des Felds. Den Messgerätewert als Messwert eintragen; ab ≥ 3 Punkten „Anpassen“ drücken. Ein Fehler über ±{ana_tol} % vom Endwert wird nur als Richtwert mit ❌ markiert: Anpassen und Speichern bleiben möglich.",
+   "de_of": "26a916d4"
   },
   "ana.meas_hint_ai": {
-   "zh": "点这一块的「开始」才读，开始时读板上 k、b。两路都测：用万用表量 AI 端子上的实际值，填进来，随时可改，误差和对错当场算（每路 ±1 % 满量程）；点「停止」或离开这一页时两路记结果。",
-   "en": "Reads only after 'Start' on this block, which also reads the board's k, b. Both channels are tested: measure the actual value at the AI terminal with a meter and type it in; it can change any time, the error and the verdict follow at once (±1 % of full scale). 'Stop' or leaving this page keeps both channels' results.",
-   "en_of": "46038743",
-   "de": "Liest erst nach „Start“ in diesem Block, das auch k, b der Platine liest. Beide Kanäle werden geprüft: den Istwert an der AI-Klemme mit einem Messgerät messen und eintragen; jederzeit änderbar, Abweichung und Urteil folgen sofort (±1 % vom Endwert). „Stopp“ oder Verlassen der Seite hält die Ergebnisse beider Kanäle fest.",
-   "de_of": "46038743"
+   "zh": "点这一块的「开始」才读，开始时读板上 k、b。两路都测：用万用表量 AI 端子上的实际值，填进来，随时可改，误差和对错当场算（每路 ±{ana_tol} % 满量程）；点「停止」或离开这一页时两路记结果。",
+   "en": "Reads only after 'Start' on this block, which also reads the board's k, b. Both channels are tested: measure the actual value at the AI terminal with a meter and type it in; it can change any time, the error and the verdict follow at once (±{ana_tol} % of full scale). 'Stop' or leaving this page keeps both channels' results.",
+   "en_of": "e14e382e",
+   "de": "Liest erst nach „Start“ in diesem Block, das auch k, b der Platine liest. Beide Kanäle werden geprüft: den Istwert an der AI-Klemme mit einem Messgerät messen und eintragen; jederzeit änderbar, Abweichung und Urteil folgen sofort (±{ana_tol} % vom Endwert). „Stopp“ oder Verlassen der Seite hält die Ergebnisse beider Kanäle fest.",
+   "de_of": "e14e382e"
   },
   "ana.meas_hint_ao": {
    "zh": "两路都填目标值，点「开始」：读板上 k、b，板子按 k、b 输出各自的目标值，输出中改目标值当场重出。用表量端子，把读数填进实际值，随时可改，误差和对错当场算。点「停止」或离开这一页时两路回 0、记结果。",

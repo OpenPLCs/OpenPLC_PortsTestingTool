@@ -2,7 +2,7 @@ package testcase
 
 // AI read / AO output items on the item runner (src/ptlib/analog.go):
 // each point is asked through the question box, converted with the board's
-// own k, b from pt.cal and judged by the plan step's ±1 % FS
+// own k, b from pt.cal and judged by the plan step's analog accuracy (port spec table)
 // (PORTTOOL-FLOW.md C.3.2 "读数 / 输出项").
 //
 // Bench: scripted fake boards; frames are pushed by the test. What a meter or
@@ -27,6 +27,7 @@ import (
 	"PortTool/src/ptproto"
 	"PortTool/src/ptreport"
 	"PortTool/src/ptseq"
+	"PortTool/src/ptspec"
 )
 
 const analogPlanJSON = `{"schema":1,"name":"analog","limit_version":"t","steps":[
@@ -145,16 +146,18 @@ func TestAIReadIsJudgedWithTheBoardsFormula(t *testing.T) {
 	}
 	shown := cal.K*nominal + cal.B
 
+	// Half the accuracy off passes, three times it fails (FS 10000 mV: 1 % = 100 mV).
+	tol := analogTol(t)
 	b, _ := walkBoard(t, 26000)
-	p := &typed{vals: []string{fmt.Sprint(shown + 50), fmt.Sprint(shown - 150), fmt.Sprint(shown)}}
+	p := &typed{vals: []string{fmt.Sprint(shown + tol/2*100), fmt.Sprint(shown - tol*3*100), fmt.Sprint(shown)}}
 	e := analogEngine(t, b, src, p, catalogueItem(t, "ain.read1"))
 	res, st := runOne(t, e, ptlib.Pick{ID: "ain.read1", On: true, Peer: ptitems.PeerHuman, Points: []float64{4000, 5000, 6000}})
 	if res.Outcome != ptreport.OutcomeFail || st.Analog == nil || len(st.Analog.Rows) != 3 {
 		t.Fatalf("outcome %s, analog %+v", res.Outcome, st.Analog)
 	}
 	rows := st.Analog.Rows
-	if !*rows[0].Pass || *rows[1].Pass || !*rows[2].Pass || math.Abs(*rows[0].Dev+0.5) > 0.01 || math.Abs(*rows[1].Dev-1.5) > 0.01 {
-		t.Fatalf("points not judged at ±1 %% FS through the board's formula: %+v %+v %+v", rows[0], rows[1], rows[2])
+	if !*rows[0].Pass || *rows[1].Pass || !*rows[2].Pass || math.Abs(*rows[0].Dev+tol/2) > 0.01 || math.Abs(*rows[1].Dev-tol*3) > 0.01 {
+		t.Fatalf("points not judged at ±%g %% FS through the board's formula: %+v %+v %+v", tol, rows[0], rows[1], rows[2])
 	}
 	if len(p.qs) != 3 || p.qs[0].Walk != "ai" || p.qs[1].Point != 2 || p.qs[1].Set != 5000 || p.qs[0].Unit != "mV" {
 		t.Fatalf("each point is asked through the question box: %+v", p.qs)
@@ -175,12 +178,14 @@ func TestAOOutputDrivesTheCorrectedNominal(t *testing.T) {
 	src := func(string) (ptlib.AnalogCal, error) {
 		return ptlib.AnalogCal{K: 1, B: 0.1, Unit: "mA", Lo: 0, FS: 20, Range: calstore.RangeAO020}, nil
 	}
+	// Half the accuracy off each way (FS 20 mA: 1 % = 0.2 mA).
+	d := analogTol(t) / 2 * 0.2
 	b, fake := walkBoard(t, 0)
-	p := &typed{vals: []string{"5.05", "15.05", "17.9"}}
+	p := &typed{vals: []string{fmt.Sprint(5 + d), fmt.Sprint(15 + d), fmt.Sprint(18 - d)}}
 	e := analogEngine(t, b, src, p, catalogueItem(t, "aout.out1"))
 	res, st := runOne(t, e, ptlib.Pick{ID: "aout.out1", On: true, Peer: ptitems.PeerHuman})
 	if res.Outcome != ptreport.OutcomePass {
-		t.Fatalf("AO1 within ±1 %% FS must pass: %s %+v", res.Outcome, st.Analog)
+		t.Fatalf("AO1 within the analog accuracy must pass: %s %+v", res.Outcome, st.Analog)
 	}
 	if got := []float64{st.Analog.Rows[0].Set, st.Analog.Rows[1].Set, st.Analog.Rows[2].Set}; got[0] != 5 || got[1] != 15 || got[2] != 18 {
 		t.Fatalf("no points given: the AO default is 5 / 15 / 18 mA, got %v", got)
@@ -432,4 +437,14 @@ func TestAOLoadHoldsItsCurrentForTheDurationThenIsReadOnce(t *testing.T) {
 	if o := rep.Steps[0].Outcome; o != ptreport.OutcomePass {
 		t.Fatalf("aout.load held for the duration: %s %+v", o, rep.Steps[0])
 	}
+}
+
+// analogTol is the analog accuracy, % FS, from the port spec table.
+func analogTol(t *testing.T) float64 {
+	t.Helper()
+	v, err := strconv.ParseFloat(ptspec.AnalogTolPct(), 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
 }

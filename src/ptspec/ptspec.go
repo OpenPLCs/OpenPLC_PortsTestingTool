@@ -184,6 +184,21 @@ func Limit(key string) string {
 	panic("ptspec: " + key + " has no single number")
 }
 
+// analogKeys are the analog accuracy specs; one number for all of them
+// (TestOneAnalogAccuracy), because the panel's wording quotes one.
+var analogKeys = []string{"ain.read1.value", "ain.read2.value", "aout.out1.value", "aout.out2.value"}
+
+// AnalogTolPct is the analog accuracy, % of full scale, as text: the bound of
+// ain.read1.value. The page quotes it in its wording and marks the
+// calibration table against it.
+func AnalogTolPct() string {
+	s, ok := Get(analogKeys[0])
+	if !ok || s.Max == nil {
+		panic("ptspec: " + analogKeys[0] + " has no bound")
+	}
+	return strconv.FormatFloat(*s.Max, 'f', -1, 64)
+}
+
 // Resolve fills a check that names a spec with the spec's comparison. A key
 // the table does not have is refused, and so is a check that names a spec but
 // writes a different number of its own: either way the check would not be

@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"PortTool/src/ptrate"
+	"PortTool/src/ptspec"
 )
 
 // The panel's own preferences, beside the executable in porttool_settings.json.
@@ -114,6 +115,10 @@ func servePage(w http.ResponseWriter, name string) {
 	ti, _ := json.Marshal(isTestInstance)
 	addrs, _ := json.Marshal(panelAddrList)
 	rates, _ := json.Marshal(ptrate.FieldBytesPerSec)
+	// The analog accuracy the page's wording and the calibration table quote,
+	// from the port spec table (decision 255): {ana_tol} in the dictionary.
+	anaTol := ptspec.AnalogTolPct()
+	words = bytes.ReplaceAll(words, []byte("{ana_tol}"), []byte(anaTol))
 	page = bytes.Replace(page, []byte(`<html lang="zh-CN">`), []byte(`<html lang="`+langs[st.Lang]+`">`), 1)
 	page = bytes.Replace(page, []byte("/*STRINGS*/{}"), words, 1)
 	page = bytes.Replace(page, []byte(`/*LANG*/"zh"`), lang, 1)
@@ -124,6 +129,7 @@ func servePage(w http.ResponseWriter, name string) {
 	page = bytes.Replace(page, []byte("/*ADDRS*/[]"), addrs, 1)
 	// What unit each stored rate field holds, for the page's one rate wording (decision 253).
 	page = bytes.Replace(page, []byte("/*RATES*/{}"), rates, 1)
+	page = bytes.Replace(page, []byte("/*ANATOL*/0"), []byte(anaTol), 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(page)

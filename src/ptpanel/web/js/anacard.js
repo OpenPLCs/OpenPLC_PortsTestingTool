@@ -177,12 +177,12 @@ function AnaCalChan({ it, info }) {
     let meas = null;
     if (!ao && typeof r.raw === "number") { meas = anaNominal(r.raw, c); }
     if (ao) { const t = Number(anaTyped[key]); if (anaTyped[key] !== undefined && anaTyped[key] !== "" && isFinite(t)) { meas = t; } }
-    // Reference only: marked against ±1 % FS, never blocks 暂存.
+    // Reference only: marked against the analog accuracy (ANA_TOL_PCT, the port spec table), never blocks 暂存.
     const errOk = v !== null && meas !== null ? Math.abs((meas - v) / c.fs * 100) <= CAL_REF_TOL_PCT : null;
     // Error before correction, for the summary's left side.
     if (v !== null && meas !== null) { const bp = Math.abs((meas - v) / c.fs * 100); if (beforeMax === null || bp > beforeMax) { beforeMax = bp; } }
     // Error after correction: the residual the fit left (decision 211); empty
-    // before a fit. Shown as % of full scale, against the same ±1 % reference.
+    // before a fit. Shown as % of full scale, against the same reference.
     const resid = res && res.resByRow ? res.resByRow[i] : undefined;
     const afterPct = resid === undefined || resid === null ? null : resid / c.fs * 100;
     const afterOk = afterPct === null ? null : Math.abs(afterPct) <= CAL_REF_TOL_PCT;
@@ -229,7 +229,7 @@ function AnaCalChan({ it, info }) {
 }
 
 // The calibration table's per-point reference, AI and AO alike.
-const CAL_REF_TOL_PCT = 1;
+const CAL_REF_TOL_PCT = ANA_TOL_PCT;
 
 function anaErrText(got, want, fs) {
   return anaPctText((got - want) / fs * 100);

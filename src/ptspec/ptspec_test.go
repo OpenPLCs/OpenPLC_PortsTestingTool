@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -195,6 +196,44 @@ func TestNoBoardCheckLiterals(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// TestOneAnalogAccuracy: AI1, AI2, AO1 and AO2 share one accuracy, symmetric,
+// and the AI card's default tolerance is the same number: the panel quotes
+// one (AnalogTolPct), so the table must not carry two.
+func TestOneAnalogAccuracy(t *testing.T) {
+	want := AnalogTolPct()
+	for _, k := range analogKeys {
+		s, _ := Get(k)
+		if s.Min == nil || s.Max == nil || *s.Min != -*s.Max || strconv.FormatFloat(*s.Max, 'f', -1, 64) != want {
+			t.Errorf("%s is not ±%s %% FS like %s", k, want, analogKeys[0])
+		}
+	}
+	if got := Limit("ain.expect.tol_pct"); got != want {
+		t.Errorf("ain.expect.tol_pct is %s, the analog accuracy %s", got, want)
+	}
+}
+
+// TestPageQuotesNoTolerance: the panel's wording and scripts quote a
+// tolerance only through the table ({ana_tol}, ANA_TOL_PCT); a "±1 %" typed
+// into a sentence stays behind when the table changes (it did, 2026-12-14).
+func TestPageQuotesNoTolerance(t *testing.T) {
+	root := repoRoot(t)
+	b, err := os.ReadFile(filepath.Join(root, "src", "ptpanel", "web", "strings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range regexp.MustCompile(`"[^"\n]*±\s*\d[^"\n]*"`).FindAllString(string(b), -1) {
+		t.Errorf("strings.json quotes a tolerance: %.80s; use {ana_tol} or a placeholder filled from the spec table", m)
+	}
+	js, _ := filepath.Glob(filepath.Join(root, "src", "ptpanel", "web", "js", "*.js"))
+	re := regexp.MustCompile(`(?m)^\s*(const|let|var)\s+[A-Z_]*TOL[A-Z_]*\s*=\s*[\d.]+`)
+	for _, f := range js {
+		b, _ := os.ReadFile(f)
+		for _, m := range re.FindAllString(string(b), -1) {
+			t.Errorf("%s: %s; take the number from the page's spec values", filepath.Base(f), strings.TrimSpace(m))
+		}
+	}
 }
 
 func TestResolve(t *testing.T) {
