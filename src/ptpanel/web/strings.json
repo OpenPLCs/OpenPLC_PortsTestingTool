@@ -2011,6 +2011,13 @@
    "de": "Hinweis: {r}",
    "de_of": "75a8edea"
   },
+  "line.reason.not_run": {
+   "zh": "{item}没有测：{why}。在配置里取消勾选这一项，再重新开始。",
+   "en": "{item} was not tested: {why}. Untick it in the configuration and start again.",
+   "en_of": "02b85ad0",
+   "de": "{item} wurde nicht geprüft: {why}. In der Konfiguration abwählen und neu starten.",
+   "de_of": "02b85ad0"
+  },
   "line.detail.ship_ok": {
    "zh": "五步全过，可以出厂",
    "en": "All five steps passed: ready to ship",
@@ -5818,6 +5825,13 @@
    "en_of": "d89397ce",
    "de": "Dieser Anschluss hat während des Laufs keinen bewertbaren Datensatz gesendet.",
    "de_of": "d89397ce"
+  },
+  "lib.reason.no_port": {
+   "zh": "板子上没有这个端口（用户级测试时是 demo 没报这个端口）",
+   "en": "the board does not have this port (in the user-level test: the demo does not report it)",
+   "en_of": "58683f3a",
+   "de": "die Platine hat diesen Anschluss nicht (im Anwendertest: die Demo meldet ihn nicht)",
+   "de_of": "58683f3a"
   },
   "ana.loading": {
    "zh": "正在读这块板的档位和校准值…",

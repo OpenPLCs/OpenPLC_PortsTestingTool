@@ -183,11 +183,21 @@ function SideCards() {
     </div>
   </div>`;
 }
+// A step's reason. A ticked item that could not run (Go's NotRunHint,
+// ptpanel/notrun.go) is said in words, in red, with what to do (user 2026-12-14).
+const NOT_RUN = /^([a-z0-9_.]+): ([a-z_]+): untick it and run again$/;
+function StepReason(r) {
+  const m = NOT_RUN.exec(r);
+  if (!m) { return html`<div class="hint">${T("line.detail.reason", { r })}</div>`; }
+  const rk = "lib.reason." + m[2];
+  const why = STRINGS[rk] ? T(rk, { why: "" }) : m[2];
+  return html`<div class="hint notrun">${T("line.reason.not_run", { item: itemName(m[1]), why })}</div>`;
+}
 async function showRecord(uid, file) {
   const j = await api("/api/line/record?uid=" + encodeURIComponent(uid) + "&file=" + encodeURIComponent(file));
   const rec = j.record || {};
   modal([html`<div class="mhd"><h2>${tail8(uid) + " · " + stepName((rec.steps || [{}])[0].id)}</h2><button class="x" onClick=${closeModal}>✕</button></div>`,
-    (rec.steps || []).map(st => [st.reason ? html`<div class="hint">${T("line.detail.reason", { r: st.reason })}</div>` : null,
+    (rec.steps || []).map(st => [st.reason ? StepReason(st.reason) : null,
       (st.items || []).length ? html`<${ItemTable} rows=${st.items}/>` : null])]);
 }
 
@@ -279,7 +289,7 @@ function StepPage({ t, i }) {
   const f = (t.records || {})[s], rec = f && boardRec[s + f];
   if (rec) {
     for (const st of rec.steps || []) {
-      if (st.reason) { out.push(html`<div class="hint">${T("line.detail.reason", { r: st.reason })}</div>`); }
+      if (st.reason) { out.push(StepReason(st.reason)); }
       if ((st.items || []).length) { out.push(html`<${ItemTable} rows=${st.items}/>`); }
     }
   } else if (i !== 3) { out.push(html`<div class="sub emptynote">—${Help(T("line.detail.none"))}</div>`); }

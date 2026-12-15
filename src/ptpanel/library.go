@@ -302,6 +302,7 @@ var (
 		ptlib.ReasonNotLinked: "lib.reason.not_linked", ptlib.ReasonNoBreak: "lib.reason.no_break",
 		ptlib.ReasonNoRecovery: "lib.reason.no_recovery", ptlib.ReasonBoardReset: "lib.reason.board_reset",
 		ptlib.ReasonNoKNXPeer: "lib.reason.knx_no_peer", ptlib.ReasonKNXExtShort: "lib.reason.knx_ext_short",
+		ReasonNoPort: "lib.reason.no_port",
 	}
 	// recoverCable is what a recover item asks the person to pull (decision 150).
 	recoverCable = map[string]string{
@@ -1005,19 +1006,8 @@ func (s *Server) runItems(ctx context.Context, picks []ItemPick, timed bool) ptr
 			a.SetExtra("item", st.ID) // the full test flattens attempts; T3-27 pairs readings by item
 			res.Attempts = append(res.Attempts, a)
 		}
-		// A multi-channel item has no result of its own: its channels count (decision 129).
-		o := st.Outcome
-		if len(st.Channels) > 0 {
-			o = ptlib.Worst(st.Channels)
-		}
-		switch {
-		case o == ptreport.OutcomePass, o == ptlib.Recorded, o == ptreport.OutcomeSkipped:
-		case o == ptreport.OutcomeStopped && ctx.Err() != nil:
-		default:
-			if res.Outcome.IsPass() {
-				res.Outcome, res.Reason = o, fmt.Sprintf("%s: %s", st.ID, st.Reason)
-			}
-		}
 	}
+	// Every ticked item ran and passed; one that could not run is named (notrun.go).
+	res.Outcome, res.Reason = itemsOutcome(rep.Steps, ctx.Err() != nil)
 	return res
 }

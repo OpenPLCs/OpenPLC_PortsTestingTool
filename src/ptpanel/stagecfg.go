@@ -799,6 +799,11 @@ func (s *Server) configStep(st ptitems.Stage) ptstages.Func {
 			s.caps = c
 			s.mu.Unlock()
 		}
+		// A ticked item on a port this board does not report is named, not dropped (notrun.go).
+		if miss := c.missingPorts(st, caps, f.RefUnused); len(miss) > 0 {
+			return ptreport.StepResult{Outcome: ptreport.OutcomeError,
+				Reason: miss[0] + ": " + ReasonNoPort + ": " + NotRunHint}
+		}
 		picks := c.picks(st, caps, f.RefUnused, s.refBoard() != nil)
 		if len(picks) == 0 {
 			return fail("the " + string(st) + " configuration picks no item this board has")
