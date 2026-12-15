@@ -86,3 +86,18 @@ func TestTickedItemOnAPortTheBoardLacks(t *testing.T) {
 		t.Errorf("CAN switched off, still missing %v", got)
 	}
 }
+
+// A step's reason names the item once, with the swept value when there is one,
+// in the shape the big screen reads (line.js NOT_RUN).
+func TestItemReasonNamesTheItemOnce(t *testing.T) {
+	for _, c := range []struct{ id, sweep, reason, want string }{
+		{"knx.ext", "", "knx.ext: knx_no_peer: " + NotRunHint, "knx.ext: knx_no_peer: " + NotRunHint},
+		{"rs232.peer", "baud=9600", "rs232.peer: miss", "rs232.peer baud=9600: miss"},
+		{"temp.read", "", "", "temp.read"},
+		{"temp.read", "", "no board connected", "temp.read: no board connected"},
+	} {
+		if got := pickReason(ItemPick{Item: ptitems.Item{ID: c.id}, Sweep: c.sweep}, c.reason); got != c.want {
+			t.Errorf("%s %s %q: %q, want %q", c.id, c.sweep, c.reason, got, c.want)
+		}
+	}
+}

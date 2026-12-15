@@ -867,11 +867,7 @@ func runConfig(ctx context.Context, run ItemRunner, picks []ItemPick, d time.Dur
 		got := run(ctx, []ItemPick{p}, false)
 		res.Attempts = append(res.Attempts, got.Attempts...)
 		if !got.Outcome.IsPass() {
-			id := p.Item.ID
-			if p.Sweep != "" {
-				id += " " + p.Sweep
-			}
-			res.Outcome, res.Reason = got.Outcome, itemReason(id, got.Reason)
+			res.Outcome, res.Reason = got.Outcome, pickReason(p, got.Reason)
 			return res
 		}
 		stepProgress(ctx, float64(i+1)/shares)
@@ -918,6 +914,18 @@ func runConfig(ctx context.Context, run ItemRunner, picks []ItemPick, d time.Dur
 		res.Reason = "timed items ended after " + time.Since(started).Round(time.Second).String() + " of " + d.String()
 	}
 	return res
+}
+
+// pickReason is a failed pick's reason with the item named once, followed by
+// the swept value when there is one: "rs232.peer baud=9600: miss". The item
+// runner already puts the item's id in front.
+func pickReason(p ItemPick, reason string) string {
+	id := p.Item.ID
+	reason = strings.TrimPrefix(reason, id+": ")
+	if p.Sweep != "" {
+		id += " " + p.Sweep
+	}
+	return itemReason(id, reason)
 }
 
 func itemReason(id, reason string) string {
