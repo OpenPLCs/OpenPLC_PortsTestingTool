@@ -1,20 +1,8 @@
 {
   "schema": 1,
-  "version": "2026-12-15-a",
+  "version": "2026-12-15-b",
   "_note": "Port spec table (decision 255): the only place a pass/fail number lives. Meaning, basis and sign-off of every key: $PROD/docs/tables/PORT-SPECS.md. Plans, card defaults and test programs reference keys and never write a number of their own.",
   "specs": [
-    {
-      "key": "fw.id.porttool",
-      "port": "fw",
-      "kind": "confirm",
-      "firmware": [
-        "fixture",
-        "user"
-      ],
-      "op": "eq",
-      "value": "0.19.1",
-      "status": "draft"
-    },
     {
       "key": "fw.id.uid",
       "port": "fw",

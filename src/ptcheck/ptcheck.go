@@ -48,7 +48,18 @@ type Check struct {
 	// when the plan is read, and the key stays so a report says which spec a
 	// reading was judged by.
 	Spec string `json:"spec,omitempty"`
+	// Expect names a comparison that is PortTool's own knowledge, not a port
+	// metric, so it is not in the spec table (decision 258). The only value is
+	// ExpectShippedFixture. A plan check writes only Field and Expect; ptplan
+	// fills the comparison when the plan is read, and the marker stays so a
+	// report says what gated the reading.
+	Expect string `json:"expect,omitempty"`
 }
+
+// ExpectShippedFixture gates a reading against the fixture version this
+// PortTool ships (src/ptship, decision 258): the identity step's porttool
+// field. ptplan resolves it to eq against ptship.FixtureVersion.
+const ExpectShippedFixture = "shipped_fixture"
 
 // Lookup returns the raw text of a field, exactly as the board wrote it, and
 // whether the field was there at all.

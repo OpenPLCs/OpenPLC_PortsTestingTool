@@ -13,7 +13,7 @@
       "checks": [
         {
           "field": "porttool",
-          "spec": "fw.id.porttool"
+          "expect": "shipped_fixture"
         },
         {
           "field": "uid",

@@ -43,7 +43,7 @@
       "checks": [
         {
           "field": "porttool",
-          "spec": "fw.id.porttool"
+          "expect": "shipped_fixture"
         },
         {
           "field": "uid",
@@ -320,7 +320,7 @@
     {
       "id": "eth-down",
       "type": "PtSession",
-      "_note": "Download, PC to board (DECISIONS.md 151, PORTTOOL-FLOW.md B.9). mode=sink: the PC pushes, the board counts; down_kbps is worked out by the executor from the board's rx_bytes over t, recorded, not judged: no rate limit, the link runs at full speed (DECISIONS.md 178). rx_bytes at least 1 is what stops a push that never ran from passing.",
+      "_note": "Download, PC to board (DECISIONS.md 151, PORTTOOL-FLOW.md B.9). mode=sink: the PC pushes, the board counts; down_kbps is worked out by the executor from the board's rx_bytes over a window: warmup_s after the count starts moving, then measure_s (ptrate.WindowKbit, the same as T4-11), judged by the port spec table's lower limit (decisions 254, 255). rx_bytes at least 1 is what stops a push that never ran from passing.",
       "port": "eth",
       "params": {
         "mode": "sink",
@@ -331,8 +331,10 @@
       "peer": {
         "tcp": "auto"
       },
-      "frames": 4,
-      "timeout_ms": 30000,
+      "frames": 16,
+      "warmup_s": 1,
+      "measure_s": 6,
+      "timeout_ms": 45000,
       "checks": [
         {
           "field": "rx_bytes",
@@ -351,7 +353,7 @@
     {
       "id": "eth-up",
       "type": "PtSession",
-      "_note": "Upload, board to PC (DECISIONS.md 151, PORTTOOL-FLOW.md B.9). mode=source: the board pushes, the PC only reads; up_kbps is worked out by the executor from the board's tx_bytes over t, recorded, not judged: no rate limit, the link runs at full speed (DECISIONS.md 178). tx_bytes at least 1 is what stops a push that never ran from passing.",
+      "_note": "Upload, board to PC (DECISIONS.md 151, PORTTOOL-FLOW.md B.9). mode=source: the board pushes, the PC only reads; up_kbps is worked out by the executor from the board's tx_bytes over a window: warmup_s after the count starts moving, then measure_s (ptrate.WindowKbit, the same as T4-11), judged by the port spec table's lower limit (decisions 254, 255). tx_bytes at least 1 is what stops a push that never ran from passing.",
       "port": "eth",
       "params": {
         "mode": "source",
@@ -362,8 +364,10 @@
       "peer": {
         "tcp": "auto"
       },
-      "frames": 4,
-      "timeout_ms": 30000,
+      "frames": 16,
+      "warmup_s": 1,
+      "measure_s": 6,
+      "timeout_ms": 45000,
       "checks": [
         {
           "field": "tx_bytes",
@@ -393,8 +397,8 @@
       "peer": {
         "tcp": "auto"
       },
-      "frames": 4,
-      "timeout_ms": 30000,
+      "frames": 16,
+      "timeout_ms": 45000,
       "checks": [
         {
           "field": "link",
@@ -454,7 +458,7 @@
       "id": "usb-down",
       "type": "PtSession",
       "execute_condition": "ALWAYS",
-      "_note": "Download, PC to board (DECISIONS.md 151, PORTTOOL-FLOW.md B.9). mode=sink: the PC pushes, the board counts; down_kbps is worked out by the executor from the board's rx_bytes over t, recorded, not judged: no rate limit, the link runs at full speed (DECISIONS.md 178). rx_bytes at least 1 is what stops a push that never ran from passing.",
+      "_note": "Download, PC to board (DECISIONS.md 151, PORTTOOL-FLOW.md B.9). mode=sink: the PC pushes, the board counts; down_kbps is worked out by the executor from the board's rx_bytes over a window: warmup_s after the count starts moving, then measure_s (ptrate.WindowKbit, the same as T4-11), judged by the port spec table's lower limit (decisions 254, 255). rx_bytes at least 1 is what stops a push that never ran from passing.",
       "port": "usb",
       "params": {
         "mode": "sink",
@@ -463,7 +467,9 @@
       "peer": {
         "usb": true
       },
-      "frames": 4,
+      "frames": 16,
+      "warmup_s": 1,
+      "measure_s": 6,
       "timeout_ms": 30000,
       "checks": [
         {
@@ -479,7 +485,7 @@
     {
       "id": "usb-up",
       "type": "PtSession",
-      "_note": "Upload, board to PC (DECISIONS.md 151, PORTTOOL-FLOW.md B.9). mode=source: the board pushes, the PC only reads; up_kbps is worked out by the executor from the board's tx_bytes over t, recorded, not judged: no rate limit, the link runs at full speed (DECISIONS.md 178). tx_bytes at least 1 is what stops a push that never ran from passing.",
+      "_note": "Upload, board to PC (DECISIONS.md 151, PORTTOOL-FLOW.md B.9). mode=source: the board pushes, the PC only reads; up_kbps is worked out by the executor from the board's tx_bytes over a window: warmup_s after the count starts moving, then measure_s (ptrate.WindowKbit, the same as T4-11), judged by the port spec table's lower limit (decisions 254, 255). tx_bytes at least 1 is what stops a push that never ran from passing.",
       "port": "usb",
       "params": {
         "mode": "source",
@@ -488,7 +494,9 @@
       "peer": {
         "usb": true
       },
-      "frames": 4,
+      "frames": 16,
+      "warmup_s": 1,
+      "measure_s": 6,
       "timeout_ms": 30000,
       "checks": [
         {
@@ -514,7 +522,7 @@
       "peer": {
         "usb": true
       },
-      "frames": 4,
+      "frames": 16,
       "timeout_ms": 30000,
       "checks": [
         {

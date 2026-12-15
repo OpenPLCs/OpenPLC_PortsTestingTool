@@ -24,6 +24,7 @@ import (
 	"PortTool/src/ptitems"
 	"PortTool/src/ptmatch"
 	"PortTool/src/ptproto"
+	"PortTool/src/ptspec"
 	"PortTool/src/ptstages"
 	"PortTool/src/serialx"
 	"PortTool/src/simboard"
@@ -177,6 +178,7 @@ func (s *Server) routes() *http.ServeMux {
 
 	mux.HandleFunc("/api/ports", s.handlePorts)
 	mux.HandleFunc("/api/state", s.handleState)
+	mux.HandleFunc("/api/specs/reset", s.handleSpecsReset)
 	mux.HandleFunc("/api/connect", s.handleConnect)
 	mux.HandleFunc("/api/disconnect", s.handleDisconnect)
 	mux.HandleFunc("/api/command", s.handleCommand)
@@ -347,6 +349,15 @@ func (s *Server) stateJSON() map[string]any {
 		st["ports"] = ports
 	}
 	// The adapters chosen last time, sent with every state.
+	// A port-specs.json an older PortTool left beside the exe still judges
+	// (never replaced silently, decision 255), but the top bar offers to put
+	// this build's initial values back (decision 258).
+	if src := ptspec.InUse(); src.Stale {
+		st["specStale"] = map[string]any{
+			"fileVersion":    src.Version,
+			"initialVersion": ptspec.InitialVersion(),
+		}
+	}
 	st["saved"] = s.Ports.Saved()
 	return st
 }
@@ -457,6 +468,25 @@ func (s *Server) unbindAllLinks() {
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, s.stateJSON())
+}
+
+// handleSpecsReset writes this build's initial pass limits back into the
+// port-specs.json beside the exe, the same as `PortTool specs --reset`
+// (decision 255). It is how the top bar's stale-file notice puts the initial
+// values back (decision 258); nothing happens on its own.
+func (s *Server) handleSpecsReset(w http.ResponseWriter, r *http.Request) {
+	path, err := ptspec.DefaultPath()
+	if err != nil {
+		writeErr(w, 500, m("go.specs.no_path"))
+		return
+	}
+	if err := ptspec.Reset(path); err != nil {
+		writeErr(w, 500, m("go.specs.reset_failed", "err", err.Error()))
+		return
+	}
+	ptitems.ApplySpecs()
+	s.say(m("go.specs.reset_done", "version", ptspec.Version()))
 	writeJSON(w, 200, s.stateJSON())
 }
 

@@ -99,8 +99,12 @@ func rateBoard(t *testing.T, mode, counter string) *ptboard.Board {
 }
 
 func rateStep(mode, counter string) ptplan.Plan {
+	// warmup_s / measure_s shrink the window so the scripted board need only
+	// emit a handful of frames; the rate is still taken over a warm-up + a
+	// window (ptrate.WindowKbit), the shared measurement T4-11 uses.
 	plan, err := ptplan.Parse([]byte(fmt.Sprintf(`{"schema":1,"name":"rates","limit_version":"t","steps":[
-  {"id":"eth-%s","type":"PtSession","port":"eth","frames":3,"timeout_ms":8000,
+  {"id":"eth-%s","type":"PtSession","port":"eth","frames":8,"timeout_ms":8000,
+   "warmup_s":0.5,"measure_s":1.5,
    "params":{"mode":"%s","port":5000,"period":500},"peer":{"tcp":"auto"},
    "checks":[{"field":"%s","op":"range","min":1}]}]}`, mode, mode, counter)))
 	if err != nil {

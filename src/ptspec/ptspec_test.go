@@ -78,6 +78,19 @@ func TestPlansWriteNoNumbers(t *testing.T) {
 					}
 				}
 				key, _ := c["spec"].(string)
+				expect, _ := c["expect"].(string)
+				// A check that is PortTool's own knowledge (the fixture version
+				// gate, decision 258) writes expect instead of a spec and still
+				// writes no number of its own; the only marker is shipped_fixture.
+				if expect != "" {
+					if key != "" {
+						t.Errorf("%s step %s: check on %v names both a spec and expect", name, s.ID, c["field"])
+					}
+					if expect != ptcheck.ExpectShippedFixture {
+						t.Errorf("%s step %s: check on %v names expect %q, which is not %q", name, s.ID, c["field"], expect, ptcheck.ExpectShippedFixture)
+					}
+					continue
+				}
 				if key == "" {
 					t.Errorf("%s step %s: check on %v names no spec", name, s.ID, c["field"])
 					continue

@@ -120,6 +120,13 @@ async function langPick(e) {
   location.reload();
 }
 
+// An older PortTool left a port-specs.json beside the exe; this build judges by
+// it until someone puts the initial values back (decision 258). Never replaced
+// on its own (decision 255).
+async function specReset() {
+  applyState(await api("/api/specs/reset", {}));
+}
+
 // Test type, versions, status, guide, the criteria plan and the language (decision 82).
 function Header() {
   const st = state;
@@ -150,6 +157,11 @@ function Header() {
     html`<a id="guidelink" target="_blank" href=${"guide/" + (LANG === "zh" ? "zh" : "en") + ".html"}>${T("html.guide")}</a>`,
     // R&D: a firmware that is not this package's is handled here (decision 225).
     typeof FwHeadAction === "function" && !EMBED ? html`<${FwHeadAction}/>` : null,
+    // The pass limits beside the exe are older than this build's (decision 258):
+    // judged by the old file, which can fail a new fixture, until put back.
+    st.specStale ? html`<span id="specstale" class="verbad" style="display:inline-flex;gap:6px;align-items:center">${
+      T("html.spec_stale", {fileVersion: st.specStale.fileVersion, initialVersion: st.specStale.initialVersion})
+      }<button id="specstalereset" onClick=${specReset}>${T("html.spec_stale_reset")}</button></span>` : null,
     html`<span class="sp"></span>`,
     // Which limits produced the verdicts on screen; in the header because it qualifies every one.
     // The plan is chosen in the test template (decision 241); here only which one judges, in a "?".

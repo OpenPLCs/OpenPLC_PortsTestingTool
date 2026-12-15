@@ -1122,6 +1122,41 @@
    "de": "Angeben, welcher serielle Port verbunden werden soll.",
    "de_of": "e62d2e91"
   },
+  "go.specs.no_path": {
+   "zh": "找不到 PortTool 自己的目录，没法恢复初始指标。",
+   "en": "Cannot find PortTool's own folder, so the initial limits cannot be restored.",
+   "en_of": "473d2ccd",
+   "de": "Der eigene Ordner von PortTool wurde nicht gefunden; die Anfangswerte können nicht wiederhergestellt werden.",
+   "de_of": "473d2ccd"
+  },
+  "go.specs.reset_failed": {
+   "zh": "写不回初始指标：{err}。",
+   "en": "Could not write the initial limits back: {err}.",
+   "en_of": "1ca1b6a8",
+   "de": "Die Anfangswerte konnten nicht zurückgeschrieben werden: {err}.",
+   "de_of": "1ca1b6a8"
+  },
+  "go.specs.reset_done": {
+   "zh": "已把初始指标（版本 {version}）写回 exe 旁边的 port-specs.json。",
+   "en": "Wrote the initial limits (version {version}) back into the port-specs.json beside the exe.",
+   "en_of": "f1af0d3c",
+   "de": "Die Anfangswerte (Version {version}) wurden in die port-specs.json neben der exe zurückgeschrieben.",
+   "de_of": "f1af0d3c"
+  },
+  "html.spec_stale": {
+   "zh": "exe 旁边的 port-specs.json 是旧版本（{fileVersion}），这个 PortTool 带的指标是 {initialVersion}。现在还按旧文件判，可能把新工装判成不合格。要换成这一版的初始指标，按右边的按钮放回去。",
+   "en": "The port-specs.json beside the exe is an older version ({fileVersion}); this PortTool's limits are {initialVersion}. It still judges by the old file, which may fail a new fixture. To switch to this build's initial limits, use the button on the right to put them back.",
+   "en_of": "85dd9976",
+   "de": "Die port-specs.json neben der exe ist eine ältere Version ({fileVersion}); die Grenzwerte dieses PortTool sind {initialVersion}. Es beurteilt noch nach der alten Datei, was eine neue Vorrichtung durchfallen lassen kann. Um auf die Anfangswerte dieses Builds zu wechseln, mit der Schaltfläche rechts zurücksetzen.",
+   "de_of": "85dd9976"
+  },
+  "html.spec_stale_reset": {
+   "zh": "放回初始指标",
+   "en": "Put the initial limits back",
+   "en_of": "f1a8db77",
+   "de": "Anfangswerte zurücksetzen",
+   "de_of": "f1a8db77"
+  },
   "go.connect.open_failed": {
    "zh": "打不开 {port}：{detail}。看看是不是别的程序占着它（串口监视器、Arduino IDE），或者适配器没插好。",
    "en": "Cannot open {port}: {detail}. Check whether another program holds it (serial monitor, Arduino IDE), or the adapter is not plugged in properly.",

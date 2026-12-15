@@ -25,6 +25,12 @@ type Source struct {
 	Path    string // the file read; "" when the initial values are in use
 	Created bool   // the file was missing and has just been written
 	Edited  bool   // the file's specs differ from the initial values
+	// Stale is set when the file's table version is older than the compiled-in
+	// initial values: an upgraded PortTool found the file a previous build left
+	// behind (decision 258). The file is NOT replaced automatically (decision
+	// 255); the panel offers to put the initial values back.
+	Stale   bool
+	Version string // the table version in use (the file's, or the initial values')
 	Hash    string // first 8 hex digits of the file's SHA-256; "" for the initial values
 	Note    string // why the initial values are in use although a file was wanted
 }
@@ -69,9 +75,22 @@ func UseFile(path string) (Source, error) {
 	}
 	use(t)
 	sum := sha256.Sum256(data)
-	source = Source{Path: path, Created: created, Edited: !sameSpecs(t, initial()), Hash: hex.EncodeToString(sum[:])[:8]}
+	init := initial()
+	source = Source{
+		Path:    path,
+		Created: created,
+		Edited:  !sameSpecs(t, init),
+		// A file just written from the initial values is never stale. The
+		// version format is YYYY-MM-DD[-x], so a plain string compare orders it.
+		Stale:   !created && t.Version < init.Version,
+		Version: t.Version,
+		Hash:    hex.EncodeToString(sum[:])[:8],
+	}
 	return source, nil
 }
+
+// InitialVersion is the compiled-in table's version, the one Reset puts back.
+func InitialVersion() string { return initial().Version }
 
 // Reset writes the initial values to path and makes them the table in use.
 func Reset(path string) error {

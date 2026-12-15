@@ -23,6 +23,7 @@ import (
 	"PortTool/src/ptecho"
 	"PortTool/src/ptplan"
 	"PortTool/src/ptproto"
+	"PortTool/src/ptrate"
 	"PortTool/src/ptreport"
 )
 
@@ -424,12 +425,15 @@ func (r *Runner) doSession(step ptplan.Step, timeout time.Duration, att *ptrepor
 	}()
 
 	want := step.FrameCount()
-	var first, last ptproto.Frame
-	// rateFrom: the last frame before the measured counter moved. A fresh
-	// board can spend most of a step waiting for DHCP and the PC's connect;
-	// timing from the step's first frame counted that wait as transfer time
-	// (0.52 MB/s reported for a link running at 4.7, 2026-12-13).
-	var rateFrom ptproto.Frame
+	var last ptproto.Frame
+	// rateSamples: one reading of the measured byte counter per frame, fed to
+	// ptrate.WindowKbit after the step so the rate is taken over a warm-up +
+	// window, not the whole step. A fresh board can spend most of a step
+	// waiting for DHCP and the PC's connect, and TCP opens its window slowly;
+	// timing from the first frame counted that as transfer time (0.52 MB/s
+	// reported for a link running at 4.7, 2026-12-13). The same measurement
+	// runs T4-11 (ethload), decision 254.
+	var rateSamples []ptrate.Sample
 	rateCounter := ""
 	switch {
 	case sink:
@@ -476,12 +480,6 @@ collect:
 				continue
 			}
 			last = ev.Frame
-			if got == 0 {
-				first = ev.Frame
-				rateFrom = ev.Frame
-			} else if rateCounter != "" && sameCounter(first, ev.Frame, rateCounter) {
-				rateFrom = ev.Frame
-			}
 			if !ev.At.Before(countFrom) {
 				got++
 			}
@@ -507,6 +505,12 @@ collect:
 				// count so the link, not this program's start-up, is judged.
 				got = 0
 				countFrom = time.Now() // the clock ev.At is read from, not r.now()
+				rateSamples = nil      // the rate window opens with the link
+			}
+			if rateCounter != "" {
+				if v, ok := frameUint(ev.Frame, rateCounter); ok {
+					rateSamples = append(rateSamples, ptrate.Sample{Tick: ev.Frame.Tick, Bytes: v})
+				}
 			}
 			if watching {
 				peers = pending.rearmDead(peers, att)
@@ -536,9 +540,9 @@ collect:
 	pushStops = nil
 	switch {
 	case sink:
-		setRate(att, RateDown, rateFrom, last, "rx_bytes")
+		setWindowRate(att, RateDown, rateSamples, step.Warmup(), step.Measure())
 	case source:
-		setRate(att, RateUp, rateFrom, last, "tx_bytes")
+		setWindowRate(att, RateUp, rateSamples, step.Warmup(), step.Measure())
 	}
 	var flooded [][2]string
 	for _, p := range peers {

@@ -26,6 +26,7 @@ import (
 	"PortTool/src/ptboard"
 	"PortTool/src/ptecho"
 	"PortTool/src/ptproto"
+	"PortTool/src/ptrate"
 	"PortTool/src/ptspec"
 	"PortTool/src/serialx"
 )
@@ -258,13 +259,15 @@ func measure(fr *frames, send func(string) error, mode string, r *rates) (float6
 		peer.StartFlood(ptecho.FloodTCP)
 	}
 
-	time.Sleep(time.Second) // warm-up: TCP opens its window
-	t0 := len(fr.snapshot())
+	startIdx := len(fr.snapshot()) // the warm-up starts here, for ptrate.WindowKbit below
+	time.Sleep(time.Second)        // warm-up: TCP opens its window
+	winIdx := len(fr.snapshot())
 	time.Sleep(time.Duration(*secs * float64(time.Second)))
-	got := fr.snapshot()[t0:]
+	all := fr.snapshot()
+	win := all[winIdx:] // window only: the Ethernet-unserviced figure
 
 	var modeMax uint64
-	for _, f := range got {
+	for _, f := range win {
 		if v, ok := field(f, "eth_wait_max_us"); ok && v > modeMax {
 			modeMax = v
 		}
@@ -283,16 +286,20 @@ func measure(fr *frames, send func(string) error, mode string, r *rates) (float6
 	if mode == "source" {
 		counter = "tx_bytes"
 	}
-	if len(got) < 2 {
-		return 0, fmt.Errorf("mode=%s: fewer than two frames in %.0f s", mode, *secs)
+	// Rate over warm-up + window by the one shared measurement
+	// (ptrate.WindowKbit), so T4-11 and the plan steps read the same rate on a
+	// link (decision 254). It drops the slow start inside the warm-up itself.
+	samples := make([]ptrate.Sample, 0, len(all)-startIdx)
+	for _, f := range all[startIdx:] {
+		if v, ok := field(f, counter); ok {
+			samples = append(samples, ptrate.Sample{Tick: f.Tick, Bytes: v})
+		}
 	}
-	a, ok1 := field(got[0], counter)
-	z, ok2 := field(got[len(got)-1], counter)
-	ms := float64(got[len(got)-1].Tick - got[0].Tick)
-	if !ok1 || !ok2 || ms <= 0 || z < a {
-		return 0, nil
+	kbps, ok := ptrate.WindowKbit(samples, time.Second, time.Duration(*secs*float64(time.Second)))
+	if !ok {
+		return 0, fmt.Errorf("mode=%s: not enough frames in %.0f s to measure", mode, *secs)
 	}
-	return float64(z-a) / ms * 1000 / mib, nil
+	return float64(kbps) * 1000 / 8 / mib, nil
 }
 
 // specMB is a kbit/s spec in MB/s (1 MB = 1048576 B), the unit this program

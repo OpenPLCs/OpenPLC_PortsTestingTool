@@ -12,10 +12,12 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 
 	"PortTool/src/calarea"
 	"PortTool/src/ptcheck"
 	"PortTool/src/ptproto"
+	"PortTool/src/ptship"
 	"PortTool/src/ptspec"
 )
 
@@ -160,6 +162,16 @@ type Step struct {
 	Frames int    `json:"frames,omitempty"`
 	Peer   *Peer  `json:"peer,omitempty"`
 
+	// WarmupS / MeasureS window a rate-judged transfer session (eth / usb
+	// sink / source): the executor drops the first WarmupS seconds after the
+	// byte counter starts moving - DHCP, the PC's connect and TCP's slow start
+	// - and takes the rate over the next MeasureS seconds (decision 254,
+	// ptrate.WindowKbit). They live in the step, not in code, so the window a
+	// plan measures over sits next to its frames and timeout and matches what
+	// T4-11 (ethload) uses. Zero means the ptseq default (1 s / 6 s).
+	WarmupS  float64 `json:"warmup_s,omitempty"`
+	MeasureS float64 `json:"measure_s,omitempty"`
+
 	// PtRun.
 	Target string `json:"target,omitempty"`
 
@@ -221,6 +233,29 @@ func (s Step) FrameCount() int {
 		return 1
 	}
 	return s.Frames
+}
+
+// Default warm-up and measurement window of a rate-judged transfer session,
+// the values T4-11 (ethload) uses (decision 254).
+const (
+	DefaultWarmup  = 1 * time.Second
+	DefaultMeasure = 6 * time.Second
+)
+
+// Warmup is how long after the byte counter starts moving the rate window
+// opens; Measure is how long it stays open. Both default to the T4-11 values.
+func (s Step) Warmup() time.Duration {
+	if s.WarmupS <= 0 {
+		return DefaultWarmup
+	}
+	return time.Duration(s.WarmupS * float64(time.Second))
+}
+
+func (s Step) Measure() time.Duration {
+	if s.MeasureS <= 0 {
+		return DefaultMeasure
+	}
+	return time.Duration(s.MeasureS * float64(time.Second))
 }
 
 // Attempts is 1 plus the retries.
@@ -384,6 +419,13 @@ func (p *Plan) resolveSpecs() error {
 	for i := range p.Steps {
 		for j := range p.Steps[i].Checks {
 			c := &p.Steps[i].Checks[j]
+			if c.Expect != "" {
+				if err := resolveExpect(c); err != nil {
+					return fmt.Errorf("step %q: %w", p.Steps[i].ID, err)
+				}
+				used = true
+				continue
+			}
 			if c.Spec == "" {
 				continue
 			}
@@ -396,6 +438,37 @@ func (p *Plan) resolveSpecs() error {
 	if used && p.LimitVersion != "" {
 		p.LimitVersion += " / specs " + ptspec.Label()
 	}
+	return nil
+}
+
+// resolveExpect fills a check whose comparison is PortTool's own knowledge
+// rather than the port spec table (decision 258). The only marker is
+// ExpectShippedFixture: the board's reported fixture version must equal the
+// fixture this PortTool ships (ptship.FixtureVersion), so an upgraded PortTool
+// gates against its own fixture and never a stale port-specs.json. A check
+// that names an expect marker and also writes a comparison of its own is
+// refused, the same as the spec-key rule, so the gate's number stays in one
+// place. A check already carrying exactly the resolved comparison (a resolved
+// plan written back out and read again) is accepted, like ptspec.Resolve.
+func resolveExpect(c *ptcheck.Check) error {
+	if c.Spec != "" {
+		return fmt.Errorf("check on %q names both a spec and expect %q; it is one or the other", c.Field, c.Expect)
+	}
+	var op ptcheck.Op
+	var value string
+	switch c.Expect {
+	case ptcheck.ExpectShippedFixture:
+		op, value = ptcheck.OpEq, ptship.FixtureVersion
+	default:
+		return fmt.Errorf("check on %q names expect %q, which PortTool does not know", c.Field, c.Expect)
+	}
+	writes := c.Op != "" || c.Min != nil || c.Max != nil || c.Value != "" || c.Unit != ""
+	resolved := c.Op == op && c.Value == value && c.Min == nil && c.Max == nil && c.Unit == ""
+	if writes && !resolved {
+		return fmt.Errorf("check on %q names expect %q and also writes a different op/value/min/max/unit; it takes them from PortTool", c.Field, c.Expect)
+	}
+	c.Op = op
+	c.Value = value
 	return nil
 }
 
@@ -460,6 +533,9 @@ func (p Plan) Validate() error {
 			if neg.v < 0 {
 				return fmt.Errorf("%s has a negative %s", where, neg.name)
 			}
+		}
+		if s.WarmupS < 0 || s.MeasureS < 0 {
+			return fmt.Errorf("%s has a negative warmup_s or measure_s", where)
 		}
 
 		if err := s.validateType(where); err != nil {

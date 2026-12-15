@@ -6,6 +6,7 @@ package ptseq
 
 import (
 	"strconv"
+	"time"
 
 	"PortTool/src/ptrate"
 	"PortTool/src/ptcheck"
@@ -43,24 +44,17 @@ func WithRates(look ptcheck.Lookup, att *ptreport.Attempt) ptcheck.Lookup {
 	}
 }
 
-// setRate is kbit/s of a byte counter between two frames, from the board's
-// own counts: what the PC wrote into its buffers is more than what arrived.
-func setRate(att *ptreport.Attempt, name string, first, last ptproto.Frame, counter string) {
-	b0, ok0 := frameUint(first, counter)
-	b1, ok1 := frameUint(last, counter)
-	// t= is parsed into Tick, not Fields; uint32 subtraction survives the wrap.
-	dt := uint64(last.Tick - first.Tick)
-	if !ok0 || !ok1 || dt == 0 || b1 < b0 {
-		return
+// setWindowRate records a session's transfer rate (down_kbps / up_kbps) from
+// the board's own byte counts over a measured window: ptrate.WindowKbit drops
+// the warm-up after the counter starts moving - DHCP, the PC's connect, TCP's
+// slow start - and takes the rate over the next window. The same function
+// measures T4-11 (ethload), so a plan step and T4-11 never read a different
+// rate on the same link (decision 254). The rate is from the board's counts,
+// not the PC's: what the PC wrote into its buffers is more than what arrived.
+func setWindowRate(att *ptreport.Attempt, name string, samples []ptrate.Sample, warmup, window time.Duration) {
+	if kbps, ok := ptrate.WindowKbit(samples, warmup, window); ok {
+		att.SetExtra(name, strconv.FormatUint(kbps, 10))
 	}
-	att.SetExtra(name, strconv.FormatUint(ptrate.Kbit(b1-b0, dt), 10))
-}
-
-// sameCounter: b still carries a's value of counter, so nothing has moved yet.
-func sameCounter(a, b ptproto.Frame, counter string) bool {
-	x, ok1 := frameUint(a, counter)
-	y, ok2 := frameUint(b, counter)
-	return ok1 && ok2 && x == y
 }
 
 // setSweepRates is MB/s of the sweep's writes and reads: patterns x words x 4

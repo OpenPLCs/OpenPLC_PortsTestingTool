@@ -118,9 +118,12 @@ func planVersions(plans []string, fwVer string) error {
 		}
 		for _, st := range plan.Steps {
 			for _, c := range st.Checks {
+				// The porttool gate is expect:"shipped_fixture", filled from
+				// src/ptship (decision 258); this re-checks the resolved value
+				// against the image being packed.
 				if c.Field == "porttool" && c.Op == ptcheck.OpEq && c.Value != fwVer {
-					return fmt.Errorf("%s: step %q expects fixture firmware %s, but the fixture being packed is %s.\n"+
-						"  Set the step's porttool value to %s, then pack again.", p, st.ID, c.Value, fwVer, fwVer)
+					return fmt.Errorf("%s: step %q gates fixture firmware %s, but the fixture being packed is %s.\n"+
+						"  Set FixtureVersion in src/ptship/ptship.go to %s, rebuild PortTool, then pack again.", p, st.ID, c.Value, fwVer, fwVer)
 				}
 			}
 		}
@@ -320,6 +323,13 @@ func deliver(open, internal bool) error {
 	if !sameSet(tVer, fwVer) {
 		return fmt.Errorf("PortTool %s and the fixture firmware %s differ in the first two numbers, so they are not one set.\n"+
 			"  Make the version in src/cmd/porttool/main.go and PORTTOOL_VERSION in porttool.c agree there, rebuild, pack again.", tVer, fwVer)
+	}
+	// The identity step gates a board's reported fixture version against the
+	// FixtureVersion compiled into PortTool (decision 258, src/ptship). It is an
+	// eq check, so it must equal the fixture image we are packing exactly.
+	if sv := shipFixtureVersion(); sv != fwVer {
+		return fmt.Errorf("src/ptship FixtureVersion is %s but the fixture image being packed is %s.\n"+
+			"  Set FixtureVersion in src/ptship/ptship.go to %s, rebuild PortTool, pack again.", sv, fwVer, fwVer)
 	}
 	if err := planVersions(plans, fwVer); err != nil {
 		return err

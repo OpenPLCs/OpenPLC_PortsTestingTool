@@ -171,6 +171,20 @@ func toolVersion() string {
 	return "unknown"
 }
 
+var shipFixtureRe = regexp.MustCompile(`const FixtureVersion = "([^"]+)"`)
+
+// shipFixtureVersion is the FixtureVersion constant in src/ptship: the fixture
+// version compiled into PortTool, the gate the identity step judges by
+// (decision 258). deliver checks it equals the built image's VERSION exactly,
+// so an eq gate never judges against a version PortTool does not actually ship.
+func shipFixtureVersion() string {
+	b, _ := os.ReadFile(filepath.Join(repo, "src", "ptship", "ptship.go"))
+	if m := shipFixtureRe.FindSubmatch(b); m != nil {
+		return string(m[1])
+	}
+	return "unknown"
+}
+
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {

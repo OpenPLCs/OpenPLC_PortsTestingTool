@@ -85,6 +85,44 @@ func TestAnEditedFileIsUsedAndMarked(t *testing.T) {
 	}
 }
 
+// TestAnOlderFileIsMarkedStale: an upgraded PortTool finds a port-specs.json a
+// previous build left behind, with an older table version. It is still used
+// (no silent replacement, decision 255), but marked stale so the panel can
+// offer to put the initial values back (decision 258).
+func TestAnOlderFileIsMarkedStale(t *testing.T) {
+	restoreInitial(t)
+	path := filepath.Join(t.TempDir(), FileName)
+	// Write a file whose table version is older than the compiled-in one.
+	var tb Table
+	_ = json.Unmarshal(Initial(), &tb)
+	tb.Version = "2000-01-01-a"
+	out, _ := json.MarshalIndent(tb, "", "  ")
+	if err := os.WriteFile(path, out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src, err := UseFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !src.Stale {
+		t.Fatalf("an older file (%s < %s) is not marked stale: %+v", tb.Version, InitialVersion(), src)
+	}
+	if src.Version != "2000-01-01-a" {
+		t.Fatalf("Source.Version = %q", src.Version)
+	}
+	// The initial values are still only put back on request.
+	if Version() != "2000-01-01-a" {
+		t.Fatalf("the stale file was replaced silently: in use %q", Version())
+	}
+	// A freshly written or an up-to-date file is not stale.
+	if err := Reset(path); err != nil {
+		t.Fatal(err)
+	}
+	if InUse().Stale {
+		t.Fatalf("an up-to-date file is marked stale: %+v", InUse())
+	}
+}
+
 func TestABrokenFileIsRefusedAndResetMends(t *testing.T) {
 	restoreInitial(t)
 	path := filepath.Join(t.TempDir(), FileName)
