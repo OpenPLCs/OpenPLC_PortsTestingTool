@@ -512,13 +512,21 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 				r := rowOf(CANBoard, "rx", t)
 				r.Raw, r.CRC, r.Rep = raw, get(f, "crc"), rep
 				received(CANBoard, t, r)
+			case "knx.sum":
+				// mode=frames sends its frame-layer counters on their own line:
+				// together with the bit-engine statistics on !knx they overran
+				// PORTTOOL_REPLY_MAX (fixture TODO #137). Disjoint fields, so the
+				// two lines simply both land in Board.
+				b := &v.Board
+				num := func(k string) int { n, _ := strconv.Atoi(get(f, k)); return n }
+				b.Tx, b.Rx = num("tx_frames"), num("rx_frames")
+				b.CRCRaw, b.CRCInv, b.CRCBad = num("crc_raw"), num("crc_inv"), num("crc_bad")
+				b.Acks, b.AckOther, b.Partial = num("acks"), num("ack_other"), num("partial")
 			case "knx":
 				b := &v.Board
 				b.Bus = get(f, "bus")
 				num := func(k string) int { n, _ := strconv.Atoi(get(f, k)); return n }
-				b.VCC, b.Tx, b.Rx = num("vcc"), num("tx_frames"), num("rx_frames")
-				b.CRCRaw, b.CRCInv, b.CRCBad = num("crc_raw"), num("crc_inv"), num("crc_bad")
-				b.Acks, b.AckOther, b.Partial = num("acks"), num("ack_other"), num("partial")
+				b.VCC = num("vcc")
 				b.BadChars, b.Pulses, b.Dropped = num("bad"), num("pulses"), num("dropped")
 				b.WAvg, b.DAvg = num("w_avg"), num("d_avg")
 				b.Quiet = num("quiet_ms")

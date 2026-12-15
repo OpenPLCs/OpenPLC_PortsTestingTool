@@ -72,6 +72,7 @@ func SimLink() []string {
 	l := []string{"-pthread", "-static"}
 	if runtime.GOOS == "windows" {
 		l = append(l, "-lws2_32") // the eth bridge's sockets
+		l = append(l, "-lwinmm")  // timeBeginPeriod: 1 ms Sleep for the eth rates
 	}
 	return l
 }

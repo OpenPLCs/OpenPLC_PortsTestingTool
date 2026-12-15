@@ -15,6 +15,7 @@
 #include <OpenPLC_SD.h>
 #include <Sd2Card.h>
 #include <OpenPLC_SDRAM.h>
+#include <OpenPLC_KNX.h>
 
 #include "lwip/tcp.h"
 #include "lwip/netif.h"
@@ -98,6 +99,17 @@ void fx_dout_init(void)
 void fx_dout_set(int ch, int on)
 {
     digitalWrite(dout_pins[ch - 1], on ? HIGH : LOW);
+}
+
+/* PWM through the board package: res-bit resolution and freq Hz are one shared
+ * setting for all eight outputs (analogWriteResolution / analogWriteFrequency),
+ * duty a raw count 0..2^res-1. Outputs pair on shared timers, so driving one
+ * turns its partner off (OpenPLC_Ports examples/DO_PWM). */
+void fx_dout_pwm(int ch, uint32_t res, uint32_t freq, uint32_t duty)
+{
+    analogWriteFrequency(freq);
+    analogWriteResolution((int)res);
+    analogWrite(dout_pins[ch - 1], duty);
 }
 
 void fx_relay_init(void)
@@ -642,4 +654,68 @@ volatile uint32_t *fx_sdram(void)
         mem = (volatile uint32_t *)SDRAM.allocUninitialized(OpenPLC_SDRAM_Class::CAPACITY);
     }
     return mem;
+}
+
+/* ---- KNX: the TP bus through OpenPLC_KNX, outside the ETS stack ---------- */
+
+/* Frames seen on the bus wait here between KNX.loop() and fx_knx_poll(). */
+#define FX_KNX_RING 8U
+static uint8_t  knx_ring[FX_KNX_RING][24];
+static uint8_t  knx_ring_len[FX_KNX_RING];
+static volatile uint8_t knx_head, knx_tail;
+static bool knx_up;
+
+static void fx_knx_on_frame(const KnxBusFrame &f)
+{
+    uint8_t next = (uint8_t)((knx_head + 1U) % FX_KNX_RING);
+    uint16_t n = f.rawLen;
+
+    if (next == knx_tail) {
+        return;   /* full: keep the ones already queued */
+    }
+    if (n > sizeof(knx_ring[0])) {
+        n = (uint16_t)sizeof(knx_ring[0]);
+    }
+    memcpy(knx_ring[knx_head], f.raw, n);
+    knx_ring_len[knx_head] = (uint8_t)n;
+    knx_head = next;
+}
+
+void fx_knx_begin(void)
+{
+    knx_head = knx_tail = 0;
+    if (!knx_up) {
+        KNX.setup(OPENPLC_KNX_ORDER_NUMBER);
+        KNX.onBusFrame(fx_knx_on_frame);
+        KNX.start();
+        knx_up = true;
+    }
+}
+
+void fx_knx_end(void)
+{
+    KNX.onBusFrame(nullptr);   /* stop reporting; the stack idles PB14 low itself */
+}
+
+int fx_knx_send(uint16_t ga, uint8_t val, const uint8_t *data, uint8_t ndata)
+{
+    return ndata ? (KNX.sendGroupWrite(ga, data, ndata) ? 1 : 0)
+                 : (KNX.sendGroupWrite(ga, val) ? 1 : 0);
+}
+
+uint8_t fx_knx_poll(uint8_t *out, uint8_t cap)
+{
+    uint8_t n;
+
+    KNX.loop();                /* pump the stack: fills the ring from the bus */
+    if (knx_tail == knx_head) {
+        return 0;
+    }
+    n = knx_ring_len[knx_tail];
+    if (n > cap) {
+        n = cap;
+    }
+    memcpy(out, knx_ring[knx_tail], n);
+    knx_tail = (uint8_t)((knx_tail + 1U) % FX_KNX_RING);
+    return n;
 }

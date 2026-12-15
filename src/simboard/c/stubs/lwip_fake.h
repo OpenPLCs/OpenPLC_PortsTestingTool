@@ -87,7 +87,10 @@ struct netif {
 
 extern struct netif *netif_default;
 
-#define netif_ip4_addr(nif)   (&(nif)->ip_addr)
+#define netif_ip4_addr(nif)    (&(nif)->ip_addr)
+#define netif_ip4_netmask(nif) (&(nif)->netmask)
+#define netif_ip4_gw(nif)      (&(nif)->gw)
+#define ip4_addr_isany_val(a)  ((a).addr == 0u)
 #define netif_is_link_up(nif) ((nif)->link_up)
 
 void netif_set_addr(struct netif *netif, const ip4_addr_t *ip,

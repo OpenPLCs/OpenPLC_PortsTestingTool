@@ -232,6 +232,7 @@ extern int test_rtc_init_count;
 
 void MX_RTC_Init(void);
 HAL_StatusTypeDef HAL_RTC_GetTime(RTC_HandleTypeDef *h, RTC_TimeTypeDef *t, uint32_t fmt);
+HAL_StatusTypeDef HAL_RTC_WaitForSynchro(RTC_HandleTypeDef *h);
 HAL_StatusTypeDef HAL_RTC_GetDate(RTC_HandleTypeDef *h, RTC_DateTypeDef *d, uint32_t fmt);
 
 /* ---- FDCAN: only the mode names the CAN session uses (port_can.c is

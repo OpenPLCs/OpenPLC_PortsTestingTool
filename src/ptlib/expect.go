@@ -16,6 +16,7 @@ import (
 	"PortTool/src/ptplan"
 	"PortTool/src/ptproto"
 	"PortTool/src/ptreport"
+	"PortTool/src/ptspec"
 )
 
 const (
@@ -152,7 +153,8 @@ func dinExpectJudge(sel, high []int) frameJudge {
 func (e *Engine) ainJudge(j *job) (judge frameJudge, chs string, o ptreport.Outcome, reason, detail string) {
 	tol, err := strconv.ParseFloat(strings.TrimSpace(j.params[ptitems.ParamTol]), 64)
 	if err != nil || tol < 0 {
-		tol = 1 // the catalogue's default
+		// The card's default comes from the port spec table; so does the fallback (decision 255).
+		tol, _ = strconv.ParseFloat(ptspec.Limit("ain.expect.tol_pct"), 64)
 	}
 	if e.Analog == nil {
 		return nil, "", ptreport.OutcomeError, ReasonNotCalibrated, "no calibration source"

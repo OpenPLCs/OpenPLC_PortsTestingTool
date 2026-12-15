@@ -1201,6 +1201,21 @@ int main(void)
            (unsigned long)huart4.Instance->ICR,
            (int)huart4.RxState, (unsigned long)huart4.ErrorCode);
 
+    /* ---- the widest frame the board sends: knx mode=frames --------------
+     *
+     * mode=frames carries the bit-engine statistics and the frame-layer
+     * counters, the latter on their own !knx.sum line. Drive a few periods so
+     * the transcript's PORTTOOL_REPLY_MAX check (line discipline) covers it;
+     * mode=listen earlier never emits the frame-layer counters, which is how
+     * the old over-length !knx line (TODO #137) slipped past this test. Placed
+     * last so advancing the fake clock does not shift every other frame's t=. */
+    run("pt.stop all");
+    run("pt.start knx mode=frames period=50");
+    advance(60);
+    advance(60);
+    advance(60);
+    run("pt.stop knx");
+
     /* ---- and the receive path end to end ------------------------------
      *
      * Feeds "pt.id\r" one byte at a time through the real ISR and then drains

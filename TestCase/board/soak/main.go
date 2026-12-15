@@ -27,11 +27,12 @@ import (
 )
 
 var (
-	port    = flag.String("port", "", "the board's control port (RS232), e.g. COM12")
-	sn      = flag.String("stlink", "", "ST-Link serial number; empty takes the only one plugged in")
-	minutes = flag.Float64("minutes", 30, "how long the board must stay up")
-	every   = flag.Int("every", 60, "seconds between pt.id checks")
-	elf     = flag.String("elf", "", "fixture image the board runs; default Output/fixture/OpenPLC_BootLoader.elf")
+	port     = flag.String("port", "", "the board's control port (RS232), e.g. COM12")
+	sn       = flag.String("stlink", "", "ST-Link serial number; empty takes the only one plugged in")
+	minutes  = flag.Float64("minutes", 30, "how long the board must stay up")
+	every    = flag.Int("every", 60, "seconds between pt.id checks")
+	rtcEvery = flag.Int("rtc-every", 10, "check the RTC is still moving every N pt.id rounds (0 disables)")
+	elf      = flag.String("elf", "", "fixture image the board runs; default Output/fixture/OpenPLC_BootLoader.elf")
 )
 
 // Cortex-M7 system control block and the STM32H7 debug ID register.
@@ -136,6 +137,16 @@ func run() int {
 		}
 		checks++
 		fmt.Printf("%s  up (%d)\n", time.Now().Format("15:04:05"), checks)
+		if *rtcEvery > 0 && checks%*rtcEvery == 0 {
+			if msg, ok := rtcStuck(b); !ok {
+				fmt.Printf("FAIL  RTC stuck after %d checks: %s (TODO #122)\n", checks, msg)
+				fmt.Println(">>> ACTION: the running clock stopped advancing in the firmware's")
+				fmt.Println(">>>         reading. Capture it before resetting: over SWD read RTC_TR")
+				fmt.Println(">>>         (0x58004000) a few times -- if it changes while rtc.read")
+				fmt.Println(">>>         stays put, the calendar shadow was frozen.")
+				return 1
+			}
+		}
 	}
 	fmt.Printf("PASS  up for %.0f min, %d checks, no fault report\n", *minutes, checks)
 	return 0
@@ -148,6 +159,71 @@ func inFault(line string, open bool) bool {
 		return true
 	}
 	return open && (strings.Contains(line, " = 0x") || strings.Contains(line, "Fault:") || strings.HasPrefix(strings.TrimSpace(line), "("))
+}
+
+// rtcStuck reads rtc.read twice ~1.5 s apart and reports whether the clock is
+// moving. It returns ok=false, with a human-readable message, when two good
+// reads 1.5 s apart report the same time (the stuck-clock bug, TODO #122) or
+// when the board stops answering rtc.read. ok=true means the clock advanced or
+// the result was inconclusive (an unparseable reply is not held against the
+// board here; pt.id already guards liveness).
+func rtcStuck(b *ptboard.Board) (string, bool) {
+	first, ok1 := rtcRead(b)
+	time.Sleep(1500 * time.Millisecond)
+	second, ok2 := rtcRead(b)
+	if !ok1 || !ok2 {
+		return "rtc.read stopped answering", false
+	}
+	moved, parsed := rtcMoved(first, second)
+	if parsed && !moved {
+		return fmt.Sprintf("rtc.read is %q 1.5 s apart", first), false
+	}
+	return "", true
+}
+
+// rtcRead sends one pt.run rtc.read and returns the reply line that carries the
+// calendar (the "... time=HH:MM:SS" line), and whether it was found.
+func rtcRead(b *ptboard.Board) (string, bool) {
+	lines, err := b.Send("pt.run rtc.read", ptboard.ExpectOne, 3*time.Second)
+	if err != nil {
+		return "", false
+	}
+	for _, l := range lines {
+		if _, ok := rtcStamp(l); ok {
+			return l, true
+		}
+	}
+	return "", false
+}
+
+var (
+	rtcTimeRe = regexp.MustCompile(`\btime=(\d{2}:\d{2}:\d{2})`)
+	rtcDateRe = regexp.MustCompile(`\bdate=(\d{2}-\d{2}-\d{2})`)
+)
+
+// rtcStamp pulls a "date=.. time=.." stamp out of one rtc.read reply line; ok
+// is false when the line has no time= field (so it is not a calendar line).
+func rtcStamp(line string) (string, bool) {
+	m := rtcTimeRe.FindStringSubmatch(line)
+	if m == nil {
+		return "", false
+	}
+	stamp := m[1]
+	if dm := rtcDateRe.FindStringSubmatch(line); dm != nil {
+		stamp = dm[1] + " " + stamp
+	}
+	return stamp, true
+}
+
+// rtcMoved reports whether two rtc.read replies, taken ~1.5 s apart, show the
+// clock advancing. ok (parsed) is false when either reply has no stamp.
+func rtcMoved(first, second string) (moved, parsed bool) {
+	a, okA := rtcStamp(first)
+	c, okC := rtcStamp(second)
+	if !okA || !okC {
+		return false, false
+	}
+	return a != c, true
 }
 
 // ask is one pt.id check: the fixture version, and whether the board answered.

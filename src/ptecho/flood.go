@@ -118,6 +118,22 @@ func (p *Peer) StartFlood(opt FloodOptions) {
 	go f.send(p)
 }
 
+// drainMax bounds how long a stopping flood waits for packets in flight.
+const drainMax = 10 * time.Second
+
+// drainWindow is how long a stopping flood waits for what is in flight: drain,
+// or three of the slowest round trips seen if that is longer, at most
+// drainMax. drain 0 (stop now) stays 0.
+func drainWindow(drain time.Duration, rttMaxUS uint64) time.Duration {
+	if drain <= 0 {
+		return 0
+	}
+	if w := 3 * time.Duration(rttMaxUS) * time.Microsecond; w > drain {
+		drain = w
+	}
+	return min(drain, drainMax)
+}
+
 // StopFlood stops sending, waits up to drain for what is still in flight,
 // and returns the result. ok is false when no flood was running.
 func (p *Peer) StopFlood(drain time.Duration) (FloodStats, bool) {
@@ -126,7 +142,10 @@ func (p *Peer) StopFlood(drain time.Duration) (FloodStats, bool) {
 		return FloodStats{}, false
 	}
 	f.halt()
-	deadline := time.Now().Add(drain)
+	f.mu.Lock()
+	rttMax := f.rttMax
+	f.mu.Unlock()
+	deadline := time.Now().Add(drainWindow(drain, rttMax))
 	for time.Now().Before(deadline) {
 		f.mu.Lock()
 		back := f.expected >= f.sent

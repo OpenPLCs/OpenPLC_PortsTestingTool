@@ -55,6 +55,7 @@ static const char *sim_version(void)
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <timeapi.h>   /* timeBeginPeriod: 1 ms Sleep granularity (links -lwinmm) */
 #include <io.h>
 #include <fcntl.h>
 typedef SOCKET sock_t;
@@ -254,6 +255,12 @@ static sock_t   br_listen = SOCK_NONE;
 static sock_t   br_client = SOCK_NONE;
 static uint16_t br_port;
 
+/* A client on the eth bridge means a transfer is live: the superloop then
+ * spins at the clock's finest step instead of the idle nap, so throughput and
+ * round-trip are not pinned to the 5 ms (really ~15.6 ms on Windows) pass rate
+ * the idle board is happy with. */
+static int eth_transfer_active(void) { return br_client != SOCK_NONE; }
+
 static void bridge_write(const void *data, u16_t len)
 {
     const char *p = (const char *)data;
@@ -297,7 +304,9 @@ static void bridge_close(void)
 
 static void bridge_eth(void)
 {
-    char buf[1024];
+    /* Drained in big reads: the download (mode=sink) rate is this much per
+     * superloop pass, so a small buffer here caps it regardless of pass rate. */
+    char buf[16384];
 
     if (!test_eth_listening) {
         bridge_close();
@@ -345,7 +354,7 @@ static void bridge_eth(void)
         bridge_drop_client();
         return;
     }
-    for (int i = 0; i < 16 && !cut_on[CUT_ETH]; i++) {
+    for (int i = 0; i < 64 && !cut_on[CUT_ETH]; i++) {
         int n = recv(br_client, buf, sizeof(buf), 0);
         if (n > 0) {
             test_eth_feed_bytes(buf, (uint16_t)n);
@@ -822,6 +831,9 @@ int main(int argc, char **argv)
         WSADATA wsa;
         (void)WSAStartup(MAKEWORD(2, 2), &wsa);
     }
+    /* Ask the scheduler for a 1 ms timer: without it Sleep(1) is ~15.6 ms, which
+     * pins every eth rate to ~64 passes/s. */
+    timeBeginPeriod(1);
 #endif
 
     sim_started = wall_ms();
@@ -884,11 +896,16 @@ int main(int argc, char **argv)
             /* The panel closed the pipe. */
             break;
         }
-        /* No nap while quadrature edges are queued: one edge per pass. */
+        /* No nap while quadrature edges are queued (one edge per pass) or while
+         * an eth transfer is live (the pass rate is then the throughput ceiling,
+         * so run flat out); otherwise an idle board naps so it costs no core. */
         if (sim_quad_pending == 0u) {
-            nap_ms(5);
+            nap_ms(eth_transfer_active() ? 0u : 5u);
         }
     }
 
+#ifdef _WIN32
+    timeEndPeriod(1);
+#endif
     return 0;
 }

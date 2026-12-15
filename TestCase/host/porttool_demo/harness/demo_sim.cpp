@@ -82,6 +82,7 @@ void fx_din_init(void) {}
 uint8_t fx_din_read(void) { return 0xFFU; }
 void fx_dout_init(void) {}
 void fx_dout_set(int, int) {}
+void fx_dout_pwm(int, uint32_t, uint32_t, uint32_t) {}  /* no pin to drive here */
 void fx_relay_init(void) {}
 void fx_relay_set(int, int) {}
 
@@ -334,6 +335,46 @@ volatile uint32_t *fx_sdram(void)
 {
     static uint32_t *mem = (uint32_t *)malloc(0x04000000U);
     return mem;
+}
+
+/* ---- KNX: a played bus that echoes each GroupValueWrite back -------------- */
+
+static std::deque<std::vector<uint8_t>> knx_rx;
+
+void fx_knx_begin(void) { knx_rx.clear(); }
+void fx_knx_end(void) { knx_rx.clear(); }
+
+int fx_knx_send(uint16_t ga, uint8_t val, const uint8_t *data, uint8_t ndata)
+{
+    std::vector<uint8_t> f;
+    uint8_t len = ndata ? ndata : 1U;
+
+    f.push_back(0xBCU);                       /* control */
+    f.push_back(0xFFU); f.push_back(0xFAU);   /* src 15.15.250 */
+    f.push_back((uint8_t)(ga >> 8)); f.push_back((uint8_t)ga);
+    f.push_back((uint8_t)(0xE0U | (len & 0x0FU)));  /* bit7 set = group address */
+    f.push_back(0x00U);                        /* TPCI */
+    if (ndata == 0U) {
+        f.push_back((uint8_t)(0x80U | (val & 0x3FU)));   /* GroupValueWrite + value */
+    } else {
+        f.push_back(0x80U);
+        for (uint8_t i = 0; i < ndata; i++) { f.push_back(data[i]); }
+    }
+    uint8_t chk = 0;
+    for (uint8_t b : f) { chk ^= b; }
+    f.push_back((uint8_t)~chk);
+    knx_rx.push_back(f);                       /* the bus returns it */
+    return 1;
+}
+
+uint8_t fx_knx_poll(uint8_t *out, uint8_t cap)
+{
+    if (knx_rx.empty()) { return 0; }
+    std::vector<uint8_t> &f = knx_rx.front();
+    uint8_t n = (uint8_t)(f.size() < cap ? f.size() : cap);
+    for (uint8_t i = 0; i < n; i++) { out[i] = f[i]; }
+    knx_rx.pop_front();
+    return n;
 }
 
 /* ---- the command channel -------------------------------------------------- */

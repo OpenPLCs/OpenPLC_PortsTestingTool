@@ -24,7 +24,21 @@ import (
 	"PortTool/src/ptitems"
 	"PortTool/src/ptplan"
 	"PortTool/src/ptproto"
+	"PortTool/src/ptseq"
 )
+
+// computedField is true for a plan field the PC executor works out rather than
+// the board reporting it (src/ptseq RateFields: eth / usb down_kbps and up_kbps,
+// sdram write_mbps and read_mbps). Read from ptseq so this never drifts from a
+// hard-coded copy.
+func computedField(f string) bool {
+	for _, k := range ptseq.RateFields {
+		if k == f {
+			return true
+		}
+	}
+	return false
+}
 
 const lineMax = 192 // PORTTOOL_REPLY_MAX: every line the board sends
 
@@ -56,6 +70,14 @@ var demoMissing = map[string][]string{
 	"dout":  {"tick"},
 	"rs485": {"overrun"},
 }
+
+// noFrameParity: ports whose periodic frame is not compared field by field
+// against the fixture firmware. knx is diagnostic-only (decision 9) and its
+// mode=frames frame carries the fixture's bit-engine statistics, which the
+// demo's board-package KNX path cannot know; that fixture frame also runs past
+// PORTTOOL_REPLY_MAX. The demo's knx is exercised instead by the knx.ext item
+// in TestDemoRunsEveryFullTestItem (PORTTOOL-FLOW.md A.9).
+var noFrameParity = map[string]bool{"knx": true}
 
 // How each pt.run target the demo has is asked, and the reply fields it lacks
 // (PORTTOOL-FLOW.md "A.9").
@@ -486,6 +508,9 @@ func TestDemoSpeaksTheFixtureProtocol(t *testing.T) {
 		if want, ok := demoKind[p.Name]; ok && p.Kind == want {
 			continue
 		}
+		if noFrameParity[p.Name] {
+			continue
+		}
 		if p.Kind != ptproto.KindSession {
 			t.Errorf("demo port %s is kind=%s; only %v may differ", p.Name, p.Kind, demoKind)
 			continue
@@ -686,6 +711,12 @@ func TestDemoRunsEveryFullTestItem(t *testing.T) {
 				for _, ck := range s.Checks {
 					f, _, _ := strings.Cut(ck.Field, "[")
 					if strings.HasPrefix(f, "_") || strings.HasPrefix(f, "peer_") || got[f] {
+						continue
+					}
+					// Rates the executor derives (down_kbps, up_kbps, write_mbps,
+					// read_mbps) are added by ptseq after the run, not reported by
+					// the board (decision 255).
+					if computedField(f) {
 						continue
 					}
 					if c.name == "demo" && ck.IfPresent {

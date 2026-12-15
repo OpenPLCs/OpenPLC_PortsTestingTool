@@ -19,10 +19,12 @@
 #include <OpenPLC_Net_Autostart.h>
 #include <OpenPLC_SD.h>
 #include <OpenPLC_SDRAM.h>
+#include <OpenPLC_KNX.h>
 
 #include "fixture_proto.h"
 
 OPENPLC_APP_VERSION(1, 0, 0);   // keep in step with FX_DEMO_VERSION
+OPENPLC_KNX_ROLE(TP_DEVICE);     // the knx port exchanges TP telegrams (fixture_board.cpp)
 OPENPLC_SYSTEM_LOG(OFF);         // USB port 1 is a port under test here, not a log
 
 void setup() {

@@ -69,3 +69,26 @@ func TestExpectItemsNeedTheirSetValues(t *testing.T) {
 		t.Fatal("high takes DI numbers 1..8")
 	}
 }
+
+// A cleared or unreadable tolerance falls back to the port spec table's
+// ain.expect.tol_pct (decision 255), not a number of its own.
+func TestAinExpectToleranceFallsBackToTheTable(t *testing.T) {
+	e := &Engine{Analog: func(ch string) (AnalogCal, error) {
+		return AnalogCal{K: 1, B: 0, Unit: "mA", FS: 20, Nominal: func(raw float64) float64 { return raw / 1000 }}, nil
+	}}
+	e.states = map[string]*State{"ain.expect": {}}
+	for _, tol := range []string{"", "x", "-1"} {
+		j := &job{item: ptitems.Item{ID: "ain.expect"}, params: map[string]string{ptitems.ParamIn2: "10", ptitems.ParamTol: tol}}
+		judge, _, o, _, d := e.ainJudge(j)
+		if o != "" {
+			t.Fatalf("tol %q: outcome %q %s", tol, o, d)
+		}
+		// The table's 0.5 % of 20 mA is 0.1 mA: 10.08 passes, 10.15 does not.
+		if _, ok, _ := judge(frame("ok=1 ch2=10080/100")); !ok {
+			t.Errorf("tol %q: 10.08 mA failed the table's 0.1 mA", tol)
+		}
+		if _, ok, _ := judge(frame("ok=1 ch2=10150/100")); ok {
+			t.Errorf("tol %q: 10.15 mA passed; the fallback is wider than the table's 0.5 %%", tol)
+		}
+	}
+}

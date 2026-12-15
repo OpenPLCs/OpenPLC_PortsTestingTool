@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2026-12-14-c",
+  "version": "2026-12-15-a",
   "_note": "Port spec table (decision 255): the only place a pass/fail number lives. Meaning, basis and sign-off of every key: $PROD/docs/tables/PORT-SPECS.md. Plans, card defaults and test programs reference keys and never write a number of their own.",
   "specs": [
     {
@@ -12,7 +12,7 @@
         "user"
       ],
       "op": "eq",
-      "value": "0.19.0",
+      "value": "0.19.1",
       "status": "draft"
     },
     {
@@ -32,8 +32,7 @@
       "port": "reset",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "ne",
       "value": "IWDG",
@@ -44,8 +43,7 @@
       "port": "reset",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "ne",
       "value": "WWDG",
@@ -813,8 +811,7 @@
       "port": "led",
       "kind": "confirm",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "PE2",
@@ -825,8 +822,7 @@
       "port": "led",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "6",
@@ -888,8 +884,7 @@
       "port": "dout",
       "kind": "confirm",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "blink",
@@ -900,8 +895,7 @@
       "port": "dout",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "min": 5,
@@ -1349,8 +1343,7 @@
       "port": "rs485",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "1",
@@ -1361,8 +1354,7 @@
       "port": "rs485",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1373,8 +1365,7 @@
       "port": "rs485",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "1",
@@ -1419,8 +1410,7 @@
       "port": "can",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "count_zero",
       "status": "draft"
@@ -1430,8 +1420,7 @@
       "port": "can",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "min": 4,
@@ -1442,8 +1431,7 @@
       "port": "can",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1454,8 +1442,7 @@
       "port": "can",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1562,8 +1549,7 @@
       "port": "knx",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "ok",
@@ -1574,8 +1560,7 @@
       "port": "knx",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "1",
@@ -1586,8 +1571,7 @@
       "port": "knx",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "min": 1,
@@ -1598,8 +1582,7 @@
       "port": "knx",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1610,8 +1593,7 @@
       "port": "eth",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "max": 10000,
@@ -1623,8 +1605,7 @@
       "port": "eth",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1635,8 +1616,7 @@
       "port": "usb",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "max": 10000,
@@ -1648,8 +1628,7 @@
       "port": "usb",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1660,8 +1639,7 @@
       "port": "rs232",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "max": 10000,
@@ -1673,8 +1651,7 @@
       "port": "rs232",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1685,8 +1662,7 @@
       "port": "rs485",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "max": 10000,
@@ -1698,8 +1674,7 @@
       "port": "rs485",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1710,8 +1685,7 @@
       "port": "can",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "max": 10000,
@@ -1723,8 +1697,7 @@
       "port": "can",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1759,8 +1732,7 @@
       "port": "knx",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "max": 10000,
@@ -1772,8 +1744,7 @@
       "port": "knx",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "0",
@@ -1796,8 +1767,7 @@
       "port": "led",
       "kind": "confirm",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "eq",
       "value": "PE2",
@@ -1808,8 +1778,7 @@
       "port": "led",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "min": 1,
@@ -1833,8 +1802,7 @@
       "port": "rtc",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "max": 5,
@@ -1846,8 +1814,7 @@
       "port": "rtc",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "max": 2000,
@@ -1859,8 +1826,7 @@
       "port": "dout",
       "kind": "metric",
       "firmware": [
-        "fixture",
-        "user"
+        "fixture"
       ],
       "op": "range",
       "max": 1.0,

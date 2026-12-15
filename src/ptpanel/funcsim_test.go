@@ -3,20 +3,20 @@ package ptpanel
 // Step ① end to end on the simulated board (user 2026-12-14): the KNX exchange
 // ticked without a KNX interface does not pass and says to untick it; unticked,
 // the step runs, RS232 on every baud the board states and the network
-// transfer by DHCP and then on the address DHCP gave, set as fixed.
+// transfer by DHCP and then on the address DHCP gave, set as fixed, judged by
+// the port spec table as shipped (the simulated board runs at line rate since
+// its superloop stopped napping 15.6 ms during a transfer).
 
 import (
 	"context"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
 	"PortTool/src/ptitems"
 	"PortTool/src/ptreport"
-	"PortTool/src/ptspec"
 	"PortTool/src/ptstages"
 )
 
@@ -26,25 +26,6 @@ func TestFunctionalStepOnTheSimulatedBoard(t *testing.T) {
 	plans, _ := filepath.Abs("../plans")
 	PlanDir = plans
 	t.Cleanup(func() { PlanDir = "" })
-
-	// The simulated board's network runs at a few Mbit/s, not a real board's
-	// 100: the rate limits are lowered here, the run is what is tested.
-	slow := regexp.MustCompile(`("key": "eth\.(down|up|mirror)\.rate_min",[^}]*"min": )\d+`).
-		ReplaceAll(ptspec.Initial(), []byte("${1}1"))
-	useSpecs := func(b []byte) {
-		p := filepath.Join(t.TempDir(), "port-specs.json")
-		if err := os.WriteFile(p, b, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := ptspec.UseFile(p); err != nil {
-			t.Fatal(err)
-		}
-	}
-	useSpecs(slow)
-	t.Cleanup(func() { useSpecs(ptspec.Initial()) })
-	if ptspec.Limit("eth.down.rate_min") != "1" {
-		t.Fatalf("eth.down.rate_min not lowered: %s", ptspec.Limit("eth.down.rate_min"))
-	}
 
 	s := New()
 	srv := httptest.NewServer(s.Handler())

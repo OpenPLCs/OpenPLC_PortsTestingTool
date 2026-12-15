@@ -27,9 +27,13 @@ size_t   fx_cal_area(uint8_t *out, size_t len);
 void    fx_din_init(void);
 uint8_t fx_din_read(void);
 
-/* Digital outputs DO1..DO8, fully on or off. */
+/* Digital outputs DO1..DO8. fx_dout_set() drives a level; fx_dout_pwm() drives
+ * a PWM duty (raw count 0..2^res-1) at a shared res-bit resolution and freq Hz,
+ * through the board package's analogWrite() / analogWriteResolution() /
+ * analogWriteFrequency(). */
 void fx_dout_init(void);
 void fx_dout_set(int ch, int on);
+void fx_dout_pwm(int ch, uint32_t res, uint32_t freq, uint32_t duty);
 
 /* Relays RY1..RY6. */
 void fx_relay_init(void);
@@ -108,5 +112,17 @@ int fx_sd_close(void);
 
 /* The whole 64 MiB SDRAM, or NULL when it did not come up. */
 volatile uint32_t *fx_sdram(void);
+
+/* KNX on the TP bus, through the board package's OpenPLC_KNX API. The demo
+ * offers mode=frames only: send GroupValueWrite telegrams and report the ones
+ * seen on the bus. fx_knx_begin() sets up and starts the stack; fx_knx_poll()
+ * pumps it and pops one received raw frame into out (cap bytes), returning its
+ * length or 0 when none waits; fx_knx_send() sends one GroupValueWrite from the
+ * board's own address (the small 0..63 value when ndata is 0, else ndata data
+ * octets) and returns 1 when it was queued. */
+void    fx_knx_begin(void);
+void    fx_knx_end(void);
+int     fx_knx_send(uint16_t ga, uint8_t val, const uint8_t *data, uint8_t ndata);
+uint8_t fx_knx_poll(uint8_t *out, uint8_t cap);
 
 #endif /* FIXTURE_HW_H_ */

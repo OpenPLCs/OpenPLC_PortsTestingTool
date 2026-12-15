@@ -478,21 +478,33 @@ static void din_limits(char *out, size_t len)
              (unsigned long)FX_PERIOD_MIN_MS);
 }
 
-/* dout -- DO1..DO8, fully on or off: DO1/DO5, DO2/DO6, DO3/DO7 and DO4/DO8
- * share a timer channel, so analogWrite() on one turns its partner off. */
+/* dout -- DO1..DO8 as PWM through the board package (analogWrite): DO1/DO5,
+ * DO2/DO6, DO3/DO7 and DO4/DO8 share a timer channel, so analogWrite() on one
+ * turns its partner off. res= is the shared resolution and freq= the shared
+ * frequency: the board package's analogWriteResolution() / analogWriteFrequency()
+ * are one setting for all eight, so the demo has one value where the fixture
+ * firmware has one per channel (PORTTOOL-FLOW.md A.9). mode=quad is not offered. */
 
-#define DOUT_COUNT 8U
-#define DOUT_FULL  255U
+#define DOUT_COUNT    8U
+#define DOUT_RES_MIN  1U
+#define DOUT_RES_MAX  16U
+#define DOUT_RES_DEF  8U
+#define DOUT_FREQ_MIN 1U
+/* Shared interrupt-rate cap, as the fixture firmware (PORT_DOUT_TICK_MAX_HZ). */
+#define DOUT_TICK_MAX 256000U
 static uint32_t dout_mask = (1U << DOUT_COUNT) - 1U, dout_period = 1000U, dout_due;
 static uint32_t dout_duty[DOUT_COUNT];
+static uint32_t dout_res = DOUT_RES_DEF, dout_freq = 1000U;
 static int dout_blink, dout_dark;
 static echo_t dout_echo;
+
+static uint32_t dout_duty_max(uint32_t res) { return (1UL << res) - 1UL; }
 
 static void dout_drive(void)
 {
     for (uint32_t i = 0; i < DOUT_COUNT; i++) {
         if (dout_mask & (1U << i)) {
-            fx_dout_set((int)i + 1, !dout_dark && dout_duty[i] != 0U);
+            fx_dout_pwm((int)i + 1, dout_res, dout_freq, dout_dark ? 0U : dout_duty[i]);
         }
     }
 }
@@ -500,7 +512,7 @@ static void dout_drive(void)
 static int dout_apply(const char *args, char *err, size_t err_len)
 {
     char probe[96];
-    uint32_t mask = dout_mask, period = dout_period, v;
+    uint32_t mask = dout_mask, period = dout_period, res = dout_res, freq = dout_freq, v;
     uint32_t duty[DOUT_COUNT];
     int blink = dout_blink;
 
@@ -510,26 +522,40 @@ static int dout_apply(const char *args, char *err, size_t err_len)
         if (strcmp(probe, "hold") == 0)       { blink = 0; }
         else if (strcmp(probe, "blink") == 0) { blink = 1; }
         else {
-            snprintf(err, err_len, "mode=\"%s\" is not hold or blink", probe);
+            snprintf(err, err_len, "mode=\"%s\" is not hold or blink - the demo has no quad mode", probe);
             return 0;
         }
     }
-    if (get_str(args, "res", probe, sizeof(probe)) && !(parse_u32(probe, &v) && v == 8U)) {
-        snprintf(err, err_len, "res=\"%s\" - the demo runs at res=8 only", probe);
-        return 0;
+    /* res before duty and freq: both are checked against it. */
+    if (get_str(args, "res", probe, sizeof(probe))) {
+        if (!parse_u32(probe, &v) || v < DOUT_RES_MIN || v > DOUT_RES_MAX) {
+            snprintf(err, err_len, "res=\"%s\" must be %lu..%lu bits", probe,
+                     (unsigned long)DOUT_RES_MIN, (unsigned long)DOUT_RES_MAX);
+            return 0;
+        }
+        res = v;
     }
+    /* One shared frequency: the board package's analogWriteFrequency() is one
+     * setting for all eight (PORTTOOL-FLOW.md A.9); per-channel pairs refused. */
     if (get_str(args, "freq", probe, sizeof(probe))) {
-        snprintf(err, err_len, "freq=\"%s\" - the demo has no PWM, outputs are fully on or off", probe);
-        return 0;
+        if (strchr(probe, ':') != NULL) {
+            snprintf(err, err_len, "freq=\"%s\" - the demo drives one shared frequency, "
+                     "not one per output", probe);
+            return 0;
+        }
+        if (!parse_u32(probe, &v) || v < DOUT_FREQ_MIN || (v << res) > DOUT_TICK_MAX) {
+            snprintf(err, err_len, "freq=\"%s\" must be %lu..%lu Hz at res=%lu", probe,
+                     (unsigned long)DOUT_FREQ_MIN, (unsigned long)(DOUT_TICK_MAX >> res),
+                     (unsigned long)res);
+            return 0;
+        }
+        freq = v;
     }
     if (get_str(args, "duty", probe, sizeof(probe))) {
-        int ok = get_pairs(args, "duty", DOUT_COUNT, DOUT_FULL, duty);
-        for (uint32_t i = 0; ok && i < DOUT_COUNT; i++) {
-            ok = duty[i] == 0U || duty[i] == DOUT_FULL;
-        }
-        if (!ok) {
-            snprintf(err, err_len, "duty=\"%s\" must be 0 or 255 per output, like 1:255,5:0 - "
-                     "the demo drives an output fully off or fully on", probe);
+        if (!get_pairs(args, "duty", DOUT_COUNT, dout_duty_max(res), duty)) {
+            snprintf(err, err_len, "duty=\"%s\" must be 0..%lu at res=%lu, one value or "
+                     "ch:value pairs like 1:128,5:0", probe,
+                     (unsigned long)dout_duty_max(res), (unsigned long)res);
             return 0;
         }
     }
@@ -537,6 +563,8 @@ static int dout_apply(const char *args, char *err, size_t err_len)
     dout_mask = mask;
     dout_period = period;
     dout_blink = blink;
+    dout_res = res;
+    dout_freq = freq;
     memcpy(dout_duty, duty, sizeof(duty));
     return 1;
 }
@@ -578,7 +606,8 @@ static void dout_tick(uint32_t now)
     }
     echo_tick(&dout_echo);
     echo_fields(&dout_echo, body, sizeof(body));
-    add(body, sizeof(body), " mode=%s res=8", dout_blink ? "blink" : "hold");
+    add(body, sizeof(body), " mode=%s res=%lu", dout_blink ? "blink" : "hold",
+        (unsigned long)dout_res);
     for (uint32_t i = 0; i < DOUT_COUNT; i++) {
         if (dout_mask & (1U << i)) {
             add(body, sizeof(body), " ch%lu=%lu", (unsigned long)(i + 1U),
@@ -595,14 +624,18 @@ static void dout_caps(char *out, size_t len)
     char sel[32], duty[80];
     fmt_mask(dout_mask, DOUT_COUNT, sel, sizeof(sel));
     fmt_pairs(dout_duty, dout_mask, DOUT_COUNT, duty, sizeof(duty));
-    snprintf(out, len, "ch=%s mode=%s res=8 duty=%s period=%lu", sel,
-             dout_blink ? "blink" : "hold", duty, (unsigned long)dout_period);
+    snprintf(out, len, "ch=%s mode=%s res=%lu duty=%s freq=%lu period=%lu", sel,
+             dout_blink ? "blink" : "hold", (unsigned long)dout_res, duty,
+             (unsigned long)dout_freq, (unsigned long)dout_period);
 }
 
 static void dout_limits(char *out, size_t len)
 {
-    snprintf(out, len, "ch:1..%lu mode:hold|blink duty:0|%lu period:%lu..",
-             (unsigned long)DOUT_COUNT, (unsigned long)DOUT_FULL, (unsigned long)FX_PERIOD_MIN_MS);
+    /* Widest over every res; dout_apply checks the bounds at the current res. */
+    snprintf(out, len, "ch:1..%lu mode:hold|blink res:%lu..%lu duty:0..%lu freq:%lu..%lu period:%lu..",
+             (unsigned long)DOUT_COUNT, (unsigned long)DOUT_RES_MIN, (unsigned long)DOUT_RES_MAX,
+             (unsigned long)dout_duty_max(DOUT_RES_MAX), (unsigned long)DOUT_FREQ_MIN,
+             (unsigned long)(DOUT_TICK_MAX >> DOUT_RES_MIN), (unsigned long)FX_PERIOD_MIN_MS);
 }
 
 /* relay -- RY1..RY6. Same behaviour as $BOOT TestCase/porttool/porttool_relay.c
@@ -1641,20 +1674,49 @@ static void eth_stop(void)
     fx_eth_close();
 }
 
+/* Superloop stats for the eth frame (decision 254, PORTTOOL-FLOW.md A.9): passes
+ * per second (loop_hz) and the longest a pass took (eth_wait_max_us), the time
+ * the loop stayed away from Ethernet. The fixture firmware reads these from
+ * PortTool_LoopTake with microsecond timing; the demo counts its own fx_poll
+ * passes, so eth_wait_max_us is a millisecond-resolution figure. */
+static uint32_t loop_passes, loop_last_ms, loop_wait_max_us;
+static int      loop_seen;
+
+static void loop_mark(uint32_t now)
+{
+    loop_passes++;
+    if (loop_seen) {
+        uint32_t gap_us = (uint32_t)(now - loop_last_ms) * 1000U;
+        if (gap_us > loop_wait_max_us) { loop_wait_max_us = gap_us; }
+    }
+    loop_last_ms = now;
+    loop_seen = 1;
+}
+
+static void loop_take(uint32_t period_ms, uint32_t *loop_hz, uint32_t *wait_max_us)
+{
+    *loop_hz = period_ms ? (uint32_t)((uint64_t)loop_passes * 1000U / period_ms) : 0U;
+    *wait_max_us = loop_wait_max_us;
+    loop_passes = 0U;
+    loop_wait_max_us = 0U;
+}
+
 static void eth_tick(uint32_t now)
 {
     char body[BODY_MAX], ip[20];
-    uint32_t kbps;
+    uint32_t kbps, loop_hz, wait_max_us;
 
     stream_pump(&eth);
     if (!due(now, &eth.due_ms, eth.period)) { return; }
     kbps = stream_period(&eth, now, fx_eth_connected());
+    loop_take(eth.period, &loop_hz, &wait_max_us);
     fx_eth_ip(ip, sizeof(ip));
     echo_fields(&eth.echo, body, sizeof(body));
     add(body, sizeof(body), " ip=%s link=%d conn=%d mode=%s port=%lu rx_bytes=%lu tx_bytes=%lu"
-        " kbps=%lu drop=%lu", ip, fx_eth_link(), fx_eth_connected(),
+        " kbps=%lu drop=%lu loop_hz=%lu eth_wait_max_us=%lu", ip, fx_eth_link(), fx_eth_connected(),
         mode_name(eth.mode), (unsigned long)eth_port, (unsigned long)eth.rx_bytes,
-        (unsigned long)eth.tx_bytes, (unsigned long)kbps, (unsigned long)eth.drop);
+        (unsigned long)eth.tx_bytes, (unsigned long)kbps, (unsigned long)eth.drop,
+        (unsigned long)loop_hz, (unsigned long)wait_max_us);
     frame("eth", now, body);
 }
 
@@ -2334,6 +2396,271 @@ static void sdram_limits(char *out, size_t len)
              (unsigned long)FX_PERIOD_MIN_MS);
 }
 
+/* knx -- KNX TP bus exchange, mode=frames only, through the board package's
+ * OpenPLC_KNX API (fixture firmware porttool_knx.c mode=frames). The demo has
+ * no bit-engine statistics (bus, vcc, pulses, widths) and no loopback or listen
+ * modes, so the periodic frame carries only the frame counters; received
+ * telegrams come as !knx.rx with crc=raw, the board package having validated
+ * the check octet (PORTTOOL-FLOW.md A.9). */
+
+#define KNX_SRC_DEFAULT 0xFFFAU   /* 15.15.250 - no real device owns this */
+#define KNX_GA_DEFAULT  0xFFFFU   /* 31/7/255 - the last address there is */
+#define KNX_FRAME_MAX   24U
+#define KNX_DATA_MAX    14U
+
+static uint32_t knx_period = 500U, knx_due;
+static uint16_t knx_ga = KNX_GA_DEFAULT;
+static int      knx_ga_set = 1;
+static uint16_t knx_src = KNX_SRC_DEFAULT;
+static int      knx_val_toggle = 1;
+static uint8_t  knx_val;
+static uint32_t knx_rx_frames, knx_tx_frames;
+static echo_t   knx_echo;
+
+/* Group addresses main/middle/sub, individual ones area.line.device, as ETS
+ * writes them; both pack into 16 bits. */
+static int knx_parse_addr(const char *s, char sep, uint32_t hi_max, uint32_t mid_max,
+                          uint8_t hi_shift, uint8_t mid_shift, uint16_t *out)
+{
+    uint32_t part[3] = { 0U, 0U, 0U };
+    uint8_t  n = 0U;
+    int      digits = 0;
+
+    for (; *s != '\0'; s++) {
+        if (*s >= '0' && *s <= '9') {
+            part[n] = part[n] * 10U + (uint32_t)(*s - '0');
+            if (part[n] > 255U) { return 0; }
+            digits = 1;
+        } else if (*s == sep && n < 2U && digits) {
+            n++;
+            digits = 0;
+        } else {
+            return 0;
+        }
+    }
+    if (n != 2U || !digits) { return 0; }
+    if (part[0] > hi_max || part[1] > mid_max || part[2] > 255U) { return 0; }
+    *out = (uint16_t)((part[0] << hi_shift) | (part[1] << mid_shift) | part[2]);
+    return 1;
+}
+
+static int knx_parse_ga(const char *s, uint16_t *o) { return knx_parse_addr(s, '/', 31U, 7U, 11U, 8U, o); }
+static int knx_parse_ia(const char *s, uint16_t *o) { return knx_parse_addr(s, '.', 15U, 15U, 12U, 8U, o); }
+
+static void knx_ga_text(uint16_t a, char *o, size_t l)
+{
+    snprintf(o, l, "%u/%u/%u", (unsigned)((a >> 11) & 0x1FU), (unsigned)((a >> 8) & 0x07U),
+             (unsigned)(a & 0xFFU));
+}
+
+static void knx_ia_text(uint16_t a, char *o, size_t l)
+{
+    snprintf(o, l, "%u.%u.%u", (unsigned)((a >> 12) & 0x0FU), (unsigned)((a >> 8) & 0x0FU),
+             (unsigned)(a & 0xFFU));
+}
+
+static int knx_apply(const char *args, char *err, size_t err_len)
+{
+    char probe[64];
+    uint32_t period = knx_period;
+    uint16_t ga = knx_ga, src = knx_src;
+    int ga_set = knx_ga_set, toggle = knx_val_toggle;
+    uint8_t val = knx_val;
+
+    if (get_str(args, "mode", probe, sizeof(probe)) && strcmp(probe, "frames") != 0) {
+        snprintf(err, err_len, "mode=\"%s\" is not frames - the demo exchanges KNX telegrams "
+                 "only, it has no loopback or listen", probe);
+        return 0;
+    }
+    if (!apply_period(args, &period, err, err_len)) { return 0; }
+    if (get_str(args, "ga", probe, sizeof(probe))) {
+        if (strcmp(probe, "none") == 0) {
+            ga_set = 0;
+        } else if (knx_parse_ga(probe, &ga)) {
+            ga_set = 1;
+        } else {
+            snprintf(err, err_len, "ga=\"%s\" must be main/middle/sub with main 0..31, "
+                     "middle 0..7, sub 0..255 - or none", probe);
+            return 0;
+        }
+    }
+    if (get_str(args, "src", probe, sizeof(probe))) {
+        if (!knx_parse_ia(probe, &src)) {
+            snprintf(err, err_len, "src=\"%s\" must be area.line.device with area 0..15, "
+                     "line 0..15, device 0..255", probe);
+            return 0;
+        }
+    }
+    if (get_str(args, "val", probe, sizeof(probe))) {
+        if (strcmp(probe, "toggle") == 0) {
+            toggle = 1;
+        } else if (strcmp(probe, "0") == 0 || strcmp(probe, "1") == 0) {
+            toggle = 0;
+            val = (uint8_t)(probe[0] - '0');
+        } else {
+            snprintf(err, err_len, "val=\"%s\" must be toggle, 0 or 1", probe);
+            return 0;
+        }
+    }
+    knx_period = period;
+    knx_ga = ga;
+    knx_ga_set = ga_set;
+    knx_src = src;
+    knx_val_toggle = toggle;
+    knx_val = val;
+    return 1;
+}
+
+/* One line per received frame; crc=raw, the board package validated it. */
+static void knx_report_rx(const uint8_t *d, uint8_t n)
+{
+    char body[BODY_MAX], addr[16];
+
+    body[0] = '\0';
+    add(body, sizeof(body), "n=%u crc=raw", (unsigned)n);
+    if (n >= 8U) {
+        uint16_t sa = (uint16_t)(((uint16_t)d[1] << 8) | d[2]);
+        uint16_t da = (uint16_t)(((uint16_t)d[3] << 8) | d[4]);
+
+        knx_ia_text(sa, addr, sizeof(addr));
+        add(body, sizeof(body), " src=%s", addr);
+        if (d[5] & 0x80U) { knx_ga_text(da, addr, sizeof(addr)); }
+        else              { knx_ia_text(da, addr, sizeof(addr)); }
+        add(body, sizeof(body), " dst=%s", addr);
+        if ((d[7] & 0xC0U) == 0x80U) {
+            add(body, sizeof(body), " apci=gvwrite val=%u", (unsigned)(d[7] & 0x3FU));
+        }
+    }
+    add(body, sizeof(body), " raw=");
+    for (uint8_t i = 0; i < n; i++) {
+        add(body, sizeof(body), "%s%02X", i ? "." : "", (unsigned)d[i]);
+    }
+    frame("knx.rx", fx_millis(), body);
+}
+
+static void knx_collect(void)
+{
+    uint8_t f[KNX_FRAME_MAX], n;
+
+    while ((n = fx_knx_poll(f, (uint8_t)sizeof(f))) != 0U) {
+        knx_rx_frames++;
+        knx_report_rx(f, n);
+    }
+}
+
+static void knx_do_send(uint16_t ga, uint8_t val, const uint8_t *data, uint8_t ndata)
+{
+    if (fx_knx_send(ga, val, data, ndata)) {
+        knx_tx_frames++;
+    }
+    knx_collect();   /* the telegram returns over the bus a moment later */
+}
+
+static int knx_hex(char c)
+{
+    if (c >= '0' && c <= '9') { return c - '0'; }
+    if (c >= 'A' && c <= 'F') { return c - 'A' + 10; }
+    if (c >= 'a' && c <= 'f') { return c - 'a' + 10; }
+    return -1;
+}
+
+/* tx=main/middle/sub:value (0..63) or tx=main/middle/sub:x<hex octets>. */
+static int knx_parse_tx(const char *s, uint16_t *ga, uint8_t *val, uint8_t *data, uint8_t *ndata)
+{
+    char g[24];
+    const char *colon = strchr(s, ':');
+    uint32_t nn, v = 0U;
+
+    if (colon == NULL || colon == s || colon[1] == '\0') { return 0; }
+    nn = (uint32_t)(colon - s);
+    if (nn >= sizeof(g)) { return 0; }
+    memcpy(g, s, nn);
+    g[nn] = '\0';
+    if (!knx_parse_ga(g, ga)) { return 0; }
+    *ndata = 0U;
+    if (colon[1] == 'x' || colon[1] == 'X') {
+        const char *p = colon + 2;
+        uint32_t len = (uint32_t)strlen(p);
+        if (len == 0U || (len % 2U) != 0U || (len / 2U) > KNX_DATA_MAX) { return 0; }
+        for (uint32_t i = 0; i < len / 2U; i++) {
+            int hi = knx_hex(p[2U * i]), lo = knx_hex(p[2U * i + 1U]);
+            if (hi < 0 || lo < 0) { return 0; }
+            data[i] = (uint8_t)((hi << 4) | lo);
+        }
+        *ndata = (uint8_t)(len / 2U);
+        return 1;
+    }
+    for (const char *p = colon + 1; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') { return 0; }
+        v = v * 10U + (uint32_t)(*p - '0');
+        if (v > 63U) { return 0; }
+    }
+    *val = (uint8_t)v;
+    return 1;
+}
+
+static int knx_start(const char *args, char *err, size_t err_len)
+{
+    if (!knx_apply(args, err, err_len)) { return 0; }
+    fx_knx_begin();
+    knx_rx_frames = knx_tx_frames = 0U;
+    echo_reset(&knx_echo);
+    knx_due = fx_millis();
+    return 1;
+}
+
+static int knx_set(const char *args, char *err, size_t err_len)
+{
+    char probe[64];
+    uint16_t ga = 0U;
+    uint8_t val = 0U, data[KNX_DATA_MAX], ndata = 0U;
+    int tx = get_str(args, "tx", probe, sizeof(probe));
+
+    if (tx && !knx_parse_tx(probe, &ga, &val, data, &ndata)) {
+        snprintf(err, err_len,
+                 "tx=\"%s\" must be <main/middle/sub>:<value 0..63> or :x<1..14 hex octets>", probe);
+        return 0;
+    }
+    if (!knx_apply(args, err, err_len)) { return 0; }
+    if (tx) { knx_do_send(ga, val, data, ndata); }
+    return 1;
+}
+
+static void knx_stop(void) { fx_knx_end(); }
+
+static void knx_tick(uint32_t now)
+{
+    char body[BODY_MAX];
+
+    knx_collect();
+    if (!due(now, &knx_due, knx_period)) { return; }
+    if (knx_ga_set) {
+        if (knx_val_toggle) { knx_val = (uint8_t)(knx_val ^ 1U); }
+        knx_do_send(knx_ga, knx_val, NULL, 0U);
+    }
+    echo_fields(&knx_echo, body, sizeof(body));
+    add(body, sizeof(body), " mode=frames rx_frames=%lu tx_frames=%lu",
+        (unsigned long)knx_rx_frames, (unsigned long)knx_tx_frames);
+    frame("knx", now, body);
+}
+
+static void knx_caps(char *out, size_t len)
+{
+    char ga[16], src[16];
+
+    knx_ia_text(knx_src, src, sizeof(src));
+    if (!knx_ga_set) { snprintf(ga, sizeof(ga), "none"); }
+    else             { knx_ga_text(knx_ga, ga, sizeof(ga)); }
+    snprintf(out, len, "mode=frames period=%lu ga=%s src=%s val=%s", (unsigned long)knx_period,
+             ga, src, knx_val_toggle ? "toggle" : (knx_val ? "1" : "0"));
+}
+
+/* ga and src are left out: a formatted address fits no spec shape (as eth's ip=). */
+static void knx_limits(char *out, size_t len)
+{
+    snprintf(out, len, "mode:frames period:%lu.. val:toggle|0|1", (unsigned long)FX_PERIOD_MIN_MS);
+}
+
 struct run_t {
     const char *name, *port;
     void (*body)(const char *args, char *out, size_t len);
@@ -2376,7 +2703,7 @@ static uint32_t runs_for(const char *port, char *out, size_t len)
 static port_t ports[] = {
     { "din",   "upper",  "D", "D02-D09", NULL, "ch,period", "ctrl", DIN_COUNT,
       din_start, din_apply, din_stop, din_tick, din_echo_got, din_caps, din_limits, 0 },
-    { "dout",  "lower",  "A", "A03-A10", NULL, "ch,mode,duty,period", "ctrl", DOUT_COUNT,
+    { "dout",  "lower",  "A", "A03-A10", NULL, "ch,mode,res,duty,freq,period", "ctrl", DOUT_COUNT,
       dout_start, dout_set, dout_stop, dout_tick, dout_echo_got, dout_caps, dout_limits, 0 },
     { "relay", "lower",  "B", "B01-B12", "B01+B02,B03+B04,B05+B06,B07+B08,B09+B10,B11+B12",
       "ch,mode,on,close,open,count", "ctrl", RELAY_COUNT,
@@ -2393,6 +2720,8 @@ static port_t ports[] = {
       rs485_start, rs485_set, rs485_stop, rs485_tick, NULL, rs485_caps, rs485_limits, 0 },
     { "can",   "upper",  "C", "C07,C08", "C07+C08", "baud,mode,period", "link", 1U,
       can_start, can_set, can_stop, can_tick, NULL, can_caps, can_limits, 0 },
+    { "knx",   "upper",  "C", "C03,C04", "C03+C04", "mode,period,ga,src,val", "link", 1U,
+      knx_start, knx_set, knx_stop, knx_tick, NULL, knx_caps, knx_limits, 0 },
     { "eth",   "bridge", "-", "J1", NULL, "mode,port,ip,period", "link", 1U,
       eth_start, eth_set, eth_stop, eth_tick, NULL, eth_caps, eth_limits, 0 },
     { "usb",   "bridge", "-", "J2", NULL, "mode,period", "link", 1U,
@@ -2739,6 +3068,7 @@ void fx_feed(char c)
 
 void fx_poll(uint32_t now_ms)
 {
+    loop_mark(now_ms);
     hold_check(now_ms);
     line_apply(now_ms);   /* commands were fed before this pass: switch before any frame */
     for (size_t i = 0; line_settled && i < PORT_COUNT; i++) {

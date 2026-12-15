@@ -34,6 +34,51 @@ func TestFaultReportIsKeptAndDecoded(t *testing.T) {
 	}
 }
 
+// The stuck-clock check (TODO #122): two rtc.read replies 1.5 s apart must
+// differ, or the RTC shadow froze. These exercise the comparison logic without
+// a board.
+func TestRtcStamp(t *testing.T) {
+	cases := []struct {
+		line  string
+		want  string
+		found bool
+	}{
+		{"OK rtc.read init=1 clk=lse date=26-09-07 time=13:45:07", "26-09-07 13:45:07", true},
+		{"OK rtc.read init=1 clk=lse time=00:00:01", "00:00:01", true},
+		{"OK rtc.read init=0 clk=lse date=00-01-02", "", false},
+		{"RTC_TEST: not up yet, running MX_RTC_Init()", "", false},
+	}
+	for _, c := range cases {
+		got, ok := rtcStamp(c.line)
+		if ok != c.found || got != c.want {
+			t.Errorf("rtcStamp(%q) = %q,%v want %q,%v", c.line, got, ok, c.want, c.found)
+		}
+	}
+}
+
+func TestRtcMoved(t *testing.T) {
+	const a = "OK rtc.read init=1 clk=lse date=26-09-07 time=13:45:07"
+	const bMoved = "OK rtc.read init=1 clk=lse date=26-09-07 time=13:45:09"
+	const dayRoll = "OK rtc.read init=1 clk=lse date=26-09-08 time=00:00:00"
+
+	// A stuck clock: identical replies 1.5 s apart -> not moved, parsed.
+	if moved, parsed := rtcMoved(a, a); moved || !parsed {
+		t.Errorf("rtcMoved(stuck) = %v,%v want false,true", moved, parsed)
+	}
+	// A healthy clock: seconds advanced.
+	if moved, parsed := rtcMoved(a, bMoved); !moved || !parsed {
+		t.Errorf("rtcMoved(ticking) = %v,%v want true,true", moved, parsed)
+	}
+	// Same time but the date rolled over -> still counts as moving.
+	if moved, parsed := rtcMoved(a, dayRoll); !moved || !parsed {
+		t.Errorf("rtcMoved(day roll) = %v,%v want true,true", moved, parsed)
+	}
+	// Unparseable reply -> parsed=false, caller must not fail the board on it.
+	if _, parsed := rtcMoved(a, "garbage"); parsed {
+		t.Errorf("rtcMoved(garbage) parsed = true, want false")
+	}
+}
+
 func TestExceptionNames(t *testing.T) {
 	for v, want := range map[uint32]string{0: "none, thread mode", 3: "HardFault", 6: "UsageFault", 16: "IRQ 0"} {
 		if got := excName(v); got != want {

@@ -146,3 +146,24 @@ func TestFloodDoesNotEcho(t *testing.T) {
 		t.Fatalf("%d writes for %d packets: something besides the flood wrote", writes, st.Sent)
 	}
 }
+
+// A stopping flood waits for what is still in flight at least drain, and at
+// least three of the slowest round trips seen, up to drainMax: on a slow link
+// (Renode: 1.4 s round trips) a fixed second counted packets on their way back
+// as lost.
+func TestDrainWindowFollowsTheRoundTrip(t *testing.T) {
+	for _, c := range []struct {
+		drain  time.Duration
+		rttMax uint64 // µs
+		want   time.Duration
+	}{
+		{time.Second, 3000, time.Second},
+		{time.Second, 1367104, 3*1367104*time.Microsecond},
+		{time.Second, 9000000, drainMax},
+		{0, 0, 0},
+	} {
+		if got := drainWindow(c.drain, c.rttMax); got != c.want {
+			t.Errorf("drain %v, rtt max %d µs: %v, want %v", c.drain, c.rttMax, got, c.want)
+		}
+	}
+}

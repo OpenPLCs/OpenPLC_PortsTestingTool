@@ -321,6 +321,12 @@ HAL_StatusTypeDef HAL_RTC_GetTime(RTC_HandleTypeDef *h, RTC_TimeTypeDef *t, uint
     return HAL_OK;
 }
 
+HAL_StatusTypeDef HAL_RTC_WaitForSynchro(RTC_HandleTypeDef *h)
+{
+    (void)h;
+    return HAL_OK;   /* no shadow registers on the host */
+}
+
 HAL_StatusTypeDef HAL_RTC_GetDate(RTC_HandleTypeDef *h, RTC_DateTypeDef *d, uint32_t fmt)
 {
     (void)h; (void)fmt;
