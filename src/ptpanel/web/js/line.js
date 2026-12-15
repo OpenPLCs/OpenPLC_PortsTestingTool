@@ -143,8 +143,29 @@ function Tile({ t }) {
       + (t.cur ? T("line.items_cur", { cur: curText(t.cur) }) : "")}</div>` : null}
     <div class="time">${T("line.time", { a: fmt(since(t.step_at)) + est, b: fmt(since(t.since)) })}</div>
     ${(t.state === "run" || t.state === "flashing") && t.est_ms ? html`<div class="bar"><i style=${"width:" + Math.min(100, 100 * since(t.step_at) / t.est_ms) + "%"}></i></div>` : null}
+    ${t.ask ? html`<${TileAsk} n=${t.n} q=${t.ask}/>` : null}
     ${acts.length ? html`<div class="acts">${acts}</div>` : null}
     <${Chain} t=${t}/>
+  </div>`;
+}
+// The question the running step waits on (DO drop, PWM: user 2026-12-14),
+// answered here; the same reply as the R&D page's (ask.go).
+function TileAsk({ n, q }) {
+  const send = r => api("/api/line/ask", Object.assign({ n, id: q.id }, r)).then(j => { if (j && j.error) { alert(j.error); } refresh(); });
+  let typed = "";
+  const row = q.kind === "yes_no"
+    ? [html`<button class="primary" onClick=${() => send({ yes: true })}>${T("lib.ask.yes")}</button>`,
+      html`<button onClick=${() => send({ yes: false })}>${T("lib.ask.no")}</button>`]
+    : q.kind === "number"
+      ? [html`<input class="mono" inputmode="decimal" onInput=${e => { typed = e.currentTarget.value; }}
+          onKeyDown=${e => { if (e.key === "Enter") { send({ value: typed }); } }}/>${q.unit ? " " + q.unit : ""}`,
+        html`<button class="primary" onClick=${() => send({ value: typed })}>${T("lib.ask.ok")}</button>`]
+      : [];
+  return html`<div class="tileask" onClick=${e => e.stopPropagation()}>
+    <div class="askhead">${T("line.ask.head")}</div>
+    <div>${q.text}</div>
+    ${q.hint ? html`<div class="hint">${q.hint}</div>` : null}
+    <div class="acts">${row}</div>
   </div>`;
 }
 function Wall() {

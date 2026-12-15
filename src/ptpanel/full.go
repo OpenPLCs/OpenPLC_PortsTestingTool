@@ -85,7 +85,8 @@ func (s *Server) configWhy(st ptstages.Step) *msg {
 	d := cfgDurations[f.of(stg).Duration]
 	for _, p := range f.of(stg).picks(stg, caps, f.RefUnused, refOn) {
 		switch {
-		case fixedRef(p.Item) && p.Peer == ptitems.PeerHuman:
+		// A person's check (DO drop, PWM) asks the person; anything else needs a route.
+		case fixedRef(p.Item) && p.Peer == ptitems.PeerHuman && !personOnly(p.Item):
 			return ref(m("go.full.no_auto", "item", m(p.Item.Name)))
 		case p.Peer == ptitems.PeerRef && !refOn:
 			return ref(m("go.full.no_ref", "item", m(p.Item.Name)))

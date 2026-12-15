@@ -21,7 +21,9 @@ import (
 )
 
 // dropWalk are items a person measures channel by channel while the output is on.
-var dropWalk = map[string]bool{"dout.load": true}
+// dout.drop is the same walk as an item of its own, for the functional and
+// user-level tests (user 2026-12-14).
+var dropWalk = map[string]bool{"dout.load": true, "dout.drop": true}
 
 // dropStep is the plan step that asks for a typed drop and holds drop_max's default.
 const dropStep = "high-side-drop"

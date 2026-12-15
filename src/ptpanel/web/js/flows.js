@@ -147,13 +147,13 @@ function TplCards() {
     /* shell.cfg_note now lives in the section heading's "?" above (decision 216). */
   ];
 }
-// ⑤ takes everything but its duration from ① (decision 203; userFollowsFunc in stagecfg.go).
-const USER_DURATIONS = ["once", "10m", "30m", "1"];   // stageDurations in stagecfg.go
+// ⑤ takes everything from ① (decision 203; userFollowsFunc in stagecfg.go) and
+// runs once like it: it redoes the functional test on the board package (user
+// 2026-12-14; stageDurations in stagecfg.go).
 function TplUserDur() {
   return html`<div class="tplcard"><b>${T("line.step.5")}</b><div class="gr">
     <span>${T("tpl.user.dur")}</span>
-    <select data-userdur="1" value=${cfgDuration("user")} onChange=${e => cfgSetDuration("user", e.currentTarget.value)}>${
-      USER_DURATIONS.map(d => html`<option value=${d}>${durLabel(d)}</option>`)}</select>
+    <span data-userdur="once">${durLabel("once")}</span>
   </div>${Help(T("tpl.user.follow"))}</div>`;
 }
 // What a Preact window's settings are locked by: a run, or ⑤ following ① (decision 203).

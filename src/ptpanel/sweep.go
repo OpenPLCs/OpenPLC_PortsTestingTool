@@ -1,26 +1,24 @@
 package ptpanel
 
-// Swept required inputs (user 2026-12-14): the user-level test runs RS232,
-// RS485 and CAN on every baud the board states in pt.caps, and the network
-// transfer by DHCP and then on a fixed address. The fixture's own steps
-// (functional, aging) and R&D keep the configured value: there one value
-// proves the hardware, the values differ only in the firmware's settings.
+// Swept required inputs (user 2026-12-14): the functional test, and the
+// user-level test that redoes it on the board package, run RS232, RS485 and
+// CAN on every baud the board states in pt.caps, and the network transfer by
+// DHCP and then on a fixed address. Aging, where ports may not be wired, and
+// R&D, where a person picks, keep the configured value.
 
 import (
 	"context"
-	"time"
 
 	"PortTool/src/ptitems"
 	"PortTool/src/ptproto"
 	"PortTool/src/ptreport"
 )
 
-// sweepPicks expands each swept pick of the user-level test into one run per
-// value, in the board's order, before the picks that follow it. With a
-// duration the configured pick stays too, for the timed part; without one the
-// sweep already holds its value.
-func sweepPicks(st ptitems.Stage, picks []ItemPick, caps ptproto.Caps, d time.Duration) []ItemPick {
-	if st != ptitems.User {
+// sweepPicks expands each swept pick of the functional and user-level tests
+// into one run per value, in the board's order, in its place. Both run once
+// (decision 139, user 2026-12-14), so the sweep holds the configured value too.
+func sweepPicks(st ptitems.Stage, picks []ItemPick, caps ptproto.Caps) []ItemPick {
+	if st != ptitems.Func && st != ptitems.User {
 		return picks
 	}
 	var out []ItemPick
@@ -44,9 +42,6 @@ func sweepPicks(st ptitems.Stage, picks []ItemPick, caps ptproto.Caps, d time.Du
 				q.RefParams = map[string]string{"baud": v}
 			}
 			out = append(out, q)
-		}
-		if d > 0 {
-			out = append(out, p)
 		}
 	}
 	return out

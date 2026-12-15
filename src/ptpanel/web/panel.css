@@ -671,3 +671,4 @@ header .fwhead.ok{color:var(--ok);font-weight:600}
 #canwin .cwlist{height:280px}
 #knxwin .kwinv{margin-top:4px;color:var(--err);font-weight:600;font-size:12.5px}
 .stother{color:var(--ink2);margin-left:6px}
+.hint.person{color:var(--err);font-weight:600}

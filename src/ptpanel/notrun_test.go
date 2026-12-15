@@ -18,14 +18,14 @@ import (
 func TestTickedItemThatDidNotRunDoesNotPass(t *testing.T) {
 	steps := []ptreport.StepResult{
 		{ID: "eth.link", Outcome: ptreport.OutcomePass},
-		{ID: "knx.ext", Outcome: ptreport.OutcomeSkipped, Reason: ptlib.ReasonNoKNXPeer},
+		{ID: "knx.ext", Outcome: ptreport.OutcomeSkipped, Reason: ptlib.ReasonNoKNXPeer + " none"}, // the engine adds the detail
 		{ID: "temp.read", Outcome: ptreport.OutcomePass},
 	}
 	o, why := itemsOutcome(steps, false)
 	if o != ptreport.OutcomeError {
 		t.Fatalf("outcome %s, want ERROR: the ticked KNX exchange never ran", o)
 	}
-	if !strings.HasPrefix(why, "knx.ext: "+ptlib.ReasonNoKNXPeer) || !strings.Contains(why, NotRunHint) {
+	if why != "knx.ext: "+ptlib.ReasonNoKNXPeer+": "+NotRunHint {
 		t.Errorf("reason %q should name the item, its reason code and ask to untick it", why)
 	}
 }

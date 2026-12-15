@@ -2,8 +2,11 @@ package ptpanel
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -333,5 +336,53 @@ func TestLineBoardLeft(t *testing.T) {
 	}
 	if left, _ = boardLeft(uid, nil, errors.New("timeout"), n); !left {
 		t.Error("two misses in a row did not count as gone")
+	}
+}
+
+// A step that asks a person (DO drop, PWM: user 2026-12-14) shows the
+// question on its tile; the big screen answers it through /api/line/ask.
+func TestLineTileAsksThePerson(t *testing.T) {
+	var fail atomic.Bool
+	st, x := lineOnSim(t, &fail)
+	srv := st.list[1].srv
+	srv.Stages[ptstages.Functional] = func(ctx context.Context) ptreport.StepResult {
+		r, err := srv.ask(ctx, askQuestion{Item: "dout.square", Kind: "yes_no", Text: m("lib.ask.dout.square")})
+		if err != nil || r.Yes == nil || !*r.Yes {
+			return ptreport.StepResult{Outcome: ptreport.OutcomeFail, Reason: "operator_no"}
+		}
+		return ptreport.StepResult{Outcome: ptreport.OutcomePass}
+	}
+	pressStart(t, x)
+	var q map[string]any
+	end := time.Now().Add(20 * time.Second)
+	for time.Now().Before(end) {
+		if q = x.view().Ask; q != nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if q == nil || q["item"] != "dout.square" || q["kind"] != "yes_no" {
+		t.Fatalf("tile ask %v, want the PWM question", q)
+	}
+	h := st.Handler()
+	post := func(body string) map[string]any {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("POST", "/api/line/ask", strings.NewReader(body)))
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return out
+	}
+	if out := post(`{"n":1,"id":9999,"yes":true}`); out["ok"] == true {
+		t.Error("an answer to a question that is not asked was taken")
+	}
+	if out := post(fmt.Sprintf(`{"n":1,"id":%d,"yes":true}`, int(q["id"].(float64)))); out["ok"] != true {
+		t.Fatalf("answer refused: %v", out)
+	}
+	end = time.Now().Add(30 * time.Second)
+	for time.Now().Before(end) && !x.view().Passed[1] {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if v := x.view(); !v.Passed[1] || v.Ask != nil {
+		t.Fatalf("after yes: passed %v, ask %v", v.Passed, v.Ask)
 	}
 }

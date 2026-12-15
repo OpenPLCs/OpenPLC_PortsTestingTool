@@ -1731,6 +1731,30 @@
       "status": "draft"
     },
     {
+      "key": "knx.ext.lost_to_pc",
+      "port": "knx",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
+      "key": "knx.ext.lost_to_board",
+      "port": "knx",
+      "kind": "metric",
+      "firmware": [
+        "fixture",
+        "user"
+      ],
+      "op": "eq",
+      "value": "0",
+      "status": "draft"
+    },
+    {
       "key": "knx.recover.recover_ms",
       "port": "knx",
       "kind": "metric",

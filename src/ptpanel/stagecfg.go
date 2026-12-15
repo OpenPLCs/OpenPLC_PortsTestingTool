@@ -104,6 +104,10 @@ func (c stageCfg) inMethod(st ptitems.Stage, it ptitems.Item, refUnused bool) bo
 	if st == ptitems.Aging || !methodPorts[it.Port] {
 		return true
 	}
+	// A person's check (DO drop, PWM) is not a test method: shown with any (user 2026-12-14).
+	if personOnly(it) {
+		return true
+	}
 	switch c.method(st, it.Port, refUnused) {
 	case ptitems.PeerSelf:
 		return it.Offers(ptitems.PeerSelf)
@@ -194,7 +198,8 @@ var durations = map[string]time.Duration{
 // test runs once only (decision 139); aging is typed in (agingDurSecs).
 var stageDurations = map[ptitems.Stage][]string{
 	ptitems.Func: {"once"},
-	ptitems.User: {"once", "10m", "30m", "1"},
+	// The user-level test redoes the functional one: once only too (user 2026-12-14).
+	ptitems.User: {"once"},
 }
 
 // agingMaxSecs keeps the firmware's elapsed_ms (uint32 ms) from wrapping.
@@ -447,6 +452,10 @@ func onlyExt(it ptitems.Item) bool {
 // an outside instrument wired (decision 187). /api/items hands it to the page's cfgOn.
 func defaultOff(it ptitems.Item) bool {
 	if onlyExt(it) {
+		return true
+	}
+	// Ticked, the station needs somebody there (user 2026-12-14).
+	if personOnly(it) {
 		return true
 	}
 	if noAutoRoute(it) {
@@ -808,8 +817,8 @@ func (s *Server) configStep(st ptitems.Stage) ptstages.Func {
 		if len(picks) == 0 {
 			return fail("the " + string(st) + " configuration picks no item this board has")
 		}
-		// The user-level test runs every value of a swept required input (sweep.go).
-		picks = sweepPicks(st, picks, caps, d)
+		// The functional and user-level tests run every value of a swept required input (sweep.go).
+		picks = sweepPicks(st, picks, caps)
 		// With a duration the relays run by it, only their counts are configured (decision 123).
 		for i, p := range picks {
 			if d > 0 && ptlib.RunsToCount(p.Item) {
@@ -932,4 +941,10 @@ func demoCaps(ctx context.Context, b *ptboard.Board) (ptproto.Caps, error) {
 			return c, err
 		}
 	}
+}
+
+// personOnly says the item's only peer is a person: DO's drop and PWM in the
+// configurations (user 2026-12-14). The page warns in red (cfgPersonWarn).
+func personOnly(it ptitems.Item) bool {
+	return len(it.Peers) == 1 && it.Peers[0] == ptitems.PeerHuman
 }

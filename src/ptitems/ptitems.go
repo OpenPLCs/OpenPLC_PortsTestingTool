@@ -412,6 +412,8 @@ var (
 	// The one-way items that use an outside instrument: R&D's 「其他机器」 wiring,
 	// and the other test method in the functional / user-level tests (decisions 188, 191).
 	extStages = []Stage{RD, Func, User}
+	// Not in aging, where a port may not be wired and nobody is there.
+	rdFuncUserOnly = []Stage{RD, Func, User}
 )
 
 func session(port string, kv ...string) Target {
@@ -590,7 +592,8 @@ var Catalogue = func() []Item {
 		once(item("knx", "bus", 0, []Target{run("knx.pullup")}, rdOnly, none)),
 		excl(params(item("knx", "loop", 0, []Target{session("knx", "mode", "loopback")}, rdOnly, none, "knx"), "period"), "knx.mode"),
 		// Exchange with the PC (decision 246): board and this PC's KNX interface write to each other over the bus.
-		excl(item("knx", "ext", 0, []Target{session("knx", "mode", "frames", "ga", "none")}, rdOnly, pc), "knx.mode"),
+		// In the functional and user-level tests too (user 2026-12-14): KNX is tested there by this exchange.
+		excl(item("knx", "ext", 0, []Target{session("knx", "mode", "frames", "ga", "none")}, rdFuncUserOnly, pc), "knx.mode"),
 		// The KNX analyser window: board in mode=frames, this PC's KNX USB interface on the same bus (decision 151 #8).
 		live(excl(item("knx", "live", 0, []Target{session("knx", "mode", "frames", "ga", "none")}, rdOnly, pc), "knx.mode")),
 		// The reference DI the registration wires to each DO, direct or through a
@@ -600,7 +603,12 @@ var Catalogue = func() []Item {
 			session("din", "mode", "level")), AnswerNumber),
 		// Toggles are counted by a person; PWM is checked on a scope.
 		human(excl(params(item("dout", "blink", 0, []Target{session("dout", "mode", "blink", "duty", "255")}, rdOnly, hum, "dout-blink", "dout-blink-seen"), "period"), "dout.mode"), AnswerNumber),
-		human(excl(params(item("dout", "square", 0, []Target{session("dout", "mode", "hold", "duty", "128")}, rdOnly, hum), "ch", "res", "duty", "freq"), "dout.mode"), AnswerYesNo),
+		// Checked by a person in the functional and user-level tests too (user
+		// 2026-12-14); once-only, so it runs before DO's own items there.
+		human(once(excl(params(item("dout", "square", 0, []Target{session("dout", "mode", "hold", "duty", "128")}, rdFuncUserOnly, hum), "ch", "res", "duty", "freq"), "dout.mode")), AnswerYesNo),
+		// DO's drop under load, typed by a person channel by channel (drop.go); R&D
+		// has it as dout.load with a person as the peer (user 2026-12-14).
+		human(once(limit(params(item("dout", "drop", 0, []Target{session("dout", "mode", "hold", "duty", "255")}, rdFuncUserOnly, hum, "high-side-drop"), "ch"), ParamDropMax, "")), AnswerNumber),
 		live(excl(item("dout", "manual", 0, []Target{session("dout", "mode", "hold")}, rdOnly, hum), "dout.mode")),
 		// Every relay its own holds and count (decision 123); judged by the cycles
 		// its load fed back (decision 130): typed by a person in R&D, counted by

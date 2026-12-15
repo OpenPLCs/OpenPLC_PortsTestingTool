@@ -59,6 +59,7 @@ function cfgMethod(v, port) {
 // Same rule as stageCfg.inMethod: only the chosen method's items are shown and run.
 function cfgInMethod(v, it) {
   if (!cfgHasMethod(v, it.port)) { return true; }
+  if (cfgPersonOnly(it)) { return true; }   // a person's check is shown with any method (user 2026-12-14)
   const m = cfgMethod(v, it.port);
   const extOnly = it.peers.length === 1 && it.peers[0] === "ext";
   if (m === "self") { return !!it.loop; }
@@ -270,9 +271,16 @@ function cfgRunText(v, it, peer) {
   return T("cfg.run.timed", { d });
 }
 
+// Same rule as personOnly in stagecfg.go: DO's drop and PWM, checked by a person.
+const cfgPersonOnly = it => it.peers.length === 1 && it.peers[0] === "human";
+// What the person does, for the red 「需要人工」 line (user 2026-12-14).
+const CFG_PERSON_WHAT = { "dout.drop": "cfg.person_what.drop", "dout.square": "cfg.person_what.pwm" };
+const cfgPersonWarn = (v, it) => cfgPersonOnly(it) && v !== "rd" && cfgOn(v, it);
+
 // The warnings CfgItemNotes keeps in sight while the card's 说明 is closed (decision 195).
 function cfgItemWarns(v, it) {
   const peer = cfgEffPeer(v, it);
+  if (cfgPersonWarn(v, it)) { return true; }
   return !!(peer === "ref" && ((stageCfgs || {}).mismatch || {})[it.id]) || (cfgFixedRef(it) && peer === "human");
 }
 
@@ -283,8 +291,9 @@ function CfgItemNotes({ v, it, xid }) {
   const mm = peer === "ref" && ((stageCfgs || {}).mismatch || {})[it.id];   // decision 134
   const subs = TPL_SUBS.filter(s => s.k !== "safety" && it.stages.includes(s.k)).map(s => T(s.name));
   return [
+    cfgPersonWarn(v, it) ? html`<div class="hint person" data-cfgperson=${it.id}>${T("cfg.person_warn", { what: T(CFG_PERSON_WHAT[it.id] || "cfg.person_what.drop") })}</div>` : null,
     mm ? html`<div class="hint warn" data-cfgmismatch=${it.id}>${mm}</div>` : null,
-    cfgFixedRef(it) && peer === "human" ? html`<div class="hint warn" data-cfgnoauto=${it.id}>${T("cfg.no_auto")}</div>`
+    cfgPersonOnly(it) ? null : cfgFixedRef(it) && peer === "human" ? html`<div class="hint warn" data-cfgnoauto=${it.id}>${T("cfg.no_auto")}</div>`
       : h ? html`<div class=${explCls(xid, "hint")} data-cfghuman=${it.id}>${h}</div>` : null,
     // Explanation, behind the card's 「说明」 (decision 195); the warnings above stay in sight.
     html`<h3 class=${explCls(xid, "")}>${T("cfg.run.head")}</h3>`,

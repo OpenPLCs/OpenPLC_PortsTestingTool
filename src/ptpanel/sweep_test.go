@@ -1,9 +1,9 @@
 package ptpanel
 
-// The user-level test runs every value of a swept required input: each baud
-// the board states on RS232, RS485 and CAN, and the network address by DHCP
-// then fixed (user 2026-12-14). The fixture's own steps (functional, aging)
-// keep their one value.
+// The functional test, and the user-level test that redoes it, run every value
+// of a swept required input: each baud the board states on RS232, RS485 and
+// CAN, and the network address by DHCP then fixed (user 2026-12-14). Aging,
+// where some ports are not wired, and R&D keep the configured value.
 
 import (
 	"context"
@@ -42,7 +42,7 @@ func TestUserLevelSweepsEveryBaudTheBoardStates(t *testing.T) {
 		catPick(t, "rs232.peer", ptitems.PeerPC, map[string]string{"baud": "115200", "period": "500"}),
 		catPick(t, "temp.read", ptitems.PeerNone, nil),
 	}
-	got := sweepPicks(ptitems.User, picks, caps, 0)
+	got := sweepPicks(ptitems.User, picks, caps)
 	want := "rs232.peer[baud=9600] rs232.peer[baud=19200] rs232.peer[baud=38400] rs232.peer[baud=57600] " +
 		"rs232.peer[baud=115200] rs232.peer[baud=230400] temp.read"
 	if s := sweepSummary(got); s != want {
@@ -60,25 +60,16 @@ func TestUserLevelSweepsEveryBaudTheBoardStates(t *testing.T) {
 	}
 }
 
-func TestFixtureStepsDoNotSweep(t *testing.T) {
+func TestFunctionalSweepsAgingAndRDDoNot(t *testing.T) {
 	caps := cfgGoldenCaps(t)
-	for _, st := range []ptitems.Stage{ptitems.Func, ptitems.Aging, ptitems.RD} {
-		picks := []ItemPick{catPick(t, "rs485.peer", ptitems.PeerPC, map[string]string{"baud": "115200"})}
-		if s := sweepSummary(sweepPicks(st, picks, caps, 0)); s != "rs485.peer" {
+	picks := []ItemPick{catPick(t, "rs485.peer", ptitems.PeerPC, map[string]string{"baud": "115200"})}
+	if n := len(sweepPicks(ptitems.Func, picks, caps)); n != 5 {
+		t.Errorf("functional ran RS485 %d times, want each of its 5 bauds", n)
+	}
+	for _, st := range []ptitems.Stage{ptitems.Aging, ptitems.RD} {
+		if s := sweepSummary(sweepPicks(st, picks, caps)); s != "rs485.peer" {
 			t.Errorf("%s: %s, want the configured run only", st, s)
 		}
-	}
-}
-
-// With a duration the configured pick still runs in the timed part; the sweep
-// runs before it, one value at a time.
-func TestTimedUserLevelKeepsTheConfiguredRun(t *testing.T) {
-	picks := []ItemPick{catPick(t, "rs485.peer", ptitems.PeerPC, map[string]string{"baud": "115200"})}
-	got := sweepPicks(ptitems.User, picks, cfgGoldenCaps(t), 30*time.Minute)
-	want := "rs485.peer[baud=9600] rs485.peer[baud=19200] rs485.peer[baud=38400] rs485.peer[baud=57600] " +
-		"rs485.peer[baud=115200] rs485.peer"
-	if s := sweepSummary(got); s != want {
-		t.Fatalf("got  %s\nwant %s", s, want)
 	}
 }
 
@@ -86,7 +77,7 @@ func TestTimedUserLevelKeepsTheConfiguredRun(t *testing.T) {
 // in a sweep the reference board follows the board under test.
 func TestCANSweepTakesTheReferenceBoardAlong(t *testing.T) {
 	caps := cfgGoldenCaps(t)
-	ref := sweepPicks(ptitems.User, []ItemPick{catPick(t, "can.peer", ptitems.PeerRef, nil)}, caps, 0)
+	ref := sweepPicks(ptitems.User, []ItemPick{catPick(t, "can.peer", ptitems.PeerRef, nil)}, caps)
 	if len(ref) != 4 {
 		t.Fatalf("CAN swept %d values, want 4", len(ref))
 	}
@@ -95,7 +86,7 @@ func TestCANSweepTakesTheReferenceBoardAlong(t *testing.T) {
 			t.Errorf("%s: board %q, reference board %q", p.Sweep, p.Params["baud"], p.RefParams["baud"])
 		}
 	}
-	for _, p := range sweepPicks(ptitems.User, []ItemPick{catPick(t, "can.peer", ptitems.PeerPC, nil)}, caps, 0) {
+	for _, p := range sweepPicks(ptitems.User, []ItemPick{catPick(t, "can.peer", ptitems.PeerPC, nil)}, caps) {
 		if p.RefParams != nil {
 			t.Errorf("%s against this PC's CANable sets the reference board: %v", p.Sweep, p.RefParams)
 		}
@@ -103,7 +94,7 @@ func TestCANSweepTakesTheReferenceBoardAlong(t *testing.T) {
 }
 
 func TestEthSweepIsDHCPThenFixed(t *testing.T) {
-	got := sweepPicks(ptitems.User, []ItemPick{catPick(t, "eth.xfer", ptitems.PeerPC, map[string]string{"ip": "dhcp"})}, cfgGoldenCaps(t), 0)
+	got := sweepPicks(ptitems.User, []ItemPick{catPick(t, "eth.xfer", ptitems.PeerPC, map[string]string{"ip": "dhcp"})}, cfgGoldenCaps(t))
 	if s := sweepSummary(got); s != "eth.xfer[ip=dhcp] eth.xfer[ip="+ptitems.StaticIP+"]" {
 		t.Fatalf("got %s", s)
 	}
@@ -147,7 +138,7 @@ func TestFixedAddressIsTheOneDHCPGave(t *testing.T) {
 // Swept runs go one by one even in a timed step, and a failure names the value.
 func TestSweptRunsGoOneByOneAndAFailureNamesTheValue(t *testing.T) {
 	caps := cfgGoldenCaps(t)
-	picks := sweepPicks(ptitems.User, []ItemPick{catPick(t, "rs232.peer", ptitems.PeerPC, nil)}, caps, 0)
+	picks := sweepPicks(ptitems.User, []ItemPick{catPick(t, "rs232.peer", ptitems.PeerPC, nil)}, caps)
 	var ran []string
 	run := func(ctx context.Context, ps []ItemPick, timed bool) ptreport.StepResult {
 		if timed || len(ps) != 1 {

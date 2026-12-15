@@ -8,6 +8,7 @@ package ptpanel
 
 import (
 	"fmt"
+	"strings"
 
 	"PortTool/src/ptitems"
 	"PortTool/src/ptlib"
@@ -44,8 +45,10 @@ func itemsOutcome(steps []ptreport.StepResult, stopped bool) (ptreport.Outcome, 
 		switch {
 		case o == ptreport.OutcomePass, o == ptlib.Recorded:
 		case o == ptreport.OutcomeSkipped:
-			if !skipFine[st.Reason] && notRun == "" {
-				notRun = fmt.Sprintf("%s: %s: %s", st.ID, st.Reason, NotRunHint)
+			// The reason code is the first word; the engine may add a detail after it.
+			code, _, _ := strings.Cut(st.Reason, " ")
+			if !skipFine[code] && notRun == "" {
+				notRun = fmt.Sprintf("%s: %s: %s", st.ID, code, NotRunHint)
 			}
 		case o == ptreport.OutcomeStopped && stopped:
 		default:

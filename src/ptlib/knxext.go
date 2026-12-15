@@ -16,8 +16,10 @@ import (
 
 	"PortTool/src/knxusb"
 	"PortTool/src/ptboard"
+	"PortTool/src/ptcheck"
 	"PortTool/src/ptproto"
 	"PortTool/src/ptreport"
+	"PortTool/src/ptspec"
 )
 
 const (
@@ -144,7 +146,18 @@ func (e *Engine) runKNXExt(ctx context.Context, j *job) (ptreport.Outcome, strin
 		e.addAttempts(j, att)
 		return ptreport.OutcomeStopped, ReasonStopped, ""
 	}
-	if toPC == knxExtCount && toBoard == knxExtCount {
+	// Judged by the port spec table (decision 255): nothing lost either way.
+	lost := map[string]string{"lost_to_pc": strconv.Itoa(knxExtCount - toPC), "lost_to_board": strconv.Itoa(knxExtCount - toBoard)}
+	checks := []ptcheck.Check{{Field: "lost_to_pc", Spec: "knx.ext.lost_to_pc"}, {Field: "lost_to_board", Spec: "knx.ext.lost_to_board"}}
+	for i := range checks {
+		if err := ptspec.Resolve(&checks[i]); err != nil {
+			o, d := e.recordErr(j, att, err)
+			return o, "", d
+		}
+	}
+	got, pass := ptcheck.EvalAll(checks, func(f string) (string, bool) { v, ok := lost[f]; return v, ok })
+	att.Checks = append(att.Checks, got...)
+	if pass {
 		att.Outcome = ptreport.OutcomePass
 		e.addAttempts(j, att)
 		return ptreport.OutcomePass, "", ""

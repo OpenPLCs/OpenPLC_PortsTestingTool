@@ -430,7 +430,7 @@ func TestConfigStepFromTheSavedConfig(t *testing.T) {
 	}
 	s.caps, s.board = cfgGoldenCaps(t), new(ptboard.Board)
 	cfg := stageCfg{PortsOff: map[string]bool{"eth": true, "usb": true, "sd": true, "sdram": true, "din": true,
-		"ain": true, "aout": true, "rs232": true, "rs485": true, "can": true, "dout": true, "relay": true},
+		"ain": true, "aout": true, "rs232": true, "rs485": true, "can": true, "dout": true, "relay": true, "knx": true},
 		Items: map[string]itemCfg{}}
 	if out := postCfg(t, s.Handler(), map[string]any{"stage": "func", "cfg": cfg}); out["error"] != nil {
 		t.Fatal(out["error"])
@@ -447,7 +447,9 @@ func TestConfigStepFromTheSavedConfig(t *testing.T) {
 	}{{"aging", "forever", false}, {"aging", "once", false}, {"aging", "8", true}, {"aging", "3", true},
 		{"aging", "90m", true}, {"aging", "0", false}, {"aging", "0m", false}, {"aging", "1.5", false},
 		{"aging", "1001", false}, {"aging", "-2", false}, {"func", "once", true},
-		{"func", "10m", false}, {"func", "1", false}, {"func", "4", false}, {"user", "30m", true}, {"user", "3", false}} {
+		{"func", "10m", false}, {"func", "1", false}, {"func", "4", false},
+		// The user-level test redoes the functional one: once only too (user 2026-12-14).
+		{"user", "once", true}, {"user", "30m", false}, {"user", "1", false}, {"user", "3", false}} {
 		out := postCfg(t, s.Handler(), map[string]any{"stage": c.stage, "cfg": stageCfg{Duration: c.dur}})
 		if (out["error"] == nil) != c.ok {
 			t.Errorf("%s %q: error %v, want accepted=%v", c.stage, c.dur, out["error"], c.ok)
@@ -462,7 +464,7 @@ func TestRetiredDurationReadsAsTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := loadStageCfgs()
-	if f.Aging.Duration != "4" || f.Func.Duration != "once" || f.User.Duration != "30m" {
+	if f.Aging.Duration != "4" || f.Func.Duration != "once" || f.User.Duration != "once" {
 		t.Errorf("got aging %q func %q user %q", f.Aging.Duration, f.Func.Duration, f.User.Duration)
 	}
 	// A functional time saved before decision 139 reads as single.
@@ -639,7 +641,8 @@ func TestLoopBackMethodTakesTheHarnessGroup(t *testing.T) {
 }
 
 // Decision 203: the user-level configuration is the functional one with its
-// own duration; what is posted for it besides the duration is dropped.
+// own duration (once only now, user 2026-12-14); what is posted for it
+// besides the duration is dropped.
 func TestUserFollowsFunc(t *testing.T) {
 	useTempStageCfg(t)
 	h := New().Handler()
@@ -649,15 +652,15 @@ func TestUserFollowsFunc(t *testing.T) {
 	if out := postCfg(t, h, map[string]any{"stage": "func", "cfg": fn}); out["error"] != nil {
 		t.Fatal(out["error"])
 	}
-	us := stageCfg{Duration: "30m", PortsOff: map[string]bool{"can": true}, Items: map[string]itemCfg{"sdram.hold": {On: &off}}}
+	us := stageCfg{Duration: "once", PortsOff: map[string]bool{"can": true}, Items: map[string]itemCfg{"sdram.hold": {On: &off}}}
 	if out := postCfg(t, h, map[string]any{"stage": "user", "cfg": us}); out["error"] != nil {
 		t.Fatal(out["error"])
 	}
 	f := loadStageCfgs()
 	want := f.Func
-	want.Duration = "30m"
+	want.Duration = "once"
 	if !reflect.DeepEqual(f.User, want) {
-		t.Fatalf("user-level %+v, want the functional one with 30m %+v", f.User, want)
+		t.Fatalf("user-level %+v, want the functional one, once %+v", f.User, want)
 	}
 	b, err := os.ReadFile(stageCfgPath())
 	if err != nil {
@@ -667,7 +670,7 @@ func TestUserFollowsFunc(t *testing.T) {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		t.Fatal(err)
 	}
-	if got := string(raw["user"]); !strings.Contains(got, `"30m"`) || strings.Contains(got, "items") || strings.Contains(got, "ports_off") {
+	if got := string(raw["user"]); !strings.Contains(got, `"once"`) || strings.Contains(got, "items") || strings.Contains(got, "ports_off") {
 		t.Errorf("file keeps more than the duration for user-level: %s", got)
 	}
 }

@@ -125,6 +125,7 @@ func (st *Stations) Handler() http.Handler {
 	mux.HandleFunc("/api/stlink/select", st.handleStlinkSelect)
 	mux.HandleFunc("/api/line", st.handleLine)
 	mux.HandleFunc("/api/line/act", st.handleLineAct)
+	mux.HandleFunc("/api/line/ask", st.handleLineAsk)
 	mux.HandleFunc("/api/line/history", st.handleLineHistory)
 	mux.HandleFunc("/api/line/record", st.handleLineRecord)
 	mux.HandleFunc("/api/templates", st.handleTemplates)
@@ -342,3 +343,24 @@ func (st *Stations) handleLineAct(w http.ResponseWriter, r *http.Request) {
 
 var lineActs = map[string]bool{"flash": true, "start": true, "continue": true, "restart": true, "pause": true, "resume": true,
 	"remove": true, "keepaging": true, "reage": true, "cancelage": true, "redetect": true}
+
+// handleLineAsk answers the question a station's running step waits on, from
+// the big screen (user 2026-12-14): {"n": station, then the /api/ask reply}.
+func (st *Stations) handleLineAsk(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		N int `json:"n"`
+		askReply
+	}
+	if r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&b) != nil {
+		writeErr(w, 400, m("go.station.bad_request"))
+		return
+	}
+	st.mu.Lock()
+	x := st.list[b.N]
+	st.mu.Unlock()
+	if x == nil {
+		writeErr(w, 404, m("go.station.none", "n", b.N))
+		return
+	}
+	writeJSON(w, 200, x.line.api("POST", "/api/ask", b.askReply))
+}

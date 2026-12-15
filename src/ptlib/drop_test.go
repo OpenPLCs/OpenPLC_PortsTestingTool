@@ -48,3 +48,26 @@ func TestDropLimit(t *testing.T) {
 		t.Error("drop_max takes empty or a number of 0 or more")
 	}
 }
+
+// The functional test's DO drop (user 2026-12-14) is R&D's per-channel walk:
+// one DO on at a time while a person measures it.
+func TestDoutDropIsThePersonsWalk(t *testing.T) {
+	plan, err := ptplan.Load("../plans/station6-poweron.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := build(ptitems.Catalogue, plan, ptproto.Caps{}, []Pick{{ID: "dout.drop", On: true, Peer: ptitems.PeerHuman}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, j := range jobs {
+		if j.item.ID != "dout.drop" {
+			continue
+		}
+		if !j.drop || len(j.steps) != 1 || j.steps[0].ID != dropStep || j.fail != "" {
+			t.Errorf("dout.drop: drop=%v steps=%v fail=%q, want the per-channel walk on %s", j.drop, j.steps, j.fail, dropStep)
+		}
+		return
+	}
+	t.Fatal("no job for dout.drop")
+}

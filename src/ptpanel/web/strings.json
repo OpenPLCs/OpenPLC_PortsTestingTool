@@ -2060,6 +2060,13 @@
    "de": "Noch nicht erkannt: {list}",
    "de_of": "619943ef"
   },
+  "line.ask.head": {
+   "zh": "需要人工",
+   "en": "Needs a person",
+   "en_of": "ffa17d38",
+   "de": "Braucht eine Person",
+   "de_of": "ffa17d38"
+  },
   "line.prep": {
    "zh": "准备",
    "en": "Prep",
@@ -4783,6 +4790,27 @@
    "de": "Ein Oszilloskop an die zu beobachtende DO-Klemme anschließen\nAuflösung, Frequenz und Tastgrad einstellen, dann „Start“ drücken\nWährend der Ausgang an ist, fragt das Panel, ob das Oszilloskop die richtige Frequenz und den richtigen Tastgrad zeigt; ehrlich antworten",
    "de_of": "1476912c"
   },
+  "lib.item.dout.drop.name": {
+   "zh": "DO 带负载压降（人量）",
+   "en": "DO drop under load (measured by a person)",
+   "en_of": "6545e89c",
+   "de": "DO-Spannungsabfall unter Last (von Hand gemessen)",
+   "de_of": "6545e89c"
+  },
+  "lib.item.dout.drop.goal": {
+   "zh": "确认每一路 DO 带负载导通时，供电电压和端子电压之差不超过指标。",
+   "en": "Check that with each DO on under load, supply voltage minus terminal voltage stays within the limit.",
+   "en_of": "190185d6",
+   "de": "Prüfen, dass bei jedem eingeschalteten DO unter Last Versorgungsspannung minus Klemmenspannung im Grenzwert bleibt.",
+   "de_of": "190185d6"
+  },
+  "lib.item.dout.drop.how": {
+   "zh": "每路 DO 接上负载，万用表准备好\n板子一次只开一路，面板提示量哪一路\n量 24 V 电源和这一路端子之间的电压，填进去（例：20 V、19.9 V 填 0.1）\n填完自动关这一路、开下一路",
+   "en": "Put a load on each DO and have a multimeter ready\nThe board turns one DO on at a time and the panel says which\nMeasure between the 24 V supply and that terminal and type it (e.g. 20 V and 19.9 V: type 0.1)\nThat DO goes off and the next one comes on",
+   "en_of": "78f8d0d4",
+   "de": "Jeden DO mit einer Last versehen, Multimeter bereithalten\nDie Platine schaltet jeweils einen DO ein, das Panel sagt welchen\nZwischen 24-V-Versorgung und dieser Klemme messen und eintragen (z. B. 20 V und 19,9 V: 0,1 eintragen)\nDieser DO geht aus, der nächste an",
+   "de_of": "78f8d0d4"
+  },
   "lib.item.relay.cycle.name": {
    "zh": "继电器开合",
    "en": "Relay switching",
@@ -6413,6 +6441,27 @@
    "en_of": "e95cc179",
    "de": "In den Vorrichtungsprüfungen kein Weg über die Referenzplatine, also nicht prüfbar: solange angehakt, startet dieser Schritt nicht",
    "de_of": "e95cc179"
+  },
+  "cfg.person_warn": {
+   "zh": "需要人工：这一项要人在工位上{what}，勾着时完整测试会停下来等人回答",
+   "en": "Needs a person: somebody at the station has to {what}; while ticked, the full test stops and waits for the answer",
+   "en_of": "50d57fd2",
+   "de": "Braucht eine Person: jemand an der Station muss {what}; solange angehakt, hält der Komplett-Test an und wartet auf die Antwort",
+   "de_of": "50d57fd2"
+  },
+  "cfg.person_what.drop": {
+   "zh": "用万用表逐路量 DO 压降",
+   "en": "measure each DO's drop with a multimeter",
+   "en_of": "842a67eb",
+   "de": "den Spannungsabfall jedes DO mit dem Multimeter messen",
+   "de_of": "842a67eb"
+  },
+  "cfg.person_what.pwm": {
+   "zh": "用示波器逐路看 DO 的 PWM 波形",
+   "en": "look at each DO's PWM on an oscilloscope",
+   "en_of": "2a1eba25",
+   "de": "die PWM jedes DO am Oszilloskop ansehen",
+   "de_of": "2a1eba25"
   },
   "cfg.run.points_first": {
    "zh": "逐点测：选了时长时在开头跑一遍，不随时长重复。",

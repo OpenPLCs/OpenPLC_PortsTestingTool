@@ -326,3 +326,12 @@ func knxRemember(id string) {
 	st.KNXKnown = append(st.KNXKnown, id)
 	_ = saveSettings(st)
 }
+
+// knxReady says this PC has a KNX interface picked and found, for the big
+// screen's wiring check (user 2026-12-14).
+func (s *Server) knxReady() bool {
+	c := &s.conn
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.knx.pick != "" && knxHas(c.knx.ifaces, c.knx.pick)
+}

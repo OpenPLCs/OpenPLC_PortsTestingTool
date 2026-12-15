@@ -699,8 +699,8 @@ func checkSharedRange(p *Page) {
 	check(other.Count() == 1 && other.Value() == "v", "the user-level page shows the same AI2 range", otherText)
 	// Decision 203: ⑤ follows ①; only its duration is its own.
 	check(other.Count() == 1 && other.Disabled() && p.L(`#lports input[data-cfgport="ain"]`).Disabled() &&
-		p.L(`#itemcards select[data-userdur]`).Enabled(),
-		"the user-level page shows ①'s settings read-only, with its own duration (decision 203)")
+		p.L(`#itemcards [data-userdur="once"]`).Count() == 1,
+		"the user-level page shows ①'s settings read-only, and runs once like ① (decision 203, user 2026-12-14)")
 	openSub(p, "func")
 	p.L(lport("ain")).Click()
 	p.Wait(300)

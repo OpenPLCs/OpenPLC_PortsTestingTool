@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"PortTool/src/ptitems"
 	"PortTool/src/ptboard"
 	"PortTool/src/ptplan"
 	"PortTool/src/ptproto"
@@ -86,6 +87,9 @@ type lineTile struct {
 	Cur      string         `json:"cur,omitempty"`     // the item running now: "port|item"
 	EstMS    int64          `json:"est_ms,omitempty"`  // the step's time last run on this PC
 	LED      bool           `json:"led"`               // LED3 as the tile shows it
+	// Ask is the question the running step is waiting on (DO drop, PWM: user
+	// 2026-12-14), answered through /api/line/ask; nil when none.
+	Ask map[string]any `json:"ask,omitempty"`
 }
 
 type lineStation struct {
@@ -790,14 +794,42 @@ func (x *lineStation) attach(uid, fw string) {
 
 // wiringNeeded is the adapters the functional test's ticked ports use.
 func (x *lineStation) wiringNeeded() []string {
-	c := x.srv.cfgs().Func
+	f := x.srv.cfgs()
+	return f.Func.lineWiring(f.RefUnused)
+}
+
+// lineWiring is what the functional test needs wired before it starts: the
+// RS485 and CAN adapters, and a KNX interface when the KNX exchange is ticked
+// (user 2026-12-14).
+func (c stageCfg) lineWiring(refUnused bool) []string {
 	need := []string{}
 	for _, p := range []string{"rs485", "can"} {
 		if !c.PortsOff[p] {
 			need = append(need, p)
 		}
 	}
+	if it, ok := catalogueItem("knx.ext"); ok && !c.PortsOff["knx"] && c.on(ptitems.Func, it, refUnused) {
+		need = append(need, "knx")
+	}
 	return need
+}
+
+// lineMissing is what of need is not there: an adapter the match has not
+// recognised, or no KNX interface on this PC.
+func lineMissing(need []string, terms map[string]any, knxReady bool) []string {
+	missing := []string{}
+	for _, p := range need {
+		if p == "knx" {
+			if !knxReady {
+				missing = append(missing, p)
+			}
+			continue
+		}
+		if tm, _ := terms[p].(map[string]any); tm == nil || tm["ok"] != true {
+			missing = append(missing, p)
+		}
+	}
+	return missing
 }
 
 func (x *lineStation) checkWiring() {
@@ -817,11 +849,7 @@ func (x *lineStation) checkWiring() {
 	terms, _ := mt["terms"].(map[string]any)
 	missing := []string{}
 	if mt["sim"] != true {
-		for _, p := range x.wiringNeeded() {
-			if tm, _ := terms[p].(map[string]any); tm == nil || tm["ok"] != true {
-				missing = append(missing, p)
-			}
-		}
+		missing = lineMissing(x.wiringNeeded(), terms, x.srv.knxReady())
 	}
 	x.set(func(t *lineTile) { t.Missing = missing })
 	if len(missing) > 0 {
@@ -896,6 +924,7 @@ func (x *lineStation) watchRun() {
 		x.progress(f)
 		return
 	}
+	x.set(func(t *lineTile) { t.Ask = nil })
 	t := x.view()
 	st, _ := f["status"].(map[string]any)
 	o, _ := st[strconv.Itoa(int(lineSteps[t.Step-1].Stage))].(string)
@@ -916,6 +945,8 @@ func (x *lineStation) watchRun() {
 
 // progress copies the running step's item count and current item to the tile.
 func (x *lineStation) progress(f map[string]any) {
+	ask, _ := f["ask"].(map[string]any)
+	x.set(func(t *lineTile) { t.Ask = ask })
 	run, _ := f["run"].(map[string]any)
 	if run == nil {
 		return

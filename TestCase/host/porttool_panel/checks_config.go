@@ -121,9 +121,9 @@ func checkStageConfigs(p *Page) {
 	Section("stage configurations")
 	p.L("#clear").Click()
 	openSub(p, "user")
-	// Step ⑤'s own setting is its time; the relay checks below run by it (decision 203).
-	p.L(`#itemcards select[data-userdur]`).Select("1")
-	p.Wait(300)
+	// Step ⑤ redoes ① on the board package: once, like it (user 2026-12-14).
+	check(p.L(`#itemcards [data-userdur="once"]`).Count() == 1 && p.L(`#itemcards select[data-userdur]`).Count() == 0,
+		"step ⑤ runs once, like ①: no time to pick")
 	openSub(p, "func")
 	p.L(lport("temp")).Click()
 	p.Wait(300)
@@ -191,6 +191,7 @@ func checkStageConfigs(p *Page) {
 		p.Eval("api('/api/analog/ranges', {ranges: {AI1: 'v'}})") // the shared UID back to the product default
 	}
 	checkRelayConfigs(p)
+	checkPersonItems(p)
 
 	openSub(p, "func")
 	p.L(lport("usb")).Click()
@@ -344,32 +345,8 @@ func checkRelayConfigs(p *Page) {
 	p.L(lport("relay")).Click()
 	p.Wait(300)
 	checkRelayAll(p, "func")
-	// User-level is set to 1 h above: with a duration the relays run by it and
-	// only the count is typed, so they cannot overrun (decision 123). The count
-	// is ①'s (decision 203).
-	p.L(`#itemcards [data-relaytick="1"]`).Check()
-	p.Wait(400)
-	relayFill(p, 1, "count", "2")
-	openSub(p, "user")
-	p.L(lport("relay")).Click()
-	p.Wait(300)
-	by := p.L("#itemcards [data-relaybytest]")
-	byText := ""
-	if by.Count() > 0 {
-		byText = by.Text()
-	}
-	check(by.Count() == 1 && strings.Contains(by.Text(), "1 小时") && p.L(`#itemcards [data-relayseg="by"]`).Count() == 0 &&
-		relayCell(p, 1, "closeS").Count() == 0 && relayCell(p, 1, "minutes").Count() == 0,
-		"user-level 1 h: the relays run by the test's time, only the count is typed", byText)
-	derived := p.L(`#itemcards [data-relayderived="1"]`).Text()
-	check(strings.Contains(derived, "900.0"), "2 cycles in 1 h: 900 s closed and 900 s open each", derived)
-	check(p.L("#itemcards [data-relayover]").Count() == 0, "and there is no over-time note any more")
-	openSub(p, "func")
-	p.L(lport("relay")).Click()
-	p.Wait(300)
-	relayFill(p, 1, "count", "")
-	p.L(`#itemcards [data-relaytick="1"]`).Uncheck()
-	p.Wait(400)
+	// The relays running by a test's time (decision 123) is aging's now: ⑤ runs
+	// once like ① (user 2026-12-14), so its relay card is ①'s as typed.
 	// 101 shows the note, and it is only a note.
 	warn := p.L(`#itemcards [data-relaywarn="1"]`)
 	check(!warn.Visible(), "no note while the count is empty")
@@ -441,5 +418,37 @@ func checkRelayAll(p *Page, where string) {
 	for c, on := range before {
 		tick(c + 1).SetChecked(on)
 		p.Wait(100)
+	}
+}
+
+// checkPersonItems: DO's drop and PWM are in the functional test, unticked by
+// default; ticked, the card says in red that a person is needed (user
+// 2026-12-14). Put back unticked afterwards.
+func checkPersonItems(p *Page) {
+	Section("DO checks that need a person")
+	openSub(p, "func")
+	p.L(lport("dout")).Click()
+	p.Wait(300)
+	for _, id := range []string{"dout.drop", "dout.square"} {
+		box := p.L(`#itemcards input[data-pick="` + id + `"]`)
+		red := p.L(`#itemcards [data-cfgperson="` + id + `"]`)
+		if !check(box.Count() == 1, id+": on the functional DO card") {
+			continue
+		}
+		check(!box.Checked() && red.Count() == 0, id+": unticked by default, no red note")
+		box.Check()
+		p.Wait(400)
+		txt := ""
+		if red.Count() > 0 {
+			txt = red.Text()
+		}
+		check(red.Count() == 1 && red.Visible() && strings.Contains(txt, "需要人工"), id+": ticked, a red note says a person is needed", txt)
+		check(red.Count() == 1 && p.Eval("s => getComputedStyle(document.querySelector(s)).color", `#itemcards [data-cfgperson="`+id+`"]`).S() ==
+			p.Eval("(() => { const d = document.createElement('div'); d.style.color = 'var(--err)';"+
+				" document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; })()").S(),
+			id+": and the note is in the error red")
+		box.Uncheck()
+		p.Wait(400)
+		check(red.Count() == 0, id+": unticked again, the note goes")
 	}
 }
