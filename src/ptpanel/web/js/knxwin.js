@@ -139,7 +139,8 @@ function KnxEnds({ v, run }) {
     <div class=${"kwend " + h.cls} data-kwend="board">
       <div class="kwt"><span class="kwdot"></span>${T("knxwin.b.title", { word: h.word })}</div>
       <div>${h.line}${Help(tipB)}</div>
-      <div class="kwsub">${T("knxwin.b.counts", { good: v.good || 0, bad: v.bad_total || 0, ack: v.ack_total || 0 })}</div>
+      <div class="kwsub">${T("knxwin.b.counts", { good: v.good || 0, bad: v.bad_total || 0, ack: v.ack_total || 0 })}${
+        (b.hidden || 0) > 0 ? Help(T("knxwin.b.hidden", { n: b.hidden })) : null}</div>
       ${/* Telegrams that pass only with every byte inverted: said aloud, not left in a note (decision 249). */ ""}
       ${(b.crc_inv || 0) > 0 ? html`<div class="kwinv" data-kwinv=${String(b.crc_inv)}>${T(h.noisy ? "knxwin.b.inv_noise" : "knxwin.b.inv", { n: b.crc_inv })}${
         Help(T("knxwin.b.inv_tip"))}</div>` : null}

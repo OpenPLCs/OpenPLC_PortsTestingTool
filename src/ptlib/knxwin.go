@@ -78,6 +78,7 @@ type KNXBoard struct {
 	Acks     int    `json:"acks"`
 	AckOther int    `json:"ack_other"`
 	Partial  int    `json:"partial"`
+	Hidden   int    `json:"hidden"` // noise the board only counted, over its line budget (decision 261)
 	BadChars int    `json:"bad_chars"`
 	Pulses   int    `json:"pulses"`
 	Dropped  int    `json:"dropped"`
@@ -511,6 +512,15 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 				b.Tx, b.Rx = num("tx_frames"), num("rx_frames")
 				b.CRCRaw, b.CRCInv, b.CRCBad = num("crc_raw"), num("crc_inv"), num("crc_bad")
 				b.Acks, b.AckOther, b.Partial = num("acks"), num("ack_other"), num("partial")
+				b.Hidden = num("hidden")
+				// Fixture 0.19.3 gives noise a line budget (decision 261): the
+				// totals come from the board's counters, the lines are a sample.
+				if b.CRCBad > v.BadTotal {
+					v.BadTotal = b.CRCBad
+				}
+				if n := b.Acks + b.AckOther; n > v.AckTotal {
+					v.AckTotal = n
+				}
 			case "knx":
 				b := &v.Board
 				b.Bus = get(f, "bus")

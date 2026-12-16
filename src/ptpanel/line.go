@@ -415,6 +415,11 @@ func (x *lineStation) lost() {
 // 「电脑上看到的板子」: a board without the current fixture firmware waits in
 // needflash for its 烧写 button (C.3.6 「左 · 接线」). Nothing else runs.
 func (x *lineStation) rdAttach() {
+	// 自动找 is trying every port for the control port (match.go): connecting
+	// now would hold one of them open (decision 263).
+	if x.srv.ctlSearch.Load() {
+		return
+	}
 	_, want := fixtureImage()
 	x.mu.Lock()
 	port := x.control

@@ -355,6 +355,22 @@ function gearPick(n, reg, d, anchor, after) {
         store(j.found);
       }]);
     }
+    if (reg === "rs485" || reg === "can") {
+      // From scratch (decision 263): the adapter this panel holds is let go,
+      // every converter sends its code word again, and what the board hears is
+      // chosen; an old choice it does not confirm is forgotten.
+      items.push([T("html.ctl_auto"), async () => {
+        const j = await api(base + "/api/match", { fresh: true });
+        if (j.error) { alert(j.error); return; }
+        for (let i = 0; i < 40; i++) {
+          await new Promise(t => setTimeout(t, 500));
+          const c = await api(base + "/api/conn");
+          if (!(c.match || {}).running) { break; }
+        }
+        if (after) { await after(); }
+        if ($("#lnmodal").classList.contains("open")) { gearModal(n, after, true); }
+      }]);
+    }
     for (const p of d.ports.filter(p => p.name !== "sim" && want(p))) {
       const rs232 = reg === "control" && looksLikeRs232(p.label || "");
       items.push([(p.label || p.name) + (rs232 ? T("ui.loadPorts.2") : ""), () => store(p.name)]);

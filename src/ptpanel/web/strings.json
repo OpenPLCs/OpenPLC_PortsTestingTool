@@ -11916,6 +11916,20 @@
    "de": "Eigener USB-Port der Platine, nicht versucht",
    "de_of": "83290c35"
   },
+  "go.match.skip.control": {
+   "zh": "板子的控制口，不试",
+   "en": "The board's control port, not tried",
+   "en_of": "319cda1c",
+   "de": "Steueranschluss der Platine, nicht versucht",
+   "de_of": "319cda1c"
+  },
+  "go.match.skip.ref": {
+   "zh": "标准机接在这个口上，不试",
+   "en": "The reference board is on this port, not tried",
+   "en_of": "e4b439a0",
+   "de": "Hier hängt die Referenzplatine, nicht versucht",
+   "de_of": "e4b439a0"
+  },
   "go.match.skip.canable": {
    "zh": "CAN 转换器，不试",
    "en": "CAN converter, not tried",
@@ -11923,26 +11937,12 @@
    "de": "CAN-Wandler, nicht versucht",
    "de_of": "f18422a9"
   },
-  "go.match.skip.in_use": {
-   "zh": "已经在用（控制口、标准机或别的连接），不试",
-   "en": "Already in use (control port, reference board or another connection), not tried",
-   "en_of": "d00d789c",
-   "de": "Schon belegt (Steuerport, Referenzplatine oder andere Verbindung), nicht versucht",
-   "de_of": "d00d789c"
-  },
   "go.match.skip.open_failed": {
    "zh": "打不开（可能被别的程序占着）：{detail}",
    "en": "Would not open (another program may hold it): {detail}",
    "en_of": "a175bdb0",
    "de": "Lässt sich nicht öffnen (vielleicht von einem anderen Programm belegt): {detail}",
    "de_of": "a175bdb0"
-  },
-  "go.match.ctl.connected": {
-   "zh": "已经连着控制口，先断开再找",
-   "en": "Already connected; disconnect first, then search",
-   "en_of": "cdd3e6aa",
-   "de": "Schon verbunden; erst trennen, dann suchen",
-   "de_of": "cdd3e6aa"
   },
   "go.match.ctl.off": {
    "zh": "这个面板不能自己找控制口，请手选",
@@ -11985,6 +11985,20 @@
    "en_of": "638ed413",
    "de": "Keine Antwort",
    "de_of": "638ed413"
+  },
+  "go.match.ctl.testing": {
+   "zh": "有测试正在跑，自动找要先断开控制口：先停掉测试再找",
+   "en": "A test is running and finding the control port disconnects it first: stop the test, then search",
+   "en_of": "909b9a64",
+   "de": "Ein Test läuft, und die Suche trennt zuerst den Steueranschluss: erst den Test stoppen, dann suchen",
+   "de_of": "909b9a64"
+  },
+  "go.match.ctl.cut": {
+   "zh": "自动找控制口：先断开 {com}，所有串口从头问一遍",
+   "en": "Finding the control port: {com} disconnected first, every serial port asked from scratch",
+   "en_of": "3a4363b2",
+   "de": "Steueranschluss suchen: zuerst {com} getrennt, alle seriellen Anschlüsse von vorn gefragt",
+   "de_of": "3a4363b2"
   },
   "lib.notitem.match": {
    "zh": "连接区用它自动识别转换器，不是测试项",
@@ -14422,6 +14436,13 @@
    "de": "Telegramme {good} · fehlerhafte Rahmen {bad} · Quittungen {ack}",
    "de_of": "ecc90341"
   },
+  "knxwin.b.hidden": {
+   "zh": "其中 {n} 个噪声（坏帧、不是确认的单字节）板子只计数、没逐条发来：噪声每秒最多发 10 条，免得刷满控制口",
+   "en": "{n} noise events among them (bad frames, lone octets that are no ack) were only counted by the board, not sent one by one: at most 10 noise lines a second, so the control port does not fill up",
+   "en_of": "00ba426a",
+   "de": "{n} Störereignisse davon (fehlerhafte Rahmen, einzelne Bytes ohne Quittung) hat die Platine nur gezählt, nicht einzeln gesendet: höchstens 10 Störzeilen pro Sekunde, damit der Steueranschluss nicht volläuft",
+   "de_of": "00ba426a"
+  },
   "knxwin.b.tip": {
    "zh": "正常时报文之间线路是安静的，每秒只有几十个脉冲。\n脉冲 {pulses}（每秒 {pps}，丢 {dropped}），最近一次安静 {quiet} ms\n脉宽平均 {w} µs（应约 35 µs），间隔平均 {d} µs\n坏字符 {chars}，半截报文 {partial}\n校验：原样过 {raw}，反相才过 {inv}，都不过 {crcbad}\n板子发出 {tx} 条",
    "en": "Normally the line is quiet between telegrams, tens of pulses a second.\nPulses {pulses} ({pps} a second, {dropped} dropped), last quiet {quiet} ms\nMean width {w} µs (about 35 µs expected), mean gap {d} µs\nBad characters {chars}, cut-off telegrams {partial}\nCheck: passed as received {raw}, only inverted {inv}, neither {crcbad}\nSent by the board {tx}",
@@ -14913,11 +14934,11 @@
    "de_of": "0c63cd8c"
   },
   "rd.redetect_hint": {
-   "zh": "从 ST-Link 开始，把每一行重新查一遍：ST-Link 和板子有没有电、芯片上的固件、控制口上的板子（问一次 pt.id）、电脑上的串口、RS485 / CAN 转换器、板子的网口地址、KNX 接口。找不到的写「未连接」或「没应答」，不留上一次的结果。跑测试时控制口和转换器不问。",
-   "en": "Checks every row again, starting with the ST-Link: the ST-Link and the board's power, the firmware on the chip, the board on the control port (one pt.id), this PC's serial ports, the RS485 / CAN converters, the board's network address, the KNX interfaces. What is not found says not connected or not answering; nothing from last time stays. The control port and converters are not asked while a test runs.",
-   "en_of": "c7405f26",
-   "de": "Prüft jede Zeile neu, beginnend beim ST-Link: ST-Link und Spannung der Platine, Firmware auf dem Chip, die Platine am Steueranschluss (ein pt.id), die seriellen Anschlüsse dieses PCs, die RS485-/CAN-Wandler, die Netzadresse der Platine, die KNX-Schnittstellen. Was nicht gefunden wird, heißt „nicht verbunden“ oder „antwortet nicht“; nichts vom letzten Mal bleibt stehen. Steueranschluss und Wandler werden während eines Tests nicht gefragt.",
-   "de_of": "c7405f26"
+   "zh": "从 ST-Link 开始，把每一行重新查一遍：ST-Link 和板子有没有电、芯片上的固件、控制口上的板子（问一次 pt.id）、电脑上的串口、RS485 / CAN 转换器、板子的网口地址、KNX 接口。找不到的写「未连接」或「没应答」，不留上一次的结果。转换器从头找：本面板开着的先关掉，这次没认出来的旧选择不留。跑测试时控制口和转换器不问。",
+   "en": "Checks every row again, starting with the ST-Link: the ST-Link and the board's power, the firmware on the chip, the board on the control port (one pt.id), this PC's serial ports, the RS485 / CAN converters, the board's network address, the KNX interfaces. What is not found says not connected or not answering; nothing from last time stays. Converters are searched from scratch: the ones this panel holds open are closed first, and an old choice this search does not recognise is dropped. The control port and converters are not asked while a test runs.",
+   "en_of": "8806a0e9",
+   "de": "Prüft jede Zeile neu, beginnend beim ST-Link: ST-Link und Spannung der Platine, Firmware auf dem Chip, die Platine am Steueranschluss (ein pt.id), die seriellen Anschlüsse dieses PCs, die RS485-/CAN-Wandler, die Netzadresse der Platine, die KNX-Schnittstellen. Was nicht gefunden wird, heißt „nicht verbunden“ oder „antwortet nicht“; nichts vom letzten Mal bleibt stehen. Wandler werden von vorn gesucht: was dieses Panel offen hält, wird zuerst geschlossen, und eine alte Wahl, die diese Suche nicht bestätigt, fällt weg. Steueranschluss und Wandler werden während eines Tests nicht gefragt.",
+   "de_of": "8806a0e9"
   },
   "conn.ctl_silent": {
    "zh": "没应答",
@@ -14932,6 +14953,97 @@
    "en_of": "b4da5e8f",
    "de": "Der Steueranschluss ist offen, aber die Platine antwortet seit {s} s nicht: keine Spannung, RS232-Kabel gezogen oder die Platine hängt",
    "de_of": "b4da5e8f"
+  },
+  "conn.ctl_busy": {
+   "zh": "忙，不回命令",
+   "en": "Busy, ignores commands",
+   "en_of": "bc22dd9d",
+   "de": "Beschäftigt, keine Antwort auf Befehle",
+   "de_of": "bc22dd9d"
+  },
+  "conn.ctl_busy_d": {
+   "zh": "板子还在往控制口发数据，但已经 {s} 秒没回命令：正在跑的测试把控制口的线路刷满了（例如 KNX 接收线上噪声很多），板子顾不上读命令。停掉那个测试就会恢复。",
+   "en": "The board still sends data on the control port but has not answered a command for {s} s: the running test fills the control line (for example a lot of noise on the KNX receive line) and the board does not get round to reading commands. Stopping that test brings it back.",
+   "en_of": "5ff42a8f",
+   "de": "Die Platine sendet noch Daten am Steueranschluss, beantwortet aber seit {s} s keinen Befehl: der laufende Test füllt die Steuerleitung (zum Beispiel viel Störung auf der KNX-Empfangsleitung), und die Platine kommt nicht zum Lesen der Befehle. Den Test stoppen, dann geht es wieder.",
+   "de_of": "5ff42a8f"
+  },
+  "conn.hang.checking": {
+   "zh": "正在用 ST-Link 查板子…",
+   "en": "Checking the board through the ST-Link…",
+   "en_of": "bb2f5324",
+   "de": "Platine wird über den ST-Link geprüft…",
+   "de_of": "bb2f5324"
+  },
+  "conn.hang.run": {
+   "zh": "板子在跑（RS232 不通）",
+   "en": "Board is running (RS232 not getting through)",
+   "en_of": "a465d9cc",
+   "de": "Platine läuft (RS232 kommt nicht durch)",
+   "de_of": "a465d9cc"
+  },
+  "conn.hang.fault": {
+   "zh": "板子死机（{fault}，pc={pc}）",
+   "en": "Board crashed ({fault}, pc={pc})",
+   "en_of": "1952145f",
+   "de": "Platine abgestürzt ({fault}, pc={pc})",
+   "de_of": "1952145f"
+  },
+  "conn.hang.halted": {
+   "zh": "板子被调试器停住了",
+   "en": "Board stopped by a debugger",
+   "en_of": "6bce0956",
+   "de": "Platine von einem Debugger angehalten",
+   "de_of": "6bce0956"
+  },
+  "conn.hang.noread": {
+   "zh": "ST-Link 读不到板子",
+   "en": "ST-Link cannot read the board",
+   "en_of": "01247683",
+   "de": "ST-Link kann die Platine nicht lesen",
+   "de_of": "01247683"
+  },
+  "conn.hang_d": {
+   "zh": "控制口不回话，PortTool 经登记的 ST-Link 看了一眼芯片：只读，不复位、不停住板子，看完就断开。原始读数：{regs}",
+   "en": "The control port does not answer, so PortTool looked at the chip through the registered ST-Link: read only, no reset, the board is not stopped, and the ST-Link lets go afterwards. Raw reading: {regs}",
+   "en_of": "48402fec",
+   "de": "Der Steueranschluss antwortet nicht, also hat PortTool über den eingetragenen ST-Link auf den Chip geschaut: nur lesend, kein Reset, die Platine wird nicht angehalten, danach gibt der ST-Link sie frei. Rohwerte: {regs}",
+   "de_of": "48402fec"
+  },
+  "conn.hang.noread_d": {
+   "zh": "控制口不回话，经登记的 ST-Link 也读不到芯片：{detail}",
+   "en": "The control port does not answer, and the registered ST-Link cannot read the chip either: {detail}",
+   "en_of": "29297e54",
+   "de": "Der Steueranschluss antwortet nicht, und der eingetragene ST-Link kann den Chip auch nicht lesen: {detail}",
+   "de_of": "29297e54"
+  },
+  "go.conn.hang_log.run": {
+   "zh": "控制口不回话，ST-Link 看到板子在跑：是 RS232 不通（{regs}）",
+   "en": "The control port does not answer; the ST-Link sees the board running: RS232 is not getting through ({regs})",
+   "en_of": "393ae469",
+   "de": "Der Steueranschluss antwortet nicht; der ST-Link sieht die Platine laufen: RS232 kommt nicht durch ({regs})",
+   "de_of": "393ae469"
+  },
+  "go.conn.hang_log.fault": {
+   "zh": "控制口不回话，ST-Link 看到板子死机：{fault}，pc={pc}（{regs}）",
+   "en": "The control port does not answer; the ST-Link sees the board crashed: {fault}, pc={pc} ({regs})",
+   "en_of": "6a9c78a8",
+   "de": "Der Steueranschluss antwortet nicht; der ST-Link sieht die Platine abgestürzt: {fault}, pc={pc} ({regs})",
+   "de_of": "6a9c78a8"
+  },
+  "go.conn.hang_log.halted": {
+   "zh": "控制口不回话，ST-Link 看到板子被调试器停住了（{regs}）",
+   "en": "The control port does not answer; the ST-Link sees the board stopped by a debugger ({regs})",
+   "en_of": "b73bd757",
+   "de": "Der Steueranschluss antwortet nicht; der ST-Link sieht die Platine von einem Debugger angehalten ({regs})",
+   "de_of": "b73bd757"
+  },
+  "go.conn.hang_log.noread": {
+   "zh": "控制口不回话，ST-Link 也读不到板子：{detail}",
+   "en": "The control port does not answer, and the ST-Link cannot read the board either: {detail}",
+   "en_of": "bd9517e5",
+   "de": "Der Steueranschluss antwortet nicht, und der ST-Link kann die Platine auch nicht lesen: {detail}",
+   "de_of": "bd9517e5"
   },
   "conn.port_gone": {
    "zh": "未连接",

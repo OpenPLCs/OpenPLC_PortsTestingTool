@@ -1,6 +1,7 @@
 package ptpanel
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -66,13 +67,19 @@ func (s *Server) handleMatch(w http.ResponseWriter, r *http.Request) {
 	b := s.board
 	s.mu.Unlock()
 	if r.Method == http.MethodPost {
+		var body struct {
+			// Fresh: a person pressed 自动找 / 重试 (decision 263): the choices
+			// this search does not confirm are forgotten, not kept.
+			Fresh bool `json:"fresh"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
 		if b == nil {
 			writeJSON(w, 200, map[string]any{"error": m("go.match.need_control")})
 			return
 		}
 		// Claimed before answering, so the answer already says running.
 		if done := s.claimMatch(b); done != nil {
-			go s.completeMatch(b, done)
+			go s.completeMatch(b, done, body.Fresh)
 		}
 	}
 	writeJSON(w, 200, map[string]any{"match": s.matchJSON()})
@@ -153,10 +160,10 @@ func (s *Server) waitMatch() {
 // matchWaitMax bounds waitMatch: opening the adapters, the board's listen and its reply.
 const matchWaitMax = 30 * time.Second
 
-func (s *Server) completeMatch(b *ptboard.Board, done chan struct{}) {
+func (s *Server) completeMatch(b *ptboard.Board, done chan struct{}, fresh bool) {
 	defer close(done)
 	st := &s.matchSt
-	res, ran := s.doMatch(b)
+	res, ran := s.doMatch(b, fresh)
 
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -175,17 +182,13 @@ var termNames = map[string]string{ptmatch.TermRS485: "RS485", ptmatch.TermCAN: "
 
 // doMatch does the work; ran is false when nothing could be tried at all
 // (a fake board in a test, no access to this PC's ports).
-func (s *Server) doMatch(b *ptboard.Board) (res matchResult, ran bool) {
+func (s *Server) doMatch(b *ptboard.Board, fresh bool) (res matchResult, ran bool) {
 	s.mu.Lock()
 	if s.board != b {
 		s.mu.Unlock()
 		return res, false
 	}
 	port, rw, caps := s.portNam, s.ctrlRW, s.caps
-	bound := map[string]string{}
-	for name, l := range s.links {
-		bound[name] = l.COM
-	}
 	s.mu.Unlock()
 	res.sim = simboard.IsSim(port)
 
@@ -228,12 +231,13 @@ func (s *Server) doMatch(b *ptboard.Board) (res matchResult, ran bool) {
 		if s.MatchPorts == nil || s.MatchOpen == nil {
 			return res, false
 		}
-		// The adapter on RS485 may be the one already bound: free it for its token.
-		if _, ok := bound[ptmatch.TermRS485]; ok {
-			s.unbindLink(ptmatch.TermRS485)
-			delete(bound, ptmatch.TermRS485)
+		// Every adapter this panel holds open for RS485 or CAN is let go first,
+		// so it takes part like any other: only a port another program holds
+		// stays out (decision 263).
+		for _, t := range []string{ptmatch.TermRS485, ptmatch.TermCAN} {
+			s.unbindLink(t)
 		}
-		serial, can, skipped, err := s.openCandidates(port, bound)
+		serial, can, skipped, err := s.openCandidates(port)
 		res.skipped = skipped
 		if err != nil {
 			res.err = m("go.match.failed", "detail", err)
@@ -289,6 +293,10 @@ func (s *Server) doMatch(b *ptboard.Board) (res matchResult, ran bool) {
 		// board plays its own peers.
 		if o.OK && !res.sim {
 			s.Ports.SetPeer(t, o.COM, serialx.DefaultBaud)
+		} else if fresh && !res.sim {
+			// Searched from scratch: an old choice this search did not confirm
+			// is not kept (decision 263).
+			s.Ports.ForgetPeer(t)
 		}
 		res.terms[t] = tr
 		s.say(tr.Why)
@@ -357,9 +365,10 @@ var skipWhy = map[ptmatch.Skip]string{
 }
 
 // candidatePorts lists this PC's ports, minus the ones never written to: the
-// classes ptmatch.Classify names and the ports in use (control, reference
-// board, bound links). CANables come back apart.
-func (s *Server) candidatePorts(control string, bound map[string]string) (serial, canable []string, skipped []skippedPort, err error) {
+// classes ptmatch.Classify names, the board's control port and the reference
+// board's port. Each is named as what it is, not as 占用: only a port another
+// program holds is that (decision 263). CANables come back apart.
+func (s *Server) candidatePorts(control string) (serial, canable []string, skipped []skippedPort, err error) {
 	if s.MatchPorts == nil {
 		return nil, nil, nil, nil // a test server with no port lister
 	}
@@ -367,18 +376,16 @@ func (s *Server) candidatePorts(control string, bound map[string]string) (serial
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	inUse := map[string]bool{strings.ToUpper(control): true}
 	s.conn.mu.Lock()
-	if s.conn.ref.port != "" {
-		inUse[strings.ToUpper(s.conn.ref.port)] = true
-	}
+	ref := s.conn.ref.port
 	s.conn.mu.Unlock()
-	for _, com := range bound {
-		inUse[strings.ToUpper(com)] = true
-	}
 	for _, p := range ports {
-		if inUse[strings.ToUpper(p.Name)] {
-			skipped = append(skipped, skippedPort{COM: p.Name, Why: m("go.match.skip.in_use")})
+		switch {
+		case control != "" && strings.EqualFold(p.Name, control):
+			skipped = append(skipped, skippedPort{COM: p.Name, Why: m("go.match.skip.control")})
+			continue
+		case ref != "" && strings.EqualFold(p.Name, ref):
+			skipped = append(skipped, skippedPort{COM: p.Name, Why: m("go.match.skip.ref")})
 			continue
 		}
 		switch k := ptmatch.Classify(p); k {
@@ -395,8 +402,8 @@ func (s *Server) candidatePorts(control string, bound map[string]string) (serial
 
 // openCandidates opens every candidate adapter; one that will not open is
 // listed with the reason, not fatal.
-func (s *Server) openCandidates(control string, bound map[string]string) (serial, can []ptmatch.Adapter, skipped []skippedPort, err error) {
-	sc, cc, skipped, err := s.candidatePorts(control, bound)
+func (s *Server) openCandidates(control string) (serial, can []ptmatch.Adapter, skipped []skippedPort, err error) {
+	sc, cc, skipped, err := s.candidatePorts(control)
 	if err != nil {
 		return nil, nil, skipped, err
 	}
@@ -447,20 +454,30 @@ func (s *Server) bindSerialPeer(boardPort, com string, baud int) (*linkPort, err
 }
 
 // handleMatchControl finds the control port: every candidate is asked for
-// pt.caps; exactly one fixture answer is the control port.
+// pt.caps; exactly one fixture answer is the control port. A control port this
+// panel has open is closed first and searched like the others (decision 263,
+// user 2026-12-16): only a port another program holds is 占用. Refused while a
+// test runs, which the closing would stop.
 func (s *Server) handleMatchControl(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	connected := s.board != nil
-	s.mu.Unlock()
-	if connected {
-		writeJSON(w, 200, map[string]any{"error": m("go.match.ctl.connected")})
-		return
-	}
 	if s.MatchPorts == nil || s.MatchOpen == nil {
 		writeJSON(w, 200, map[string]any{"error": m("go.match.ctl.off")})
 		return
 	}
-	serial, canable, skipped, err := s.candidatePorts("", nil)
+	s.mu.Lock()
+	connected, was := s.board != nil, s.portNam
+	s.mu.Unlock()
+	if connected && !s.libIdle() {
+		writeJSON(w, 200, map[string]any{"error": m("go.match.ctl.testing")})
+		return
+	}
+	// The station's own reconnect (line.go rdAttach) waits until the search is over.
+	s.ctlSearch.Store(true)
+	defer s.ctlSearch.Store(false)
+	if connected {
+		s.disconnect()
+		s.say(m("go.match.ctl.cut", "com", was))
+	}
+	serial, canable, skipped, err := s.candidatePorts("")
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"error": m("go.ports.list_failed", "detail", err)})
 		return
@@ -502,11 +519,6 @@ func (s *Server) handleMatchControl(w http.ResponseWriter, r *http.Request) {
 		for _, t := range tried {
 			if t.Why == "open_failed" {
 				busy = append(busy, t.COM)
-			}
-		}
-		for _, sp := range skipped {
-			if sp.Why.Key == "go.match.skip.in_use" {
-				busy = append(busy, sp.COM)
 			}
 		}
 		if len(busy) > 0 {

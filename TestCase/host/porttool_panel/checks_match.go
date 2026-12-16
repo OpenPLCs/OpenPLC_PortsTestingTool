@@ -105,4 +105,29 @@ func checkAdapterMatch(p *Page, com string) {
 	typeSim("sim.wiring SIM-A=rs485 SIM-B=none SIM-CAN=can")
 	ok = retry("认出来了")
 	check(ok && matched("rs485") == "SIM-A" && green("rs485"), "重试 after a fix finds RS485 on SIM-A", why("rs485"))
+
+	// The registration's 自动找 for RS485 and CAN (decision 263): a found row
+	// is searched again from scratch, not refused or skipped as in use.
+	for _, k := range []string{"rs485", "can"} {
+		at := p.Eval(`() => (connInfo.match || {}).at || 0`).N()
+		p.L("#rdstep2 .step").First().Click()
+		if !check(try(func() { p.WaitSel(`#lnbox button[data-gear="`+k+`"]`, 5000) }) == nil, "the registration opens for "+k) {
+			return
+		}
+		p.L(`#lnbox button[data-gear="` + k + `"]`).Click()
+		p.WaitSel(".popmenu div", 3000)
+		item := p.L(".popmenu div").First()
+		if !check(strings.TrimSpace(item.Text()) == "自动找", k+": the registration menu starts with 自动找", item.Text()) {
+			p.Eval(`() => { document.querySelectorAll(".popmenu").forEach(x => x.remove()); closeModal(); }`)
+			continue
+		}
+		item.Click()
+		ran := try(func() {
+			p.WaitFunc(`(at) => { const m = connInfo.match || {}; return !m.running && (m.at || 0) > at; }`, at, 20000)
+		}) == nil
+		p.Eval(`() => closeModal()`)
+		check(ran && green("rs485") && green("can"), k+": 自动找 with the row already found matches again and both rows are found", why("rs485")+" / "+why("can"))
+		skipped := p.Eval(`() => JSON.stringify((connInfo.match || {}).skipped || [])`).S()
+		check(!strings.Contains(skipped, "in_use"), k+": no port of this panel is reported as in use", skipped)
+	}
 }

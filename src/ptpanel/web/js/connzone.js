@@ -91,7 +91,7 @@ function linkConnRow(c) {
   const mt = matchTerm(c.k);
   const m = connInfo.match || {};
   const rematch = async () => {
-    const j = await api("/api/match", {});
+    const j = await api("/api/match", { fresh: true });
     if (j.error) { showMessage(j.error, true); } else { connInfo.match = j.match; }
     refreshConnRows(true);
   };
@@ -329,14 +329,52 @@ function ctlConnRow() {
     d.vals.push(html`<span class="stword" data-ctlstate="">${t.why_short}</span>`, html`<${Qmark} tip=${t.why}/>`);
   }
   // Open but silent for more than 5 s: the board is gone or hung (decision 224).
+  // Still sending lines but answering no command: its command loop is starved
+  // by what a test floods the line with, not dead (decision 261).
   const quiet = state.connected ? (connInfo.ctl_quiet_ms ?? -1) : -1;
   const silent = quiet > 5000;
+  const heard = connInfo.ctl_heard_ms ?? -1;
+  const busy = silent && heard >= 0 && heard < 2000;
+  const silentWhy = busy ? T("conn.ctl_busy_d", { s: Math.round(quiet / 1000) }) : T("conn.ctl_silent_d", { s: Math.round(quiet / 1000) });
   if (silent) {
-    d.vals.push(html`<span class="stword bad" data-ctlstate="silent">${T("conn.ctl_silent")}</span>`,
-      html`<${Qmark} tip=${T("conn.ctl_silent_d", { s: Math.round(quiet / 1000) })}/>`);
+    d.vals.push(html`<span class="stword bad" data-ctlstate=${busy ? "busy" : "silent"}>${T(busy ? "conn.ctl_busy" : "conn.ctl_silent")}</span>`,
+      html`<${Qmark} tip=${silentWhy}/>`);
   }
-  return Object.assign(d, { ok: state.connected && !state.linkError && !silent,
-    why: state.connected ? (silent ? T("conn.ctl_silent_d", { s: Math.round(quiet / 1000) }) : (state.linkError || "")) : (t.why || t.why_short || T("conn.ctl_wait")) });
+  // What the registered ST-Link saw of the silent board (decision 262).
+  const hw = silent && connInfo.hang ? hangWord(connInfo.hang) : null;
+  if (hw) {
+    d.vals.push(html`<span class=${"stword" + (hw.bad ? " bad" : "")} data-ctlhang=${connInfo.hang.word}>${hw.text}</span>`);
+    if (hw.tip) { d.vals.push(html`<${Qmark} tip=${hw.tip}/>`); }
+  }
+  // 重试 is 自动找 (decision 263): our own handle on the port is closed, every
+  // port is asked again and the one fixture that answers is registered.
+  const retry = reg === "sim" ? undefined : async () => {
+    const j = await api("/st/1/api/match/control", {});
+    if (j.error) {
+      const tried = (j.tried || []).map(x => x.com + ": " + x.why).join("; ");
+      showMessage(tried ? T("html.ctl_auto_tried", { error: j.error, tried }) : j.error, true);
+      return;
+    }
+    const r = await api("/api/stations/set", { n: 1, control: j.found });
+    if (r.error) { showMessage(r.error, true); }
+    await pollStation1();
+    refreshConnRows(true);
+  };
+  return Object.assign(d, { ok: state.connected && !state.linkError && !silent, retry,
+    why: state.connected ? (silent ? silentWhy + (hw ? " · " + hw.text : "") : (state.linkError || "")) : (t.why || t.why_short || T("conn.ctl_wait")) });
+}
+
+// hangWord words the ST-Link's look at a silent board (hangcheck.go).
+function hangWord(h) {
+  const tip = h.regs ? T("conn.hang_d", { regs: h.regs }) : "";
+  switch (h.word) {
+    case "checking": return { text: T("conn.hang.checking") };
+    case "run": return { text: T("conn.hang.run"), tip };
+    case "fault": return { text: T("conn.hang.fault", { fault: h.fault || "?", pc: h.pc || "?" }), tip, bad: true };
+    case "halted": return { text: T("conn.hang.halted"), tip, bad: true };
+    case "noread": return { text: T("conn.hang.noread"), tip: T("conn.hang.noread_d", { detail: h.detail || "" }), bad: true };
+  }
+  return null;
 }
 
 // The 烧录最新工装固件 button of R&D step 2: disabled once pressed until the tile
@@ -478,7 +516,7 @@ async function rdRecheckAll(auto) {
     refreshConnRows(true);
     const busy = typeof libRunning === "function" && libRunning();
     if (state.connected && !busy && !(connInfo.match || {}).sim && (!auto || !anyRun)) {
-      const j = await api("/api/match", {});
+      const j = await api("/api/match", { fresh: !auto });
       if (j && !j.error) { connInfo.match = j.match; }
     }
     if (typeof knxRescan === "function" && !sim) { await knxRescan(false, !!auto); }

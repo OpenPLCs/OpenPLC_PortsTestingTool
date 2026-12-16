@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -353,6 +354,14 @@ func checkWorldKNX(p *Page, set func(func()), w *simboard.World, await func(stri
 	set(func() { w.Board.KNXNoise = 50 })
 	await(`() => Number((document.querySelector('#knxwin button[data-kwview="bad"] .n')||{}).textContent||0) > 0`, 12000,
 		"WK5 a noisy KNX line: bad frames are counted")
+	// Heavy noise (decision 261): the board describes at most 10 noise events a
+	// second and counts the rest, so the control port keeps answering.
+	set(func() { w.Board.KNXNoise = 200 })
+	p.Wait(8000)
+	hidden := p.Eval(`() => ((knxWin.v || {}).board || {}).hidden || 0`).N()
+	quiet := p.Eval(`() => connInfo.ctl_quiet_ms ?? -1`).N()
+	check(hidden > 0, "WK5 heavy noise: the board only counts what is over its line budget", fmt.Sprint(hidden))
+	check(quiet >= 0 && quiet < 3000, "WK5 and the control port keeps answering (no 没应答 / 忙)", fmt.Sprint(quiet))
 	set(func() { w.Board.KNXNoise = 0 })
 
 	// Board loses power with the window open and running; then comes back.

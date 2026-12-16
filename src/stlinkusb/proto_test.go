@@ -255,3 +255,45 @@ func TestBlinkLEDToggles(t *testing.T) {
 		t.Fatalf("toggles = %d, want several in one second", lg.Toggles)
 	}
 }
+
+func TestCoreOnRunning(t *testing.T) {
+	f := newMem()
+	f.mem[dhcsrAddr] = sRetireST | sSleep
+	f.mem[icsrAddr] = 0
+	f.mem[demcrAddr] = 0x00000400 // VC_HARDERR only, TRCENA off
+	f.mem[pcsrAddr] = 0x08041234
+	var c CoreState
+	if err := coreOn(&session{t: f}, &c); err != nil {
+		t.Fatal(err)
+	}
+	if c.Halted || c.Lockup || c.Fault() != "" || !c.Retiring || c.PC() != 0x08041234 || len(c.PCs) != pcSamples {
+		t.Fatalf("running core read as %+v", c)
+	}
+	if f.mem[demcrAddr] != 0x00000400 {
+		t.Fatalf("DEMCR left at %08X, want it put back", f.mem[demcrAddr])
+	}
+}
+
+func TestCoreOnHardFault(t *testing.T) {
+	f := newMem()
+	f.mem[dhcsrAddr] = sRetireST
+	f.mem[icsrAddr] = 3
+	f.mem[cfsrAddr] = 0x00008200
+	f.mem[hfsrAddr] = 0x40000000
+	f.mem[demcrAddr] = trcena
+	f.mem[pcsrAddr] = 0x08000ABC
+	f.mem[faultRecAddr] = 0x0804DEAD
+	f.mem[faultRecAddr+4] = 0xFA000100 | 0x00330000
+	var c CoreState
+	if err := coreOn(&session{t: f}, &c); err != nil {
+		t.Fatal(err)
+	}
+	if c.Fault() != "HardFault" || c.PC() != 0x0804DEAD || c.FaultKind != 1 || c.HFSR != 0x40000000 {
+		t.Fatalf("faulted core read as %+v", c)
+	}
+	for _, a := range f.writes {
+		if a == demcrAddr {
+			t.Fatal("DEMCR written although TRCENA was already on")
+		}
+	}
+}

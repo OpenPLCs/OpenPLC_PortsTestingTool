@@ -35,6 +35,10 @@ type connState struct {
 	// uidAsked: the connection whose UID usbserial.go asked for, so a board
 	// that does not answer pt.id is not asked every second.
 	uidAsked *ptboard.Board
+	// hang: the registered ST-Link's look at a board whose control port went
+	// silent (hangcheck.go, decision 262); hangSaid: the last word logged.
+	hang     hangState
+	hangSaid string
 }
 
 type boardClock struct {
@@ -188,6 +192,7 @@ func (s *Server) handleConn(w http.ResponseWriter, r *http.Request) {
 	}
 	s.readClock()
 	s.recheckBoard()
+	s.maybeCheckHang()
 	out := s.connJSON()
 	// The peer rows' counts, refreshed with the clock (PORTTOOL-FLOW.md C.3.6 "连接区").
 	s.mu.Lock()
@@ -281,6 +286,15 @@ func (s *Server) connJSON() map[string]any {
 	if b != nil && c.answeredBoard == b {
 		quiet = time.Since(c.answered).Milliseconds()
 	}
+	// How long since the board sent any line: frames still flowing while
+	// commands go unanswered mean a starved command loop, not a dead board
+	// (decision 261). -1 before the first line.
+	heard := int64(-1)
+	if b != nil {
+		if at := b.Heard(); !at.IsZero() {
+			heard = time.Since(at).Milliseconds()
+		}
+	}
 	var clock any
 	if c.clock.board != nil {
 		clock = map[string]any{
@@ -300,6 +314,8 @@ func (s *Server) connJSON() map[string]any {
 		"firmware":     fw,
 		"uid":          uid,
 		"ctl_quiet_ms": quiet,
+		"ctl_heard_ms": heard,
+		"hang":         c.hangJSONLocked(b),
 		"clock":        clock,
 		"ref":          c.refJSONLocked(),
 		"stlink": map[string]any{

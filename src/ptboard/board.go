@@ -85,6 +85,7 @@ type Board struct {
 	ring     []Event
 	ringCap  int
 	seq      uint64
+	heard    time.Time // when the last line arrived, of any kind
 	closed   bool
 	readErr  error
 	lost     chan struct{} // closed when the reader stops, for whatever reason
@@ -212,6 +213,15 @@ func (b *Board) readLoop() {
 // an unplugged adapter, a board that lost power. Err says which.
 func (b *Board) Lost() <-chan struct{} { return b.lost }
 
+// Heard is when the board last sent a line of any kind (zero before the
+// first): a board that streams frames but answers no command is alive, its
+// command loop is starved (decision 261).
+func (b *Board) Heard() time.Time {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.heard
+}
+
 // Err is why the reader stopped, or nil while it is running.
 func (b *Board) Err() error {
 	b.mu.Lock()
@@ -235,6 +245,7 @@ func (b *Board) handleLine(line string) {
 	b.mu.Lock()
 	b.seq++
 	ev.Seq = b.seq
+	b.heard = ev.At
 	b.ring = append(b.ring, ev)
 	if len(b.ring) > b.ringCap {
 		b.ring = b.ring[len(b.ring)-b.ringCap:]

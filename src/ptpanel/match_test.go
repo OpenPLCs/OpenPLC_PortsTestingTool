@@ -304,7 +304,7 @@ func TestMatchAfterConnectFillsTheRows(t *testing.T) {
 	for _, sp := range res.skipped {
 		skipped[sp.COM] = sp.Why.Key
 	}
-	want := map[string]string{"COM3": "go.match.skip.in_use", "COM7": "go.match.skip.bluetooth",
+	want := map[string]string{"COM3": "go.match.skip.control", "COM7": "go.match.skip.bluetooth",
 		"COM9": "go.match.skip.stlink", "COM17": "go.match.skip.board_usb"}
 	if fmt.Sprint(skipped) != fmt.Sprint(want) {
 		t.Errorf("skipped %v, want %v", skipped, want)
@@ -627,5 +627,62 @@ func TestMatchLeavesThePCAdaptersAloneForATCPBoard(t *testing.T) {
 	mb.board.mu.Unlock()
 	if runs != 0 {
 		t.Error("pt.run match was sent to a board no adapter here reaches")
+	}
+}
+
+// 自动找 with the control port connected (decision 263): our own connection is
+// closed and the port is asked like every other, not skipped as in use.
+func TestFindControlCutsOwnConnection(t *testing.T) {
+	mb := newMatchBench(t)
+	start := time.Now()
+	mb.post(t, "/api/connect", map[string]any{"port": "COM3"})
+	mb.waitMatch(t, start)
+	mb.s.MatchOpen = func(name string, baud int) (io.ReadWriteCloser, error) {
+		p := newTokPort(false)
+		if name == "COM3" {
+			go func() { p.acks <- []byte("OK porttool=0.19.3 ports=18 lines=55\r\n") }()
+		}
+		return p, nil
+	}
+	out := mb.post(t, "/api/match/control", map[string]any{})
+	if out["found"] != "COM3" {
+		t.Fatalf("the connected control port should be found again: %v", out)
+	}
+	mb.s.mu.Lock()
+	b := mb.s.board
+	mb.s.mu.Unlock()
+	if b != nil {
+		t.Error("the search should have closed this panel's own connection")
+	}
+	if mb.s.ctlSearch.Load() {
+		t.Error("ctlSearch left set after the search")
+	}
+	for _, it := range out["tried"].([]any) {
+		r := it.(map[string]any)
+		if w, _ := r["why"].(map[string]any); w != nil && strings.Contains(fmt.Sprint(w["$t"]), "in_use") {
+			t.Errorf("%v reported as in use", r)
+		}
+	}
+}
+
+// A fresh search (自动找 / 重试) forgets an old choice it did not confirm.
+func TestFreshMatchForgetsUnconfirmed(t *testing.T) {
+	mb := newMatchBench(t)
+	mb.onRS485 = "COM99" // nothing wired to the RS485 terminals
+	start := time.Now()
+	mb.post(t, "/api/connect", map[string]any{"port": "COM3"})
+	mb.waitMatch(t, start)
+	portmap.SetPeer("rs485", "COM12", 115200)
+	again := time.Now()
+	mb.post(t, "/api/match", map[string]any{"fresh": true})
+	res := mb.waitMatch(t, again)
+	if res.terms["rs485"].OK {
+		t.Fatalf("rs485 should not be recognised: %+v", res.terms)
+	}
+	if com, _, ok := portmap.Peer("rs485"); ok {
+		t.Errorf("the unconfirmed rs485 choice %s was kept", com)
+	}
+	if com, _, ok := portmap.Peer("can"); !ok || com != "COM11" {
+		t.Errorf("can = %q %v", com, ok)
 	}
 }

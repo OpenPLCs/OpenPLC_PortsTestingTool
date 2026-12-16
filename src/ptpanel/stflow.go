@@ -408,7 +408,7 @@ func (st *Stations) findControlByUID(uid string) string {
 		return ""
 	}
 	cands := []string{"sim"}
-	if ser, _, _, err := x.srv.candidatePorts("", nil); err == nil {
+	if ser, _, _, err := x.srv.candidatePorts(""); err == nil {
 		cands = append(cands, ser...)
 	}
 	return pickControlPort(uid, cands, x.line)

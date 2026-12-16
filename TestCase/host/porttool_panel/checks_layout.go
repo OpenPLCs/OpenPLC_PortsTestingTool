@@ -67,6 +67,13 @@ func runChecks(p *Page, com string) {
 	if isSim(com) {
 		gear = "stlink"
 		check(p.L(`#lnbox button[data-gear="control"]`).Count() == 1, "before the simulated board is chosen the control port can be changed")
+		// 自动找 heads the control port's menu (decision 263); only looked at
+		// here, so no serial port on this machine is opened.
+		p.L(`#lnbox button[data-gear="control"]`).Click()
+		p.WaitSel(".popmenu div", 3000)
+		first := strings.TrimSpace(p.L(".popmenu div").First().Text())
+		check(first == "自动找", "the control port's menu starts with 自动找", first)
+		p.Eval(`() => document.querySelectorAll(".popmenu").forEach(x => x.remove())`)
 	}
 	p.L(`#lnbox button[data-gear="` + gear + `"]`).Click()
 	p.WaitSel(".popmenu div", 3000)
