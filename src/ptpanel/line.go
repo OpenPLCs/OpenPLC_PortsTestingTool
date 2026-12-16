@@ -290,6 +290,7 @@ func (x *lineStation) probeID(port string) idProbe {
 				if k := strings.LastIndexByte(whole, '\n'); k >= 0 {
 					if id, ok := ptproto.FindID(strings.Split(whole[:k], "\n")); ok {
 						p.uid, p.fw, p.fixture = id.UID, id.Version, true
+						rememberBoard(id.UID, seenOnControl)
 						done <- p
 						return
 					}

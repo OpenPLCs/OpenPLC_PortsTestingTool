@@ -253,8 +253,8 @@ table.crit.fixcols th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
    click opens station 1's wiring registration (connzone.js). */
 #connzone{cursor:pointer}
 #connzone button,#connzone select{cursor:default}
-#seenbox{padding:0 0 8px;margin-bottom:8px;border-bottom:1px solid var(--line2)}
-.seenrow{display:grid;grid-template-columns:10px max-content max-content 1fr auto;gap:6px;align-items:center;font-size:12px;padding:2px 0}
+.seenrow{display:grid;grid-template-columns:10px 1fr;gap:0 6px;align-items:center;font-size:12px;padding:2px 0}
+.seenrow .mono{word-break:break-all}
 .seenrow .dot{width:10px;height:10px;border-radius:50%;background:var(--ink3);opacity:.45}
 .seenrow .dot.ok{background:var(--ok);opacity:1}
 .seenrow .bad{color:var(--err)}

@@ -166,6 +166,7 @@ func idFrom(b *ptboard.Board) (ptproto.ID, error) {
 		return ptproto.ID{}, msgError{m("go.uid.no_answer", "detail", err)}
 	}
 	if id, ok := ptproto.FindID(lines); ok {
+		rememberBoard(id.UID, seenOnControl)
 		return id, nil
 	}
 	return ptproto.ID{}, msgError{m("go.uid.missing")}

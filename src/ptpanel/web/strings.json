@@ -13946,12 +13946,12 @@
    "de": "Warte auf das Board: verbindet sich selbst, sobald es eingesteckt ist und die Prüf-Firmware läuft",
    "de_of": "b8f41374"
   },
-  "conn.ctl_board": {
-   "zh": "板子 UID {uid}，工装固件 {fw}",
-   "en": "board UID {uid}, fixture firmware {fw}",
-   "en_of": "13d7b9ce",
-   "de": "Board-UID {uid}, Prüf-Firmware {fw}",
-   "de_of": "13d7b9ce"
+  "conn.ctl_fw": {
+   "zh": "工装固件 {fw}",
+   "en": "fixture firmware {fw}",
+   "en_of": "5e2d72e3",
+   "de": "Prüf-Firmware {fw}",
+   "de_of": "5e2d72e3"
   },
   "conn.zone_hint": {
    "zh": "点这里改接线（1 号工位的接线登记）",
@@ -13966,6 +13966,83 @@
    "en_of": "33d6b0da",
    "de": "Der USB-Port des Boards ist an diesem PC nicht zu sehen: USB-Kabel einstecken und „Erneut versuchen“ drücken",
    "de_of": "33d6b0da"
+  },
+  "conn.seen": {
+   "zh": "连着电脑的板子",
+   "en": "Boards connected to this PC",
+   "en_of": "4835fbdd",
+   "de": "Mit diesem PC verbundene Platinen",
+   "de_of": "4835fbdd"
+  },
+  "conn.seen_hint": {
+   "zh": "电脑这边看得到的每块真板子一行：板子 UID，和从哪看到的（控制口、ST-Link、板子 USB）。模拟板和标准机不列。",
+   "en": "One line per real board this PC can see: the board's UID and where it is seen (control port, ST-Link, the board's USB). The simulated board and the reference board are not listed.",
+   "en_of": "a0c5c71b",
+   "de": "Eine Zeile pro echter Platine, die dieser PC sieht: die UID der Platine und wo sie zu sehen ist (Steuerport, ST-Link, USB der Platine). Simulierte Platine und Referenzplatine stehen nicht hier.",
+   "de_of": "a0c5c71b"
+  },
+  "conn.seen_none": {
+   "zh": "没有",
+   "en": "None",
+   "en_of": "8dcff1eb",
+   "de": "Keine",
+   "de_of": "8dcff1eb"
+  },
+  "conn.seen_ctl": {
+   "zh": "控制口 {com}",
+   "en": "control port {com}",
+   "en_of": "ca5695c3",
+   "de": "Steuerport {com}",
+   "de_of": "ca5695c3"
+  },
+  "conn.seen_st": {
+   "zh": "ST-Link {sn}",
+   "en": "ST-Link {sn}",
+   "en_of": "ba2a8ed0",
+   "de": "ST-Link {sn}",
+   "de_of": "ba2a8ed0"
+  },
+  "conn.seen_usb": {
+   "zh": "USB {com}",
+   "en": "USB {com}",
+   "en_of": "b3986746",
+   "de": "USB {com}",
+   "de_of": "b3986746"
+  },
+  "conn.seen_unknown": {
+   "zh": "UID 未知（只在 USB 上看到）",
+   "en": "UID unknown (seen on USB only)",
+   "en_of": "09bcd7f6",
+   "de": "UID unbekannt (nur über USB gesehen)",
+   "de_of": "09bcd7f6"
+  },
+  "conn.seen_unknown_d": {
+   "zh": "这块板只在 USB 上看到（{com}，USB 序列号 {serial}）。USB 序列号是把 UID 相加、截断算出来的，倒推不回 UID；PortTool 只能拿以前见过的 UID 去对，这次一个都没对上。把这块板在 RS232（控制口）或 ST-Link 上连一次，PortTool 就记住它的 UID 了。",
+   "en": "This board is seen on USB only ({com}, USB serial {serial}). The USB serial is made from the UID by adding and cutting off digits, so the UID cannot be worked back from it; PortTool can only compare it with UIDs it has seen before, and none matched. Connect this board once on RS232 (control port) or through an ST-Link and PortTool remembers its UID.",
+   "en_of": "551b7190",
+   "de": "Diese Platine ist nur über USB zu sehen ({com}, USB-Seriennummer {serial}). Die USB-Seriennummer wird aus der UID durch Addieren und Abschneiden gebildet, die UID lässt sich daraus nicht zurückrechnen; PortTool kann sie nur mit früher gesehenen UIDs vergleichen, und keine passt. Die Platine einmal über RS232 (Steuerport) oder einen ST-Link verbinden, dann merkt sich PortTool ihre UID.",
+   "de_of": "551b7190"
+  },
+  "conn.seen_maybe": {
+   "zh": "对不上是哪一块",
+   "en": "cannot tell which one",
+   "en_of": "d0a3ad2b",
+   "de": "nicht eindeutig",
+   "de_of": "d0a3ad2b"
+  },
+  "conn.seen_maybe_d": {
+   "zh": "USB 序列号 {serial}（{com}）对上了以前见过的几块板，就是上面列的 UID：两个 UID 能算出同一个序列号，只看 USB 分不出是哪一块。把这块板在 RS232 或 ST-Link 上连一次就知道了。",
+   "en": "USB serial {serial} ({com}) matches several boards seen before, the UIDs listed above: two UIDs can give the same serial, so USB alone cannot tell which board this is. Connect it once on RS232 or through an ST-Link to find out.",
+   "en_of": "d461f53e",
+   "de": "Die USB-Seriennummer {serial} ({com}) passt zu mehreren früher gesehenen Platinen, den oben genannten UIDs: zwei UIDs können dieselbe Seriennummer ergeben, über USB allein ist nicht zu erkennen, welche es ist. Die Platine einmal über RS232 oder einen ST-Link verbinden, dann ist es klar.",
+   "de_of": "d461f53e"
+  },
+  "conn.seen_remembered_d": {
+   "zh": "这块板只在 USB 上看到；UID 是按它的 USB 序列号 {serial} 对上以前见过的板子得来的",
+   "en": "This board is seen on USB only; its UID comes from matching its USB serial {serial} with a board seen before",
+   "en_of": "b9a75c87",
+   "de": "Diese Platine ist nur über USB zu sehen; ihre UID stammt aus dem Abgleich der USB-Seriennummer {serial} mit einer früher gesehenen Platine",
+   "de_of": "b9a75c87"
   },
   "dio.col.mode": {
    "zh": "模式",

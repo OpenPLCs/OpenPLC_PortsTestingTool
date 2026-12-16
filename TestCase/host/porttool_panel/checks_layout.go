@@ -128,13 +128,15 @@ func runChecks(p *Page, com string) {
 	if isSim(com) {
 		name = "模拟板"
 	}
-	// The row shows only the port's name; the board's UID and firmware are on its
-	// hover (user 2026-12-07: 「控制口那只显示 com 口名字和系统时间」).
+	// The row shows only the port's name; the firmware is on its hover, no ID at
+	// all (user 2026-12-07: 「控制口那只显示 com 口名字和系统时间」; 2026-12-01:
+	// 「232口不用任何id」, decision 264).
 	_ = try(func() {
-		p.WaitFunc("(n) => { const r=document.querySelector('#ctlrow .crow'); return !!(r && r.textContent.includes(n) && (r.title||'').includes('UID')); }", name, 6000)
+		p.WaitFunc("(n) => { const r=document.querySelector('#ctlrow .crow'); return !!(r && r.textContent.includes(n) && (r.title||'').includes('工装固件')); }", name, 6000)
 	})
 	ctl := p.L("#ctlrow").Text() + " | " + p.L("#ctlrow .crow").Attr("title")
-	check(strings.Contains(ctl, name) && strings.Contains(ctl, "UID"), "step two shows the registered port, the board on its hover", ctl)
+	check(strings.Contains(ctl, name) && strings.Contains(ctl, "工装固件") && !strings.Contains(ctl, "UID"),
+		"step two shows the registered port, the firmware on its hover, no board ID", ctl)
 	status := p.L("#status").Text()
 	check(strings.Contains(strings.ToLower(status), "porttool") || regexp.MustCompile(`\d+\.\d+\.\d+`).MatchString(status),
 		"the header shows the firmware version the board reported", status)
@@ -742,6 +744,22 @@ func checkConnZone(p *Page, com string) {
 	Section("connection block")
 	check(p.L("#connzone #ctlrow .crow").Count() == 1 && p.L("#connzone #boardclock").Count() == 1,
 		"step three is one row, the registered control port, with the board time under it")
+	// The control port row names no ID, not even on the hover (decision 264).
+	uid := p.Eval(`() => fetch('/api/conn').then(r=>r.json()).then(c=>c.uid||'')`).S()
+	ctlRow := p.L("#connzone #ctlrow .crow")
+	ctlAll := ctlRow.Text() + " " + ctlRow.Attr("title")
+	check(!strings.Contains(ctlAll, "UID") && (uid == "" || !strings.Contains(ctlAll, uid[len(uid)-8:])),
+		"the control port row shows no board ID (decision 264)", ctlAll)
+	// 「连着电脑的板子」 after the steps: real boards by UID; the simulated board is not listed.
+	seen := p.L("#connzone #seenboards")
+	check(seen.Count() == 1 && strings.Contains(seen.Text(), "连着电脑的板子"), "the boards list is in the wiring column", seen.Text())
+	if realBoard {
+		check(uid != "" && p.L(`#seenboards [data-seenuid="`+uid+`"]`).Count() == 1,
+			"the boards list names the board on the control port by its UID", seen.Text())
+	} else {
+		check(p.L("#seenboards [data-seennone]").Count() == 1 && !strings.Contains(seen.Text(), "FACADE"),
+			"on the simulated board the boards list says 没有", seen.Text())
+	}
 	// With the board connected on the shipped fixture the header shows no
 	// firmware action and step 3 (the other ports) is open (decision 225).
 	check(p.L("header [data-fwhead]").Count() == 0, "the header has no firmware action on the shipped fixture", p.L("header").Text())

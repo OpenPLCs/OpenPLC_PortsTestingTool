@@ -203,6 +203,8 @@ func (s *Server) handleConn(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	out["match"] = s.matchJSON()
 	out["usb"] = s.usbJSON()
+	// 「连着电脑的板子」 by UID (decision 264).
+	out["seen"] = s.seenJSON()
 	// The cached ST-Link detection for R&D step 2 (decision 219); nil when no
 	// probe is registered. detectJSON copies the cache under its own lock.
 	out["detect"] = s.detectJSON()
@@ -360,6 +362,9 @@ func (s *Server) probeStlink() {
 		c.probe.err = m("go.conn.stlink_failed", "detail", err.Error())
 	}
 	c.mu.Unlock()
+	for _, p := range probes {
+		rememberBoard(p.Target, seenOnSTLink)
+	}
 
 	// When a powered board is behind the registered ST-Link, set its BOR level
 	// automatically the first time it appears (once per board, decision 218).
