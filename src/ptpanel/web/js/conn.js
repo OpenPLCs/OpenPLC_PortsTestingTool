@@ -160,7 +160,7 @@ function Header() {
     // The pass limits beside the exe are older than this build's (decision 258):
     // judged by the old file, which can fail a new fixture, until put back.
     st.specStale ? html`<span id="specstale" class="verbad" style="display:inline-flex;gap:6px;align-items:center">${
-      T("html.spec_stale", {fileVersion: st.specStale.fileVersion, initialVersion: st.specStale.initialVersion})
+      T("html.spec_stale", { file_version: st.specStale.fileVersion, initial_version: st.specStale.initialVersion })
       }<button id="specstalereset" onClick=${specReset}>${T("html.spec_stale_reset")}</button></span>` : null,
     html`<span class="sp"></span>`,
     // Which limits produced the verdicts on screen; in the header because it qualifies every one.

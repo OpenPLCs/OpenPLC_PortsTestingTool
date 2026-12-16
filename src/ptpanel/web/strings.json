@@ -1144,11 +1144,11 @@
    "de_of": "f1af0d3c"
   },
   "html.spec_stale": {
-   "zh": "exe 旁边的 port-specs.json 是旧版本（{fileVersion}），这个 PortTool 带的指标是 {initialVersion}。现在还按旧文件判，可能把新工装判成不合格。要换成这一版的初始指标，按右边的按钮放回去。",
-   "en": "The port-specs.json beside the exe is an older version ({fileVersion}); this PortTool's limits are {initialVersion}. It still judges by the old file, which may fail a new fixture. To switch to this build's initial limits, use the button on the right to put them back.",
-   "en_of": "85dd9976",
-   "de": "Die port-specs.json neben der exe ist eine ältere Version ({fileVersion}); die Grenzwerte dieses PortTool sind {initialVersion}. Es beurteilt noch nach der alten Datei, was eine neue Vorrichtung durchfallen lassen kann. Um auf die Anfangswerte dieses Builds zu wechseln, mit der Schaltfläche rechts zurücksetzen.",
-   "de_of": "85dd9976"
+   "zh": "exe 旁边的 port-specs.json 是旧版本（{file_version}），这个 PortTool 带的指标是 {initial_version}。现在还按旧文件判，可能把新工装判成不合格。要换成这一版的初始指标，按右边的按钮放回去。",
+   "en": "The port-specs.json beside the exe is an older version ({file_version}); this PortTool's limits are {initial_version}. It still judges by the old file, which may fail a new fixture. To switch to this build's initial limits, use the button on the right to put them back.",
+   "en_of": "8b137c3f",
+   "de": "Die port-specs.json neben der exe ist eine ältere Version ({file_version}); die Grenzwerte dieses PortTool sind {initial_version}. Es beurteilt noch nach der alten Datei, was eine neue Vorrichtung durchfallen lassen kann. Um auf die Anfangswerte dieses Builds zu wechseln, mit der Schaltfläche rechts zurücksetzen.",
+   "de_of": "8b137c3f"
   },
   "html.spec_stale_reset": {
    "zh": "放回初始指标",
