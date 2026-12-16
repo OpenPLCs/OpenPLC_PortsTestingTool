@@ -393,6 +393,7 @@ table.quad td.bad{color:var(--err)}
 #knxwin .kwseg button.on:disabled{background:#e4b9a0;color:#fff}
 #knxwin input.bad{border-color:var(--err);background:var(--err-bg)}
 #knxwin .kwrep{color:var(--accent)}
+#knxwin .kwoff{color:var(--ink3)}
 #knxwin .kwsay{background:var(--line2);border-radius:5px;padding:6px 9px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 #knxwin .kwraw{color:var(--ink3);font-size:12px}
 #knxwin .kwbad{color:var(--err);font-weight:600}

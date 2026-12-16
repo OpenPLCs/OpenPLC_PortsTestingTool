@@ -50,6 +50,10 @@ type knxState struct {
 // knxAutoGap: a page opened within this of the last search does not search again.
 const knxAutoGap = time.Minute
 
+// knxPeerRescan: the KNX window starting with no usable interface searches
+// again when the last search is older than this.
+const knxPeerRescan = 10 * time.Second
+
 // knxScan looks for interfaces again in the background (decision 240): the
 // USB ones at once, each KNXnet/IP one the moment it answers - the list grows
 // while the search runs (the page polls while scanning), and the ones found
@@ -282,6 +286,13 @@ func (s *Server) knxPeer(port string) func() (ptlib.KNXPeer, error) {
 			if st.ifaces[i].ID == st.pick {
 				it = &st.ifaces[i]
 			}
+		}
+		// Nothing usable from a search that is a while old: a KNX IP interface
+		// still booting when the bus got power answers later (user 2026-12-16).
+		// Search again in the background; the window opens its PC end when the
+		// pick shows up (knxFollowIface in knxwin.js), the board's half does not wait.
+		if it == nil && !st.scanning && time.Since(st.lastScan) > knxPeerRescan {
+			go c.knxScan()
 		}
 		switch {
 		case len(st.ifaces) == 0:

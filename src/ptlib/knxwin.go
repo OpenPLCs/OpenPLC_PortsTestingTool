@@ -455,12 +455,118 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 		return o, "", ""
 	}
 
+	// onReq is one action from the window; true when it ends the session.
+	onReq := func(m liveMsg) bool {
+		r := m.req
+		switch r.Op {
+		case LiveEnd:
+			m.reply <- nil
+			return true
+		case LiveKNXSend, LiveKNXUpdate:
+			ga, err := knxusb.ParseGA(r.GA)
+			if err != nil {
+				err = SendFieldError{Field: "ga"}
+			}
+			var val byte
+			var data []byte
+			var toggle bool
+			if err == nil {
+				val, data, toggle, err = ParseKNXValue(r.Type, r.Value)
+			}
+			var src uint16
+			if err == nil && r.Side == CANBoard && strings.TrimSpace(r.Src) != "" {
+				if src, err = knxusb.ParseIA(r.Src); err != nil {
+					err = SendFieldError{Field: "src"}
+				}
+			}
+			if err == nil && r.Side != CANBoard && r.Side != CANPC {
+				err = errors.New("no such side " + r.Side)
+			}
+			if err == nil {
+				err = checkRepeat(r.Every, r.Count, knxEveryMin)
+			}
+			if err != nil {
+				m.reply <- err
+				return false
+			}
+			x := &knxRepeat{ga: ga, val: val, data: data, toggle: toggle}
+			if r.Side == CANBoard && strings.TrimSpace(r.Src) != "" {
+				x.srcText = knxusb.IAText(src)
+			}
+			if r.Op == LiveKNXUpdate {
+				// The running repeat takes the new values from its next send on.
+				if cur := rep[r.Side]; cur != nil {
+					if !(toggle && cur.toggle) {
+						cur.val = val
+					}
+					cur.ga, cur.data, cur.toggle, cur.srcText = ga, data, toggle, x.srcText
+					if every := time.Duration(r.Every) * time.Millisecond; every > 0 && every != cur.every {
+						cur.every = every
+						if n := time.Now().Add(every); n.Before(cur.next) {
+							cur.next = n
+						}
+					}
+					if cur.left = r.Count - cur.done; cur.left <= 0 {
+						delete(rep, r.Side)
+					}
+				}
+				show()
+				m.reply <- nil
+				return false
+			}
+			delete(rep, r.Side)
+			err = sendFrom(r.Side, x)
+			if err == nil && r.Every > 0 && r.Count > 1 {
+				x.every = time.Duration(r.Every) * time.Millisecond
+				x.left, x.done, x.next = r.Count-1, 1, time.Now().Add(x.every)
+				rep[r.Side] = x
+			}
+			show()
+			m.reply <- err
+		case LiveKNXStop:
+			delete(rep, r.Side)
+			show()
+			m.reply <- nil
+		case LiveKNXReopen:
+			delete(rep, CANPC)
+			if peer != nil {
+				_ = peer.Close()
+				peer = nil
+			}
+			openPeer()
+			show()
+			m.reply <- nil
+		case LiveKNXClear:
+			pc := v.PC
+			pc.Tx, pc.Rx, pc.ConOK, pc.ConFail = 0, 0, 0, 0
+			v = KNXView{Board: v.Board, PC: pc, Rows: []KNXRow{}, Bads: []KNXBad{}, Acks: []KNXAck{}, Began: v.Began}
+			match.clear()
+			show()
+			m.reply <- nil
+		default:
+			m.reply <- errors.New("unknown action " + r.Op)
+		}
+		return false
+	}
+
 	// The previous !knx frame's board time and pulse count, for PPS.
 	var lastT, lastPulses int
 	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
 	show()
 	for {
+		// The window's actions go first: on a busy bus every frame is an
+		// event, and a press of 发送 / 停止连发 that waits behind them past
+		// Live's 2 s is refused while the repeat goes on (user 2026-12-16:
+		// 「连续发送点发送，按钮没有变成停止发送」).
+		select {
+		case m := <-reqs:
+			if onReq(m) {
+				return end(Recorded)
+			}
+			continue
+		default:
+		}
 		var pcEvents <-chan knxusb.Event
 		if peer != nil {
 			pcEvents = peer.Events()
@@ -600,94 +706,8 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 				show()
 			}
 		case m := <-reqs:
-			r := m.req
-			switch r.Op {
-			case LiveEnd:
-				m.reply <- nil
+			if onReq(m) {
 				return end(Recorded)
-			case LiveKNXSend, LiveKNXUpdate:
-				ga, err := knxusb.ParseGA(r.GA)
-				if err != nil {
-					err = SendFieldError{Field: "ga"}
-				}
-				var val byte
-				var data []byte
-				var toggle bool
-				if err == nil {
-					val, data, toggle, err = ParseKNXValue(r.Type, r.Value)
-				}
-				var src uint16
-				if err == nil && r.Side == CANBoard && strings.TrimSpace(r.Src) != "" {
-					if src, err = knxusb.ParseIA(r.Src); err != nil {
-						err = SendFieldError{Field: "src"}
-					}
-				}
-				if err == nil && r.Side != CANBoard && r.Side != CANPC {
-					err = errors.New("no such side " + r.Side)
-				}
-				if err == nil {
-					err = checkRepeat(r.Every, r.Count, knxEveryMin)
-				}
-				if err != nil {
-					m.reply <- err
-					continue
-				}
-				x := &knxRepeat{ga: ga, val: val, data: data, toggle: toggle}
-				if r.Side == CANBoard && strings.TrimSpace(r.Src) != "" {
-					x.srcText = knxusb.IAText(src)
-				}
-				if r.Op == LiveKNXUpdate {
-					// The running repeat takes the new values from its next send on.
-					if cur := rep[r.Side]; cur != nil {
-						if !(toggle && cur.toggle) {
-							cur.val = val
-						}
-						cur.ga, cur.data, cur.toggle, cur.srcText = ga, data, toggle, x.srcText
-						if every := time.Duration(r.Every) * time.Millisecond; every > 0 && every != cur.every {
-							cur.every = every
-							if n := time.Now().Add(every); n.Before(cur.next) {
-								cur.next = n
-							}
-						}
-						if cur.left = r.Count - cur.done; cur.left <= 0 {
-							delete(rep, r.Side)
-						}
-					}
-					show()
-					m.reply <- nil
-					continue
-				}
-				delete(rep, r.Side)
-				err = sendFrom(r.Side, x)
-				if err == nil && r.Every > 0 && r.Count > 1 {
-					x.every = time.Duration(r.Every) * time.Millisecond
-					x.left, x.done, x.next = r.Count-1, 1, time.Now().Add(x.every)
-					rep[r.Side] = x
-				}
-				show()
-				m.reply <- err
-			case LiveKNXStop:
-				delete(rep, r.Side)
-				show()
-				m.reply <- nil
-			case LiveKNXReopen:
-				delete(rep, CANPC)
-				if peer != nil {
-					_ = peer.Close()
-					peer = nil
-				}
-				openPeer()
-				show()
-				m.reply <- nil
-			case LiveKNXClear:
-				pc := v.PC
-				pc.Tx, pc.Rx, pc.ConOK, pc.ConFail = 0, 0, 0, 0
-				v = KNXView{Board: v.Board, PC: pc, Rows: []KNXRow{}, Bads: []KNXBad{}, Acks: []KNXAck{}, Began: v.Began}
-				match.clear()
-				show()
-				m.reply <- nil
-			default:
-				m.reply <- errors.New("unknown action " + r.Op)
 			}
 		}
 	}

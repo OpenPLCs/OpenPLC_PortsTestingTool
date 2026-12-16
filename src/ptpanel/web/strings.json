@@ -14282,13 +14282,6 @@
    "de": "s",
    "de_of": "eb6aaba1"
   },
-  "knxwin.f.rep_tip": {
-   "zh": "连续发 60 秒能看出板子收发整帧久了会不会卡死（原来「收发整帧」那一项做的事）。「轮流」只在连续发时能选。",
-   "en": "Sending for 60 s shows whether the board hangs after a while of whole telegrams (what the former 收发整帧 item did). 轮流 is only for repeated sending.",
-   "en_of": "a1bc2153",
-   "de": "60 s Senden zeigt, ob die Platine nach einer Weile ganzer Telegramme hängen bleibt (was der frühere Punkt „Ganze Telegramme“ tat). „Abwechselnd“ nur beim wiederholten Senden.",
-   "de_of": "a1bc2153"
-  },
   "knxwin.f.src_tip": {
    "zh": "板子发报文时用的源地址（区.线.设备）。空着用板子的 15.15.250。",
    "en": "The source address the board sends from (area.line.device). Empty uses the board's 15.15.250.",
@@ -14610,6 +14603,13 @@
    "en_of": "e2623e2c",
    "de": "Wiederholung stoppen",
    "de_of": "e2623e2c"
+  },
+  "knxwin.send_tip": {
+   "zh": "发一次：按「发送」发一条。连续发：每隔「每 … ms」发一条，发满「共 … 秒」；发的时候「发送」变成「停止连发」，按它就停，板子那头和电脑那头照常开着；停下之前不能切回「发一次」。组地址、值、源地址、间隔、共几秒都可以边发边改，停手约半秒后生效。连续发 60 秒能看出板子收发整帧久了会不会卡死（原来「收发整帧」那一项做的事）。「轮流」只在连续发时能选。",
+   "en": "Once: Send puts out one telegram. Repeatedly: one telegram every “every … ms” for “for … s”; while it runs, Send turns into Stop repeating, which stops it - the board's and the PC's ends stay open; you cannot switch back to once before stopping. Group address, value, source, interval and length can be changed while sending; a change applies about half a second after you stop typing. Sending for 60 s shows whether the board hangs after a while of whole telegrams (what the former whole-telegrams item did). Alternate can only be picked for repeated sending.",
+   "en_of": "d4383e6e",
+   "de": "Einmal: Senden schickt ein Telegramm. Wiederholt: alle „alle … ms“ ein Telegramm, „für … s“ lang; während es läuft, wird Senden zu Wiederholung stoppen, das es anhält - Platinen- und PC-Seite bleiben offen; vor dem Anhalten lässt sich nicht auf einmal zurückschalten. Gruppenadresse, Wert, Quelle, Intervall und Dauer lassen sich während des Sendens ändern; eine Änderung gilt etwa eine halbe Sekunde nach dem letzten Tastendruck. 60 s Senden zeigt, ob die Platine nach einer Weile ganzer Telegramme hängen bleibt (was der frühere Punkt „Ganze Telegramme“ tat). Abwechselnd nur beim wiederholten Senden.",
+   "de_of": "d4383e6e"
   },
   "knxwin.why.secure": {
    "zh": "这台接口开了 KNX IP Secure，要 ETS 项目里的密码，PortTool 现在不支持：在 ETS 里关掉它的 Secure，或换一台不加密的接口",
@@ -15065,13 +15065,6 @@
    "en_of": "207da69d",
    "de": "; ",
    "de_of": "207da69d"
-  },
-  "knxwin.how.locked": {
-   "zh": "连续发的时候不能切回「发一次」：先按「停止连发」。组地址、值、源地址、间隔、共几秒都可以边发边改，停手约半秒后生效",
-   "en": "While repeating you cannot switch back to 发一次: press 停止连发 first. Group address, value, source, interval and length can be changed while sending; a change applies about half a second after you stop typing",
-   "en_of": "42dc9cb5",
-   "de": "Beim Wiederholen kann nicht auf 发一次 zurückgeschaltet werden: zuerst 停止连发. Gruppenadresse, Wert, Quelle, Intervall und Dauer lassen sich während des Sendens ändern; eine Änderung gilt etwa eine halbe Sekunde nach dem letzten Tastendruck",
-   "de_of": "42dc9cb5"
   },
   "canwin.rep.locked": {
    "zh": "连续发的时候不能取消「连续发」：先按「停止连发」。ID、数据、间隔、次数都可以边发边改",

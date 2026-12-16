@@ -297,10 +297,26 @@ func checkKnxWindow(p *Page, com string) {
 		return a !== b && !!b && b.contains(document.getElementById('kwclear')); })()`).B(), "暂停表格 and 清空 are on their own row")
 	check(p.L("#kwpause").Text() == "暂停表格", "the table's pause reads 暂停表格", p.L("#kwpause").Text())
 
+	// Nothing in the send rows moves or appears when 连续发 is picked or starts:
+	// the same "?"s, the send button in place, its one "?" on its left saying
+	// how both modes work (user 2026-12-16).
+	sendRow := func() string {
+		return p.Eval(`() => { const r = document.querySelector('#knxwin .kwsend'), b = r.querySelector('button[data-kwsend]').getBoundingClientRect();
+			return r.querySelectorAll('.qmark').length + " ? | send at " + Math.round(b.left) + "," + Math.round(b.top); }`).S()
+	}
+	once := sendRow()
+	check(p.Eval(`() => { const b = document.querySelector('#knxwin button[data-kwsend]'), q = b.previousElementSibling;
+		return !!q && q.classList.contains('qmark') && q.textContent.includes(T("knxwin.stop_rep")); }`).B(),
+		"a ? left of 发送 says how to send once or repeatedly and how to stop")
+	check(w.L(`input[data-kw="every"]`).Disabled() && w.L(`input[data-kw="secs"]`).Disabled(), "for 发一次 the interval and length are there, greyed")
 	w.L(`[data-kwseg="how"] button[data-v="rep"]`).Click()
+	check(sendRow() == once, "picking 连续发 adds no ? and moves nothing", once+" -> "+sendRow())
 	w.L(`input[data-kw="every"]`).Fill("200")
 	w.L(`input[data-kw="secs"]`).Fill("200")
 	w.L(`button[data-kwsend="board"]`).Click()
+	_ = try(func() { p.WaitSel(`#knxwin button[data-kwsend="board"][data-stop="1"]`, 3000) })
+	check(p.L(`#knxwin button[data-kwsend="board"]`).Text() == p.Eval(`T("knxwin.stop_rep")`).S(), "发送 turns into 停止连发", p.L(`#knxwin button[data-kwsend="board"]`).Text())
+	check(sendRow() == once, "and still no new ?, the button where it was", once+" -> "+sendRow())
 	rep := `#knxwin [data-kwrepeat="board"]`
 	if try(func() { p.WaitFunc("s => document.querySelector(s).textContent", rep, 5000) }) == nil {
 		check(true, "the board shows it is repeating")
@@ -321,6 +337,8 @@ func checkKnxWindow(p *Page, com string) {
 	w.L(`button[data-kwsend="board"]`).Click()
 	if try(func() { p.WaitFunc("s => !document.querySelector(s).textContent", rep, 5000) }) == nil {
 		check(true, "the send button, now 停止连发, stops the repeat")
+		_ = try(func() { p.WaitSel(`#knxwin button[data-kwsend="board"][data-stop="0"]`, 3000) })
+		check(p.L(`#knxwin button[data-kwsend="board"]`).Text() == p.Eval(`T("canwin.send")`).S(), "and reads 发送 again", p.L(`#knxwin button[data-kwsend="board"]`).Text())
 	} else {
 		check(false, "the send button, now 停止连发, stops the repeat", p.L(rep).Text())
 	}
@@ -424,6 +442,25 @@ func checkKnxLineSay(p *Page) {
 		"another line: a red ? right of 坏帧 holds the sentence", d.String())
 	d = dom("[" + strings.Join(sameLine, ",") + "]")
 	check(strings.Contains(d.K("cls").S(), "ok"), "the same line: the ? is green", d.String())
+	// The PC end follows the interface list (user 2026-12-16): a session that
+	// started with no interface opens one found later, once; with none usable it
+	// searches again. The page's actions are caught, nothing is sent.
+	follow := p.Eval(`() => { const acts = [], loads = [], keep = [anaWinAct, knxUsbLoad, knxUsbInfo, knxWin.st, knxWin.shown];
+		anaWinAct = (w, d, b) => { acts.push(b.op); return Promise.resolve(true); };
+		knxUsbLoad = b => { loads.push(JSON.stringify(b || {})); return Promise.resolve(); };
+		const st = { running: true, live: { kind: "knx", knx: { began: Date.now(), rows: [], bads: [], acks: [], pc: { open: false, why: "none" } } } };
+		knxWin.st = st; knxWin.shown = true; knxWin.pcRun = false; knxWin.v = null;
+		knxUsbInfo = { ifaces: [], pick: "" }; knxWinDraw(true);
+		const first = acts.length;
+		knxWin.searchAt = 0; knxWinDraw(true);
+		const searched = loads.length;
+		knxUsbInfo = { ifaces: [{ id: "ip:10.0.0.9:3671", kind: "ip", label: "IP" }], pick: "ip:10.0.0.9:3671" };
+		knxWinDraw(true); knxWinDraw(true);
+		const r = { first, searched, acts: acts.join(",") };
+		[anaWinAct, knxUsbLoad, knxUsbInfo, knxWin.st, knxWin.shown] = keep; knxWin.pcRun = false; knxWinDraw(true);
+		return r; }`)
+	check(follow.K("first").N() == 0 && follow.K("searched").N() == 1 && follow.K("acts").S() == "knx_reopen",
+		"the KNX window's PC end: no interface - it searches again; one found later - it is opened, once", follow.String())
 	// Decision 249: telegrams that pass only inverted are said in the board's box.
 	inv := p.Eval(`() => { const st = { running: true, live: { kind: "knx", knx: { began: Date.now(), rows: [], bads: [], acks: [], good: 5,
 			board: { bus: "ok", pps: 40, crc_inv: 3 }, pc: { open: true } } } };

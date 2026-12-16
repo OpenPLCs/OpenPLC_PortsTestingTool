@@ -121,6 +121,47 @@ func TestKNXWindowBoardHalfWithoutAnInterface(t *testing.T) {
 			t.Errorf("%+v was accepted", bad)
 		}
 	}
+	// 连续发: the state says the board repeats as soon as the send is taken, so
+	// the window's button turns into 停止连发; pressing it stops the repeat and
+	// the session stays up (user 2026-12-16).
+	if err := e.Live("knx.live", ptlib.LiveReq{Op: ptlib.LiveKNXSend, Side: ptlib.CANBoard, GA: "1/2/5", Value: "1", Every: 200, Count: 50}); err != nil {
+		t.Fatal(err)
+	}
+	if lv := stateOf(e, "knx.live").Live; lv == nil || lv.KNX == nil || lv.KNX.Board.Every != 200 || lv.KNX.Board.Left != 49 {
+		t.Fatalf("right after a repeated send the state does not say it repeats: %+v", lv)
+	}
+	v = waitKNX(t, e, "a few repeated telegrams", func(v *ptlib.KNXView) bool {
+		n := 0
+		for _, r := range v.Rows {
+			if r.Dir == "tx" && r.Dst == "1/2/5" {
+				n++
+			}
+		}
+		return n >= 3
+	})
+	if err := e.Live("knx.live", ptlib.LiveReq{Op: ptlib.LiveKNXStop, Side: ptlib.CANBoard}); err != nil {
+		t.Fatal(err)
+	}
+	if lv := stateOf(e, "knx.live").Live; lv == nil || lv.KNX == nil || lv.KNX.Board.Every != 0 {
+		t.Fatalf("after 停止连发 the state still says it repeats: %+v", lv)
+	}
+	count := func(v *ptlib.KNXView) (n int) {
+		for _, r := range v.Rows {
+			if r.Dir == "tx" && r.Dst == "1/2/5" {
+				n++
+			}
+		}
+		return n
+	}
+	time.Sleep(300 * time.Millisecond) // a read-back of the last one may still come in
+	after := count(stateOf(e, "knx.live").Live.KNX)
+	time.Sleep(700 * time.Millisecond)
+	if n := count(stateOf(e, "knx.live").Live.KNX); n != after {
+		t.Errorf("the repeat went on after 停止连发: %d telegrams, then %d", after, n)
+	}
+	if !stateOf(e, "knx.live").Running {
+		t.Error("停止连发 ended the session")
+	}
 	if err := e.Live("knx.live", ptlib.LiveReq{Op: ptlib.LiveEnd}); err != nil {
 		t.Fatal(err)
 	}

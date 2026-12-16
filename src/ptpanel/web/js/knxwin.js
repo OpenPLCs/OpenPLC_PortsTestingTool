@@ -26,6 +26,9 @@ const KNXWIN_RES = { ok: { pc: "knxwin.res.ok_pc", board: "knxwin.res.ok_board" 
 // quiet bus with traffic every few seconds gives tens (decision 220).
 const KNXWIN_NOISY_PPS = 1000;
 const KNXWIN_SRC = "15.15.250"; // the board session's own source address (B.12)
+// How long a press of 发送 / 停止连发 stands for the repeat state before the
+// session's own state must have caught up.
+const KNXWIN_PEND_MS = 3000;
 
 // f: the send form as typed; view: the table's kind; merge: one row per
 // source and address; fsrc / fdst: the address filters; v: the live state the
@@ -190,14 +193,28 @@ function KnxSend({ v, run }) {
   if (f.type === "sw" && f.sw === "t" && f.how !== "rep") { f.sw = "1"; }
   const off = !run;
   const r = knxFormRead(f);
-  const field = (name, size, ph) => html`<input data-kw=${name} size=${size} placeholder=${ph} disabled=${off}
+  const field = (name, size, ph, dis) => html`<input data-kw=${name} size=${size} placeholder=${ph} disabled=${off || dis}
     class=${r.field === name ? "bad" : undefined} value=${f[name]} onInput=${e => { f[name] = e.currentTarget.value; knxWinDraw(true); knxLiveUpdate(); }}/>`;
   const mine = f.who === "board" ? b : p;
+  // repOn: this sender repeats. Taken from the session's state, and right
+  // after a press from the press itself until the state says the same, so the
+  // button turns into 停止连发 (and back) at once, not a refresh later (user
+  // 2026-12-16: 「连续发送点发送，按钮没有变成停止发送」).
+  const pend = knxWin.pend && knxWin.pend.side === f.who && Date.now() - knxWin.pend.at < KNXWIN_PEND_MS ? knxWin.pend : null;
+  if (pend && pend.rep === !!mine.every) { knxWin.pend = null; }
+  const repOn = pend ? pend.rep : !!mine.every;
+  const act = async (body, rep) => {
+    knxWin.busy = true; knxWinDraw(true);
+    const ok = await anaWinAct(knxWin, knxWinDraw, body);
+    knxWin.busy = false;
+    knxWin.pend = ok ? { side: body.side, rep, at: Date.now() } : null;
+    knxWinDraw(true);
+  };
   const send = () => {
     const x = knxFormRead(f);
     if (x.field) { knxWin.err = x.msg; knxWinDraw(true); return; }
-    anaWinAct(knxWin, knxWinDraw, { op: "knx_send", side: f.who, ga: f.ga, type: f.type, value: x.value,
-      src: f.who === "board" ? f.src : "", every: x.every, count: x.count });
+    act({ op: "knx_send", side: f.who, ga: f.ga, type: f.type, value: x.value,
+      src: f.who === "board" ? f.src : "", every: x.every, count: x.count }, x.count > 1);
   };
   const val = f.type === "sw"
     ? html`<${KnxSeg} k="sw" opts=${[["1", "knxwin.sw.on"], ["0", "knxwin.sw.off"], ["t", "knxwin.sw.toggle"]]} off=${off}
@@ -209,19 +226,25 @@ function KnxSend({ v, run }) {
         ? T("knxwin.say.rep", { every: f.every, secs: f.secs, n: r.count }) : ""}
       ${r.raw ? html` <span class="kwraw mono" data-kwraw="">${r.raw}</span>${Help(T("knxwin.say.raw_tip"))}` : null}`;
   // While this sender repeats, its button stops the repeat; the session stays up.
-  const go = () => (mine.every ? anaWinAct(knxWin, knxWinDraw, { op: "knx_stop", side: f.who }) : send());
+  const go = () => (repOn ? act({ op: "knx_stop", side: f.who }, false) : send());
+  const rep = f.how === "rep";
+  // Nothing appears or moves when a button is pressed (user 2026-12-16): the
+  // source address stays for the PC's sends too, greyed (the interface puts in
+  // its own); the interval and length stay for a single send, greyed; one "?"
+  // left of the send button says how both modes work and how to stop.
   return html`<div class="kwsend" data-kwside=${f.who}><div class="kwrow">
     <span class="kwf">${T("knxwin.f.who")} <${KnxSeg} k="who" opts=${[["board", "knxwin.who.board"], ["pc", "knxwin.who.pc_send"]]} off=${off}
       offOf=${x => x === "pc" && !p.open}/></span>
     <span class="kwf">${T("knxwin.f.ga")} ${field("ga", 8)}${Help(T("knxwin.f.ga_tip"))}</span>
-    ${f.who === "board" ? html`<span class="kwf">${T("knxwin.f.src")} ${field("src", 9, KNXWIN_SRC)}${Help(T("knxwin.f.src_tip"))}</span>` : null}
+    <span class=${"kwf" + (f.who === "board" ? "" : " kwoff")}>${T("knxwin.f.src")} ${field("src", 9, KNXWIN_SRC, f.who !== "board")}${Help(T("knxwin.f.src_tip"))}</span>
     <span class="kwf">${T("knxwin.f.type")} <${KnxSeg} k="type" opts=${[["sw", "knxwin.t.sw"], ["num", "knxwin.t.num"], ["temp", "knxwin.t.temp"]]} off=${off}/></span>
     <span class="kwf">${T("knxwin.f.value")} ${val}</span>
   </div><div class="kwrow">
     <span class="kwf">${T("knxwin.f.how")} <${KnxSeg} k="how" opts=${[["once", "knxwin.how.once"], ["rep", "knxwin.how.rep"]]} off=${off}
-      offOf=${x => x === "once" && !!mine.every}/>${mine.every ? Help(T("knxwin.how.locked")) : null}</span>
-    ${f.how === "rep" ? html`<span class="kwf">${T("knxwin.f.every")} ${field("every", 5)} ms ${T("knxwin.f.secs")} ${field("secs", 4)} ${T("knxwin.f.secs_unit")}${Help(T("knxwin.f.rep_tip"))}</span>` : null}
-    <button class=${mine.every ? "stop" : "primary"} data-kwsend=${f.who} disabled=${off} onClick=${go}>${T(mine.every ? "knxwin.stop_rep" : "canwin.send")}</button>
+      offOf=${x => x === "once" && repOn}/></span>
+    <span class=${"kwf" + (rep ? "" : " kwoff")} data-kwrepf="">${T("knxwin.f.every")} ${field("every", 5, "", !rep)} ms ${T("knxwin.f.secs")} ${field("secs", 4, "", !rep)} ${T("knxwin.f.secs_unit")}</span>
+    <span class="kwf">${Help(T("knxwin.send_tip"))}<button class=${repOn ? "stop" : "primary"} data-kwsend=${f.who} data-stop=${repOn ? "1" : "0"}
+      disabled=${off || !!knxWin.busy} onClick=${go}>${T(repOn ? "knxwin.stop_rep" : "canwin.send")}</button></span>
     <span class="kwrep" data-kwrepeat=${f.who}>${mine.every ? T("knxwin.repeating", { every: mine.every, left: mine.left }) : ""}</span>
   </div>
     <div class="kwsay" data-kwsay="">${say}</div>
@@ -468,6 +491,7 @@ function knxWinDraw(force) {
   if (!knxWin.paused || !knxWin.v) { knxWin.v = live; }
   const why = anaWinWhy(knxWin, run);
   const noisy = !!knxBoardHealth(live, run).noisy;
+  knxFollowIface(run, live.pc || {});
   // 开始 starts afresh; 暂停 ends the session - the board stops, the PC lets its
   // interface go - and the table stays as it was (decision 230).
   const go = () => run ? anaWinAct(knxWin, knxWinDraw, { op: "end" }) : knxWinFresh(knxWin.id || "knx.live");
@@ -517,8 +541,41 @@ async function knxUsbLoad(body) {
 
 // Picks id; a running window drops the PC's interface and opens this one.
 async function knxPick(id, run) {
+  if (run) { knxWin.pcPick = id; }
   await knxUsbLoad({ pick: id });
   if (run && knxWin.id) { anaWinAct(knxWin, knxWinDraw, { op: "knx_reopen" }); }
+}
+
+// How often a running window whose PC end has no interface searches again.
+const KNXWIN_SEARCH_MS = 30000;
+
+// knxFollowIface: a running window's PC end follows the interface list (user
+// 2026-12-16: 「KNX 上电后一开始没找到 IP 网络接口，后来找到了，但电脑发送还是不能选」).
+// The PC end is opened once when the session starts; an interface that turns
+// up later - a KNX IP interface still booting when the bus got power, found by
+// a later search (再查, 重新检测, the registration, the search below) - used
+// to stay unused until the window was started again, so 电脑发 stayed grey.
+// Now, while the PC end is not open: a newly picked interface opens it
+// (knx_reopen, once per interface, pcPick), and with none usable the list is
+// searched again every KNXWIN_SEARCH_MS.
+function knxFollowIface(run, pc) {
+  if (!run || !knxWin.id) { knxWin.pcRun = false; return; }
+  const k = knxUsbInfo || {}, now = Date.now();
+  if (!knxWin.pcRun) {
+    // The session just started: the server opened the PC end with the pick it had.
+    knxWin.pcRun = true; knxWin.pcPick = k.pick || ""; knxWin.searchAt = now;
+  }
+  if (pc.open || pc.why === "sim" || k.sim) { return; }
+  const usable = !!k.pick && (k.ifaces || []).some(x => x.id === k.pick && !x.secure);
+  if (usable && k.pick !== knxWin.pcPick) {
+    knxWin.pcPick = k.pick;
+    anaWinAct(knxWin, knxWinDraw, { op: "knx_reopen" });
+    return;
+  }
+  if (!usable && !k.scanning && now - (knxWin.searchAt || 0) >= KNXWIN_SEARCH_MS) {
+    knxWin.searchAt = now;
+    knxUsbLoad({ rescan: true });
+  }
 }
 
 // A KNXnet/IP interface added by its IP (decision 248): kept and asked directly on every search.
@@ -537,12 +594,16 @@ async function knxAdd(run) {
 
 // auto: the page's own check on opening - the server skips it within a minute
 // of the last search (decision 250); 再查 always searches.
+// A running window's PC end follows what the search finds (knxFollowIface):
+// a search a person asked for may also retry the interface that failed to open.
 async function knxRescan(run, auto) {
-  if (!auto) { knxUsbInfo = Object.assign({}, knxUsbInfo, { scanning: true }); }
+  if (!auto) {
+    knxUsbInfo = Object.assign({}, knxUsbInfo, { scanning: true });
+    const pc = ((knxWin.st && knxWin.st.live && knxWin.st.live.knx) || {}).pc || {};
+    if (!pc.open) { knxWin.pcPick = ""; }
+  }
   knxWinDraw(true); refreshConnRows(true);
-  const before = knxUsbInfo.pick;
   await knxUsbLoad(auto ? { rescan: true, auto: true } : { rescan: true });
-  if (run && knxWin.id && knxUsbInfo.pick !== before) { anaWinAct(knxWin, knxWinDraw, { op: "knx_reopen" }); }
 }
 
 const knxIfaceLabel = x => x.label;
