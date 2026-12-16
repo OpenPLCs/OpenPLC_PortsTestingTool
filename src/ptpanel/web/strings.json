@@ -5504,6 +5504,13 @@
    "de": "Antwort: {a}",
    "de_of": "a0b6b165"
   },
+  "lib.res.more_values": {
+   "zh": "其他读数（排查用，{n} 项）",
+   "en": "Other readings (for diagnosis, {n})",
+   "en_of": "099b3703",
+   "de": "Weitere Messwerte (zur Fehlersuche, {n})",
+   "de_of": "099b3703"
+  },
   "lib.res.rounds": {
    "zh": "已测 {n} 轮",
    "en": "{n} rounds so far",

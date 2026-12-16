@@ -189,6 +189,17 @@ func checkRunLogShown(p *Page) {
 		openInfo(p, `#itemcards .item[data-item="eth.xfer"]`)
 		check(strings.Contains(p.L(`#itemcards .item[data-item="eth.xfer"]`).TextContent(), "网段"),
 			"the network data item says to check the subnet first")
+		// Main readings shown, the ones only a diagnosis needs folded (user 2026-12-14):
+		// eth.link's PHY register words are not judged and go under 其他读数.
+		pressStart(p, "", "eth.link")
+		libWaitDone(p, []string{"eth.link"}, 30)
+		card := `#itemcards .item[data-item="eth.link"]`
+		fold := p.L(card + ` details[data-foldvals="eth.link"]`)
+		main := p.L(card + ` table.crit`).First().TextContent()
+		bsr := p.Eval(`() => fieldLabel("eth", "bsr")`).S()
+		check(fold.Count() == 1 && !p.Eval(`s => document.querySelector(s).open`, card+` details[data-foldvals="eth.link"]`).Truthy() &&
+			strings.Contains(fold.TextContent(), bsr) && !strings.Contains(main, bsr),
+			"ETH link: the judged rows are in the table, the PHY register words ("+bsr+") folded under 其他读数, closed", cut(fold.TextContent(), 200))
 	}
 	p.L(lport("temp")).Click()
 	p.Wait(200)

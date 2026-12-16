@@ -595,7 +595,9 @@ func checkConfigsSurviveRestart(exe string) {
 	items := user.K("items")
 	fn := got.K("func").K("items")
 	shown := cut(got.String(), 300)
-	check(user.K("duration").S() == "1", "the user-level duration survived", shown)
+	// The user-level test runs once only (decision 257): no duration to remember.
+	d := user.K("duration").S()
+	check(d == "" || d == "once", "the user-level test still runs once after a restart", shown)
 	check(user.K("ports_off").K("temp").B(), "the unticked port survived", shown)
 	check(items.K("can.peer").K("peer").S() == "pc", "the chosen peer survived", shown)
 	pts := items.K("aout.out1").K("points")

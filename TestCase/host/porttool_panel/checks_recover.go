@@ -44,7 +44,18 @@ func checkRecoverCards(p *Page, com string) {
 		pills := libWaitDone(p, []string{id}, 40)
 		text := p.L(`#itemcards .item[data-item="` + id + `"]`).Text()
 		o := p.Eval(`id => ((libData.states || {})[id] || {}).outcome || ''`, id).S()
-		check(hasAny(pills[0], "pass") && o == "PASS" && strings.Contains(text, "恢复用时") && strings.Contains(text, "断开期间丢的帧"),
-			port+": it ends passed, with the recovery time and the frames lost", o+" "+show(pills)+" "+cut(text, 240))
+		// The frames lost while the cable was out are not judged. ETH and USB put
+		// such readings under 其他读数, folded (user 2026-12-16), so there they
+		// are looked for in the fold; the other ports still show them in the table.
+		fold := p.L(`#itemcards .item[data-item="` + id + `"] details[data-foldvals]`)
+		where, at := "in the table", text
+		if port == "eth" || port == "usb" {
+			where, at = "under 其他读数", ""
+			if fold.Count() == 1 {
+				at = fold.TextContent()
+			}
+		}
+		check(hasAny(pills[0], "pass") && o == "PASS" && strings.Contains(text, "恢复用时") && strings.Contains(at, "断开期间丢的帧"),
+			port+": it ends passed, with the recovery time shown and the frames lost "+where, o+" "+show(pills)+" "+cut(text, 240)+" | "+cut(at, 120))
 	}
 }

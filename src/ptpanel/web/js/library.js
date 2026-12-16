@@ -299,6 +299,11 @@ function choiceLabel(k, v) {
   return T("shell.dur.min", { n: v });
 }
 
+// The unjudged readings a port's card shows; the rest of what the board
+// reported goes under 其他读数, folded (user 2026-12-14). Ports not listed show
+// everything, as before.
+const LIB_SHOWN = { eth: ["ip", "mode", "conn", "link"], usb: ["state", "mode"] };
+
 // A criterion without its field name: the 预期 column (decision 113).
 function expectCN(port, c) { return checkCN(port, Object.assign({}, c, { field: "" })).replace("", "").trim(); }
 
@@ -325,12 +330,14 @@ function LibCritTable({ it, st, plain, peer, cls }) {
     if (!r.used) { judged.add((r.check || {}).field); rows.push([checkField(it.port, r.check || {}), expectCN(it.port, r.check || {}), r, (r.check || {}).field]); }
   }
   for (const r of done) { delete r.used; }
+  const shown = LIB_SHOWN[it.port], folded = [];
   if (st && !st.live) {
     for (const [k, v] of st.values || []) {
       if (judged.has(k)) { continue; }
       // A board temperature's raw "763/263": sensor mV and tenths of a degree, said in words (decision 244).
       const tv = it.port === "temp" && /^ch\d$/.test(k) ? /^(\d+)\/(-?\d+)$/.exec(String(v)) : null;
-      rows.push([fieldLabel(it.port, k), "", { raw: tv ? T("lib.temp.raw", { raw: v, mv: tv[1], c: (Number(tv[2]) / 10).toFixed(1) }) : fieldValue(k, v) }, k]);
+      const row = [fieldLabel(it.port, k), "", { raw: tv ? T("lib.temp.raw", { raw: v, mv: tv[1], c: (Number(tv[2]) / 10).toFixed(1) }) : fieldValue(k, v) }, k];
+      (shown && !shown.includes(k) ? folded : rows).push(row);
     }
   }
   if (!rows.length) { return html`<div class=${"hint" + (cls || "")}>${it.live || it.watch_s ? "" : T("shell.item.crit_none")}</div>`; }
@@ -341,11 +348,15 @@ function LibCritTable({ it, st, plain, peer, cls }) {
     : r.pass ? html`<span class="tick" title=${val(r)}>✅</span>` : "❌ " + val(r);
   // Fixed column widths (项目 / 预期 / 结果), the same on every card, so the
   // columns do not shift as readings arrive (decision 217).
-  return html`<table class=${"crit fixcols" + (cls || "")}><colgroup><col class="c-item"/><col class="c-want"/>${plain ? null : html`<col/>`}</colgroup><tbody>
+  const tr = ([name, want, r, field]) => html`<tr class=${r && r.raw === undefined ? (r.pass ? "ok" : "bad") : ""}>
+      <td>${name}${rateHint(field)}</td><td>${want}</td>${plain ? null : html`<td class="mono">${got(r)}</td>`}</tr>`;
+  return [html`<table class=${"crit fixcols" + (cls || "")}><colgroup><col class="c-item"/><col class="c-want"/>${plain ? null : html`<col/>`}</colgroup><tbody>
     <tr>${["shell.item.col.item", "shell.item.col.want", "shell.item.col.got"].slice(0, plain ? 2 : 3).map(k => html`<th>${T(k)}</th>`)}</tr>
-    ${rows.map(([name, want, r, field]) => html`<tr class=${r && r.raw === undefined ? (r.pass ? "ok" : "bad") : ""}>
-      <td>${name}${rateHint(field)}</td><td>${want}</td>${plain ? null : html`<td class="mono">${got(r)}</td>`}</tr>`)}
-  </tbody></table>`;
+    ${rows.map(tr)}
+  </tbody></table>`,
+    // The readings only a diagnosis needs, folded (they are all in the report).
+    folded.length && !plain ? html`<details class="foldvals" data-foldvals=${it.id}><summary>${T("lib.res.more_values", { n: folded.length })}</summary>
+      <table class="crit fixcols"><colgroup><col class="c-item"/><col class="c-want"/><col/></colgroup><tbody>${folded.map(tr)}</tbody></table></details>` : null];
 }
 
 // An item's result: timed rounds and criteria above the live session, the rest below.
