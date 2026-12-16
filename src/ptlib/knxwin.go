@@ -90,6 +90,36 @@ type KNXBoard struct {
 	Left     int    `json:"left,omitempty"`
 }
 
+// since is b's counters counted from base on; the state fields (bus, vcc,
+// averages, quiet time, pulse rate, repeats) are b's own.
+func (b KNXBoard) since(base KNXBoard) KNXBoard {
+	b.Tx -= base.Tx
+	b.Rx -= base.Rx
+	b.CRCRaw -= base.CRCRaw
+	b.CRCInv -= base.CRCInv
+	b.CRCBad -= base.CRCBad
+	b.Acks -= base.Acks
+	b.AckOther -= base.AckOther
+	b.Partial -= base.Partial
+	b.Hidden -= base.Hidden
+	b.BadChars -= base.BadChars
+	b.Pulses -= base.Pulses
+	b.Dropped -= base.Dropped
+	return b
+}
+
+// under drops the base when the board's counters went back below it (the
+// board started its counts again), so nothing reads negative.
+func (base KNXBoard) under(raw KNXBoard) KNXBoard {
+	if raw.Tx < base.Tx || raw.Rx < base.Rx || raw.CRCRaw < base.CRCRaw || raw.CRCInv < base.CRCInv ||
+		raw.CRCBad < base.CRCBad || raw.Acks < base.Acks || raw.AckOther < base.AckOther ||
+		raw.Partial < base.Partial || raw.Hidden < base.Hidden || raw.BadChars < base.BadChars ||
+		raw.Pulses < base.Pulses || raw.Dropped < base.Dropped {
+		return KNXBoard{}
+	}
+	return base
+}
+
 // KNXPC is this PC's side.
 type KNXPC struct {
 	Open    bool   `json:"open"`
@@ -290,6 +320,11 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 		e.mu.Unlock()
 	}()
 
+	// raw is the board's counters as it reports them (since the session
+	// started); base is raw at the last 清除. The window shows raw - base, so
+	// 清除 clears the board's half too, the inverted-check notice included
+	// (user 2026-12-16).
+	var raw, base KNXBoard
 	began := time.Now()
 	v.Began = began.UnixMilli()
 	log := newKNXLog(began)
@@ -437,7 +472,8 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 		case LiveKNXClear:
 			pc := v.PC
 			pc.Tx, pc.Rx, pc.ConOK, pc.ConFail = 0, 0, 0, 0
-			v = KNXView{Board: v.Board, PC: pc, Entries: []KNXEntry{}, Began: v.Began}
+			base = raw
+			v = KNXView{Board: raw.since(base), PC: pc, Entries: []KNXEntry{}, Began: v.Began}
 			log.clear()
 			show()
 			m.reply <- nil
@@ -507,12 +543,15 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 				// together with the bit-engine statistics on !knx they overran
 				// PORTTOOL_REPLY_MAX (fixture TODO #137). Disjoint fields, so the
 				// two lines simply both land in Board.
-				b := &v.Board
+				b := &raw
 				num := func(k string) int { n, _ := strconv.Atoi(get(f, k)); return n }
 				b.Tx, b.Rx = num("tx_frames"), num("rx_frames")
 				b.CRCRaw, b.CRCInv, b.CRCBad = num("crc_raw"), num("crc_inv"), num("crc_bad")
 				b.Acks, b.AckOther, b.Partial = num("acks"), num("ack_other"), num("partial")
 				b.Hidden = num("hidden")
+				base = base.under(raw)
+				v.Board = raw.since(base)
+				b = &v.Board
 				// Fixture 0.19.3 gives noise a line budget (decision 261): the
 				// totals come from the board's counters, the lines are a sample.
 				if b.CRCBad > v.BadTotal {
@@ -522,7 +561,7 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 					v.AckTotal = n
 				}
 			case "knx":
-				b := &v.Board
+				b := &raw
 				b.Bus = get(f, "bus")
 				num := func(k string) int { n, _ := strconv.Atoi(get(f, k)); return n }
 				b.VCC = num("vcc")
@@ -540,6 +579,8 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 					b.PPS = (b.Pulses - lastPulses) * 1000 / (t - lastT)
 					lastT, lastPulses = t, b.Pulses
 				}
+				base = base.under(raw)
+				v.Board = raw.since(base)
 			default:
 				continue
 			}
