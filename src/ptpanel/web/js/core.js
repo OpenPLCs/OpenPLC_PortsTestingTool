@@ -253,12 +253,14 @@ $("#send").onclick = () => {
   const v = $("#raw").value.trim();
   if (!v) return;
   $("#raw").value = "";
-  // A typed pt.caps turns the hidden caps kind on: the person asked to see it.
-  if (/^pt\.caps/.test(v) && !filters.has("caps")) {
+  // A typed pt.caps / pt.id / pt.run rtc.read turns the hidden caps kind on:
+  // the person asked to see the reply (user 2026-12-16: a typed pt.id showed
+  // nothing). The old test had a literal backspace for \b and never matched.
+  if (/^pt\.(caps|id)\b|^pt\.run rtc\.read\b/.test(v) && !filters.has("caps")) {
     filters.add("caps");
     const box = document.querySelector('.filt[value="caps"]');
     if (box) { box.checked = true; }
-    addLog("log", () => T("ui.top.13"));
+    addLog("log", () => T("ui.top.13", { cmd: v }));
     redrawLog();
   }
   run(v);

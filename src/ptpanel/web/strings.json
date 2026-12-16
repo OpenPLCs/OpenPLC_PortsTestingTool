@@ -3209,11 +3209,11 @@
    "de_of": "1fc1afc5"
   },
   "ui.top.13": {
-   "zh": "（你敲了 pt.caps，「板子自述」这一类已经打开）",
-   "en": "(you typed pt.caps, so \"Board self-description\" is now shown)",
-   "en_of": "70b6c480",
-   "de": "(Sie haben pt.caps eingegeben, „Selbstbeschreibung der Platine“ ist jetzt eingeblendet)",
-   "de_of": "70b6c480"
+   "zh": "（你敲了 {cmd}，「板子自述」这一类已经打开）",
+   "en": "(you typed {cmd}, so \"Board self-description\" is now shown)",
+   "en_of": "e2fe1a1c",
+   "de": "(Sie haben {cmd} eingegeben, „Selbstbeschreibung der Platine“ ist jetzt eingeblendet)",
+   "de_of": "e2fe1a1c"
   },
   "ui.top.2": {
    "zh": "暂停",
