@@ -15,7 +15,13 @@ package main
 //     panel keeps the record), --freq for this run only.
 //   - nothing else touches the probe while ST's tool works: every src/stlink
 //     operation holds the probes itself (stlinkusb.Lock).
-//   - already the shipped fixture: nothing is written unless --force.
+//   - already the image: nothing is written unless --force. "The image" is the
+//     one being flashed, compared byte for byte with the chip, so a variant
+//     (--image Output/fixture-txhigh, same version number) is still written
+//     over the shipped build and the other way round.
+//   - --image DIR flashes another fixture build's folder (a variant from
+//     start.sh fixture --define ... --out DIR) the same way; default
+//     Output/fixture/.
 //   - after writing: the chip is read back and compared with the image, so
 //     "flashed" means the board really carries it.
 
@@ -72,20 +78,28 @@ func pickProbe(sn string) (stlinkusb.Probe, error) {
 	return stlinkusb.Probe{}, errors.New("more than one board is powered - name the ST-Link with --sn <serial> (see the list above)")
 }
 
-// shippedImage is the fixture image of this checkout and its main flash segment
-// (what a chip is compared with) and version.
-func shippedImage() (hexPath string, seg []byte, version string, err error) {
-	hexPath = filepath.Join(fixtureDir(), "OpenPLC_BootLoader.hex")
+// fixtureImage is the fixture image in dir (Output/fixture/ or a variant's
+// folder), its main flash segment (what a chip is compared with) and version.
+func fixtureImage(dir string) (hexPath string, seg []byte, version string, err error) {
+	hexPath = filepath.Join(dir, "OpenPLC_BootLoader.hex")
 	data, err := os.ReadFile(hexPath)
 	if err != nil {
-		return "", nil, "", fmt.Errorf("no fixture image (%s) - build it first: start.sh fixture", hexPath)
+		build := "start.sh fixture"
+		if !samePath(dir, fixtureDir()) {
+			build = "start.sh fixture --define NAME=VALUE --out " + dir
+		}
+		return "", nil, "", fmt.Errorf("no fixture image (%s) - build it first: %s", hexPath, build)
 	}
 	seg, err = stlinkusb.PrimarySegment(data, stlinkusb.FlashBase, stlinkusb.FlashSize)
 	if err != nil {
 		return "", nil, "", fmt.Errorf("could not read %s: %v", hexPath, err)
 	}
-	v, _ := os.ReadFile(filepath.Join(fixtureDir(), "VERSION"))
-	return hexPath, seg, strings.TrimSpace(string(v)), nil
+	v, _ := os.ReadFile(filepath.Join(dir, "VERSION"))
+	version = strings.TrimSpace(string(v))
+	if version == "" {
+		version = "(no VERSION file)"
+	}
+	return hexPath, seg, version, nil
 }
 
 func useCLI() error {
@@ -109,13 +123,14 @@ func openProbe(sn string) (stlink.Programmer, error) {
 	return p, err
 }
 
-// flashBoard writes the shipped fixture image to the chosen board.
-func flashBoard(sn string, force bool) error {
+// flashBoard writes the fixture image in dir (Output/fixture/ unless --image)
+// to the chosen board.
+func flashBoard(dir, sn string, force bool) error {
 	if !stlinkusb.Supported() {
 		return errors.New("this system has no built-in ST-Link USB support (macOS): flash from Windows or Linux")
 	}
 	section("flash the fixture firmware over SWD")
-	hexPath, seg, version, err := shippedImage()
+	hexPath, seg, version, err := fixtureImage(dir)
 	if err != nil {
 		return err
 	}
@@ -147,7 +162,7 @@ func flashBoard(sn string, force bool) error {
 	}
 	fmt.Printf("  on the chip now: %s\n", before.Class)
 	if before.Class == stlinkusb.ClassShipped && !force {
-		ok("already the fixture firmware " + version + " - nothing written (--force writes it anyway)")
+		ok("already this image, fixture firmware " + version + " - nothing written (--force writes it anyway)")
 		return nil
 	}
 

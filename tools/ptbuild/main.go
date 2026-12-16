@@ -30,13 +30,21 @@ const usage = `usage: start.sh [item] [flags]
                             find this machine's tools, write tools/local.json
   tool [--os P]             build PortTool into Output/bin/<platform>/ (P: windows,
                             linux, darwin, darwin-arm64, all; default all)
-  fixture                   build the fixture firmware into Output/fixture/
-  flash [--sn S] [--force] [--freq K]
-                            write Output/fixture/ to the board over SWD: picks the
-                            ST-Link (the only powered board, or --sn), sets BOR,
-                            skips a board that already has it, reads it back;
-                            SWD at the probe's recorded clock (the panel's
-                            record), --freq K (1000/4000/8000) for this run only
+  fixture [--no-sim]        build the fixture firmware into Output/fixture/ (and
+                            the simulated board; --no-sim leaves it alone)
+  fixture --define NAME=VALUE [--define ...] --out DIR
+                            a variant for hardware under test, e.g. --define
+                            KNX_TX_IDLE_HIGH=1 --out Output/fixture-txhigh;
+                            Output/fixture/ is untouched, DIR/VERSION reads
+                            "<version> <DIR without fixture->", DIR/BUILD.txt
+                            lists the symbols and the bootloader commit
+  flash [--image DIR] [--sn S] [--force] [--freq K]
+                            write Output/fixture/ (or DIR) to the board over SWD:
+                            picks the ST-Link (the only powered board, or --sn),
+                            sets BOR, skips a board whose flash already equals
+                            that image, reads it back; SWD at the probe's
+                            recorded clock (the panel's record), --freq K
+                            (1000/4000/8000) for this run only
   erase --yes [--sn S]      wipe the board's whole flash (calibration too)
   stop | start | restart    the PortTool in Output/bin/<this machine>: stop asks it to
                             quit and waits until no ST-Link is mid-command (never
@@ -101,7 +109,11 @@ func run(item string, args []string) error {
 	fs := flag.NewFlagSet(item, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	osFlag := fs.String("os", "", "platform")
-	outDir := fs.String("out", "", "build PortTool into this folder instead of Output/bin/<platform>/ (for the tests)")
+	outDir := fs.String("out", "", "tool: build PortTool into this folder instead of Output/bin/<platform>/ (for the tests); fixture: the variant's folder")
+	image := fs.String("image", "", "flash: the fixture build's folder (default Output/fixture)")
+	noSim := fs.Bool("no-sim", false, "fixture: do not rebuild the simulated board")
+	var defines multiFlag
+	fs.Var(&defines, "define", "fixture: NAME=VALUE, an extra symbol for a variant")
 	open := fs.Bool("open", false, "open the folder afterwards")
 	internal := fs.Bool("internal", false, "pack even if a version was not raised")
 	check := fs.Bool("check", false, "report only, write nothing")
@@ -127,7 +139,11 @@ func run(item string, args []string) error {
 		}
 		return buildToolTo(plats, *outDir)
 	case "fixture":
-		return buildFixture()
+		o, err := newFixtureOpts(defines, *outDir, *noSim)
+		if err != nil {
+			return err
+		}
+		return buildFixture(o)
 	case "flash", "erase":
 		if *freq != 0 && !stlink.ValidKHz(*freq) {
 			return fmt.Errorf("--freq is one of %v (kHz)", stlink.SWDFreqChoices)
@@ -135,7 +151,11 @@ func run(item string, args []string) error {
 		stlink.RecordFile = localcfg.SWDRecord(repo)
 		runKHz = *freq
 		if item == "flash" {
-			return flashBoard(*snFlag, *force)
+			dir := fixtureDir()
+			if *image != "" {
+				dir = repoPath(*image)
+			}
+			return flashBoard(dir, *snFlag, *force)
 		}
 		return eraseBoard(*snFlag, *yes)
 	case "sim":
@@ -173,7 +193,7 @@ func all() error {
 	if err := cleanOutput(); err != nil {
 		return err
 	}
-	if err := buildFixture(); err != nil {
+	if err := buildFixture(fixtureOpts{Out: fixtureDir(), Sim: true}); err != nil {
 		return err
 	}
 	if err := buildTool(allPlatforms); err != nil {
@@ -321,9 +341,9 @@ func menu() error {
 		}
 		return buildTool(allPlatforms[p-1 : p])
 	case 3:
-		return buildFixture()
+		return buildFixture(fixtureOpts{Out: fixtureDir(), Sim: true})
 	case 4:
-		return flashBoard("", false)
+		return flashBoard(fixtureDir(), "", false)
 	case 5:
 		def := 1
 		for i, p := range allPlatforms {

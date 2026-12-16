@@ -18,6 +18,8 @@ func TestParseID(t *testing.T) {
 		{"OK rtc.read init=0", "", "", false},
 		{"uid=0039002F3432510339393938 porttool=0.18.9", "", "", false}, // not a reply
 		{"OK porttool=0.18.19 ports=18 lines=55", "", "", false},        // pt.caps, not pt.id
+		// a fixture built for the KNX TX circuit under test (KNX_TX_IDLE_HIGH=1) says so at the end
+		{"OK uid=0039002F3432510339393938 porttool=0.19.3 rx_errors=0 rx_dropped=0 knx_tx=idle_high", "0039002F3432510339393938", "0.19.3", true},
 	} {
 		id, ok := ParseID(c.line)
 		if ok != c.ok || id.UID != c.uid || id.Version != c.fw {
