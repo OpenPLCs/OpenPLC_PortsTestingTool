@@ -98,6 +98,14 @@ func TestDecodeIndAndCon(t *testing.T) {
 	if !ok || err != nil || ev.Kind != KindInd || ev.T.Src != 0x1105 || ev.T.DstText() != "1/2/3" || ev.T.APCI() != "write" || ev.T.Value() != "0" {
 		t.Fatalf("cEMI ind: %+v ok=%v err=%v", ev, ok, err)
 	}
+	if ev.Rep {
+		t.Error("a first cEMI ind (control 0xBC) read as a repeat")
+	}
+	rep := append([]byte(nil), ind...)
+	rep[2] = 0x9C // repeat bit clear: the sender's repeat
+	if ev, _, _ := DecodeLData(CEMI, rep); !ev.Rep {
+		t.Error("a repeated cEMI ind (control 0x9C) not read as a repeat")
+	}
 	// Additional info is skipped.
 	conBad := []byte{0x2E, 0x02, 0xAA, 0xBB, 0xBD, 0xE0, 0x11, 0x05, 0x0A, 0x03, 0x01, 0x00, 0x81}
 	ev, ok, _ = DecodeLData(CEMI, conBad)

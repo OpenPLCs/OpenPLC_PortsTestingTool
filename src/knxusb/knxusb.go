@@ -258,6 +258,9 @@ type Event struct {
 	Kind string
 	T    Telegram
 	OK   bool // con: the frame went out acknowledged
+	// Rep (cEMI ind only): the sender's repeat of a telegram nobody
+	// acknowledged, the control field's repeat bit clear as on TP1.
+	Rep bool
 }
 
 // DecodeLData reads an EMI tunnel body. ok is false for message codes that
@@ -305,6 +308,7 @@ func DecodeLData(e EMI, b []byte) (Event, bool, error) {
 	}
 	ev.T.TPDU = append([]byte(nil), tpdu[:n]...)
 	ev.OK = ctrl&0x01 == 0
+	ev.Rep = e == CEMI && ev.Kind == KindInd && ctrl&0x20 == 0
 	return ev, true, nil
 }
 
