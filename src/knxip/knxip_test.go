@@ -33,6 +33,13 @@ func TestDIBs(t *testing.T) {
 
 func fakeInterface(t *testing.T, refuse byte) (*net.UDPConn, chan []byte) {
 	t.Helper()
+	return fakeInterfaceAck(t, refuse, true)
+}
+
+// fakeInterfaceAck is fakeInterface that, with ack false, never acknowledges a
+// tunnelling request.
+func fakeInterfaceAck(t *testing.T, refuse byte, ack bool) (*net.UDPConn, chan []byte) {
+	t.Helper()
 	srv, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)
@@ -66,6 +73,9 @@ func fakeInterface(t *testing.T, refuse byte) (*net.UDPConn, chan []byte) {
 				_, _ = srv.WriteToUDP(append(ind, cemi...), from)
 			case svcTunnelReq:
 				got <- append([]byte(nil), body...)
+				if !ack {
+					continue
+				}
 				_, _ = srv.WriteToUDP(append(header(svcTunnelAck, 4), 4, 7, body[2], 0), from)
 			case svcTunnelAck:
 				got <- append([]byte{0xAC}, body...)
@@ -125,5 +135,30 @@ func TestTunnelRefused(t *testing.T) {
 	ce, ok := err.(ConnectError)
 	if !ok || !ce.Busy() {
 		t.Fatalf("got %v, want a busy refusal", err)
+	}
+}
+
+// A telegram the interface never acknowledges drops the tunnel with a
+// DISCONNECT, so the interface frees it at once rather than after its timeout
+// and the KNX window's next try is not refused as busy.
+func TestTunnelNoAckDisconnects(t *testing.T) {
+	srv, got := fakeInterfaceAck(t, 0, false)
+	tn, err := Dial(srv.LocalAddr().String(), "fake")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tn.Send(knxusb.GroupWrite(0, 0x0A03, 1)); err == nil {
+		t.Fatal("an unacknowledged send reported success")
+	}
+	disc := false
+	for !disc {
+		select {
+		case b := <-got:
+			disc = b[0] == 0xDC
+		case <-time.After(2 * time.Second):
+			t.Fatal("no disconnect after the unacknowledged send")
+		}
+	}
+	for range tn.Events() {
 	}
 }

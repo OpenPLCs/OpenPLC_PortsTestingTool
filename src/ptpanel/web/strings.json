@@ -14164,11 +14164,11 @@
    "de_of": "cb95c3f5"
   },
   "knxwin.p.tip": {
-   "zh": "{emi}；发了 {tx} 条，收到 {rx} 条；接口确认：发成了 {ok} 条，没发成 {fail} 条",
-   "en": "{emi}; sent {tx}, received {rx}; interface confirmations: {ok} sent, {fail} not sent",
-   "en_of": "8d405b97",
-   "de": "{emi}; gesendet {tx}, empfangen {rx}; Bestätigungen der Schnittstelle: {ok} gesendet, {fail} nicht gesendet",
-   "de_of": "8d405b97"
+   "zh": "{emi}；发了 {tx} 条，收到 {rx} 条；总线上有设备应答（ACK）的 {ok} 条，没有设备应答的 {fail} 条。没有设备应答不是没发出去：总线上没有设备用这个组地址时（板子从不应答），接口照样发出、重发 3 次后报「没有应答」；板子收到没有，看 ③ 的「板子从总线收到」一列",
+   "en": "{emi}; sent {tx}, received {rx}; acknowledged (ACK) by a device on the bus: {ok}, acknowledged by no device: {fail}. No acknowledge does not mean not sent: when no device on the bus uses that group address (the board never acknowledges), the interface still sends it, repeats it 3 times and then reports no acknowledge; whether the board got it is in the column \"Board received from the bus\" of ③",
+   "en_of": "e20111e2",
+   "de": "{emi}; gesendet {tx}, empfangen {rx}; von einem Gerät am Bus quittiert (ACK): {ok}, von keinem Gerät quittiert: {fail}. Keine Quittung heißt nicht „nicht gesendet“: Nutzt kein Gerät am Bus diese Gruppenadresse (die Platine quittiert nie), sendet die Schnittstelle trotzdem, wiederholt 3-mal und meldet dann „keine Quittung“; ob die Platine es bekam, steht in ③ in der Spalte „Platine empfing vom Bus“",
+   "de_of": "e20111e2"
   },
   "knxwin.f.who": {
    "zh": "谁发",
@@ -14941,11 +14941,11 @@
    "de_of": "22c5b5ff"
   },
   "knxwin.s.sent_fail": {
-   "zh": "接口说没发成",
-   "en": "the interface says not sent",
-   "en_of": "6c39a523",
-   "de": "laut Schnittstelle nicht gesendet",
-   "de_of": "6c39a523"
+   "zh": "发出，没有设备应答",
+   "en": "sent, no device acknowledged",
+   "en_of": "11d69d11",
+   "de": "gesendet, kein Gerät hat quittiert",
+   "de_of": "11d69d11"
   },
   "knxwin.s.unsent": {
    "zh": "没发出去",

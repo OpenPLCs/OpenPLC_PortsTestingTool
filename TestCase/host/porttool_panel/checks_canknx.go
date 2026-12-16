@@ -461,6 +461,27 @@ func checkKnxLineSay(p *Page) {
 		return r; }`)
 	check(follow.K("first").N() == 0 && follow.K("searched").N() == 1 && follow.K("acts").S() == "knx_reopen",
 		"the KNX window's PC end: no interface - it searches again; one found later - it is opened, once", follow.String())
+	// The picked interface would not open (still booting, no free tunnel) or
+	// was lost: the pick stays the same, so it is tried again every 30 s.
+	retry := p.Eval(`() => { const acts = [], keep = [anaWinAct, knxUsbLoad, knxUsbInfo, knxWin.st, knxWin.shown];
+		anaWinAct = (w, d, b) => { acts.push(b.op); return Promise.resolve(true); };
+		knxUsbLoad = b => Promise.resolve();
+		knxUsbInfo = { ifaces: [{ id: "ip:10.0.0.9:3671", kind: "ip", label: "IP" }], pick: "ip:10.0.0.9:3671" };
+		knxWin.st = { running: true, live: { kind: "knx", knx: { began: Date.now(), rows: [], bads: [], acks: [], pc: { open: false, why: "open" } } } };
+		knxWin.shown = true; knxWin.pcRun = false; knxWin.v = null;
+		knxWinDraw(true); knxWinDraw(true);
+		const soon = acts.length;
+		knxWin.reopenAt = Date.now() - 31000; knxWinDraw(true); knxWinDraw(true);
+		const r = { soon, acts: acts.join(",") };
+		[anaWinAct, knxUsbLoad, knxUsbInfo, knxWin.st, knxWin.shown] = keep; knxWin.pcRun = false; knxWinDraw(true);
+		return r; }`)
+	check(retry.K("soon").N() == 0 && retry.K("acts").S() == "knx_reopen",
+		"the KNX window's PC end: the picked interface that would not open is tried again after 30 s, once", retry.String())
+	// A PC send no device acknowledged (L_Data.con negative) but the board
+	// heard: not "not sent" in red (user 2026-12-16).
+	noack := p.Eval(`() => { const r = { side: "pc", dir: "tx", match: "ok", con: "fail" };
+		return knxSideWord({ pc: r, ms: 0 }, "pc", { pc: { open: true } }, 0).cls + "|" + knxMineResult(r).cls; }`).S()
+	check(noack == "warn|ok", "a PC send nobody acknowledged that the board heard: amber word, green result", noack)
 	// Decision 249: telegrams that pass only inverted are said in the board's box.
 	inv := p.Eval(`() => { const st = { running: true, live: { kind: "knx", knx: { began: Date.now(), rows: [], bads: [], acks: [], good: 5,
 			board: { bus: "ok", pps: 40, crc_inv: 3 }, pc: { open: true } } } };

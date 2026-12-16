@@ -147,7 +147,10 @@ func (t *Tunnel) Send(tg knxusb.Telegram) error {
 			}
 		}
 	}
-	t.drop()
+	// Disconnect rather than just drop: an interface has few tunnels, and one
+	// left behind stays taken until its own timeout (KNXnet/IP: 120 s), so
+	// the window's next try would find it busy.
+	_ = t.Close()
 	return errors.New("the interface did not acknowledge the telegram; the tunnel is dropped")
 }
 

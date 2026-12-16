@@ -264,7 +264,12 @@ function knxMineResult(r) {
     case "unsent": res = T("knxwin.res.unsent"); cls = "bad"; break;
     case "wait": res = T("canwin.match.wait"); break;
   }
-  if (r.con && r.con !== "ok") { cls = "bad"; }
+  // A negative L_Data.con from the PC's interface means no device on the bus
+  // acknowledged the telegram after its repeats - normal for a group address
+  // nobody on the bus listens to (the board never acknowledges). It is not
+  // "not sent": the board hearing it says it was on the bus (user 2026-12-16,
+  // read as 「不能通过上位机发包」 while the board got every one).
+  if (r.con === "fail" && r.match !== "ok" && cls !== "bad") { cls = "warn"; }
   return { res, cls };
 }
 
@@ -340,7 +345,7 @@ function knxSideWord(m, side, v, now) {
   if (r && r.dir === "tx") {
     if (r.match === "unsent") { return { w: T("knxwin.s.unsent"), cls: "bad" }; }
     if (side === "board") { return { w: T(r.heard ? "knxwin.s.sent_heard" : "knxwin.s.sent"), cls: "ok" }; }
-    if (r.con === "fail") { return { w: T("knxwin.s.sent_fail"), cls: "bad" }; }
+    if (r.con === "fail") { return { w: T("knxwin.s.sent_fail"), cls: "warn" }; }
     return { w: T(r.con === "ok" ? "knxwin.s.sent_ok" : "knxwin.s.sent"), cls: "ok" };
   }
   if (r) { return { w: T("knxwin.s.got"), cls: "ok" }; }
@@ -547,8 +552,11 @@ async function knxPick(id, run) {
   if (run && knxWin.id) { anaWinAct(knxWin, knxWinDraw, { op: "knx_reopen" }); }
 }
 
-// How often a running window whose PC end has no interface searches again.
+// How often a running window whose PC end has no interface searches again,
+// and whose picked interface would not open (or was lost) tries it again.
 const KNXWIN_SEARCH_MS = 30000;
+// Why the PC end is closed though an interface is picked: worth trying again.
+const KNXWIN_RETRY_WHY = ["open", "busy", "lost"];
 
 // knxFollowIface: a running window's PC end follows the interface list (user
 // 2026-12-16: 「KNX 上电后一开始没找到 IP 网络接口，后来找到了，但电脑发送还是不能选」).
@@ -558,18 +566,23 @@ const KNXWIN_SEARCH_MS = 30000;
 // to stay unused until the window was started again, so 电脑发 stayed grey.
 // Now, while the PC end is not open: a newly picked interface opens it
 // (knx_reopen, once per interface, pcPick), and with none usable the list is
-// searched again every KNXWIN_SEARCH_MS.
+// searched again every KNXWIN_SEARCH_MS. The picked interface that would not
+// open (a KNX IP interface that answers the search before its tunnels are
+// ready, one with no free tunnel yet, a tunnel that dropped) is tried again
+// every KNXWIN_SEARCH_MS too: the pick does not change then, so the rule
+// above alone left 电脑发 grey for good.
 function knxFollowIface(run, pc) {
   if (!run || !knxWin.id) { knxWin.pcRun = false; return; }
   const k = knxUsbInfo || {}, now = Date.now();
   if (!knxWin.pcRun) {
     // The session just started: the server opened the PC end with the pick it had.
-    knxWin.pcRun = true; knxWin.pcPick = k.pick || ""; knxWin.searchAt = now;
+    knxWin.pcRun = true; knxWin.pcPick = k.pick || ""; knxWin.searchAt = now; knxWin.reopenAt = now;
   }
   if (pc.open || pc.why === "sim" || k.sim) { return; }
   const usable = !!k.pick && (k.ifaces || []).some(x => x.id === k.pick && !x.secure);
-  if (usable && k.pick !== knxWin.pcPick) {
-    knxWin.pcPick = k.pick;
+  const retry = usable && KNXWIN_RETRY_WHY.includes(pc.why) && now - (knxWin.reopenAt || 0) >= KNXWIN_SEARCH_MS;
+  if (usable && (k.pick !== knxWin.pcPick || retry)) {
+    knxWin.pcPick = k.pick; knxWin.reopenAt = now;
     anaWinAct(knxWin, knxWinDraw, { op: "knx_reopen" });
     return;
   }
