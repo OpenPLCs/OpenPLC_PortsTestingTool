@@ -253,7 +253,7 @@ function CanTable({ v }) {
   const say = canBusSay(all, v, now);
   return [
     html`<div class="kwbar">${Object.keys(CANWIN_VIEWS).map(chip)}${say
-      ? html`<span class=${"kwlineq " + (say.cls === "ok" ? "ok" : "bad")} data-cwbus=${say.cls}>${Help(say.w + "\n\n" + T("canwin.bus.tip"))}</span>` : null}</div>`,
+      ? html`<span class=${"kwlineq " + (say.cls === "ok" ? "ok" : "bad")} data-cwbus=${say.cls}>${Help(say.w + "\n\n" + T("canwin.bus.tip"))}</span>` : HelpSlot("")}</div>`,
     html`<div class="kwbar">
       <label>${T("canwin.col.id")} <input id="cwfilter" size="9" placeholder=${T("canwin.filter")} value=${canWin.filterText || ""}
         onInput=${e => { canWin.filterText = e.currentTarget.value; canWin.filter = canWin.filterText.trim(); canWinDraw(); }}/></label>

@@ -498,7 +498,7 @@ function LseMarginCard({ st }) {
     <${LseTable} head=${[T("lse.col.drv"), T("lse.col.times"), T("lse.col.started"), T("lse.col.failed"), T("lse.col.ms3"), T("lse.col.ppm3")]} rows=${rows}/>
     ${lm.skipped ? html`<div class="chk bad">${T("lse.margin.skipped")}</div>` : null}
     <div class="hint" data-lsebasis="1">${ml ? T("lse.margin.basis", { max: ml.started ? ml.max_ms : "—", limit: lim }) : T("lse.margin.basis_none")}</div>
-    ${!lm.single && ml ? html`<span data-lseextra="1">${Help(T("lse.margin.extra"))}</span>` : null}
+    ${!lm.single && ml ? html`<span data-lseextra="1">${Help(T("lse.margin.extra"))}</span>` : HelpSlot("")}
   </div>`;
 }
 

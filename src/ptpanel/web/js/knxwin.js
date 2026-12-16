@@ -450,8 +450,9 @@ function KnxTable({ v, noisy }) {
   return [
     // The same-line sentence is folded into a "?" right of 坏帧 (decision 233):
     // red when something is wrong, green when the two ends agree.
+    // Its place is kept while there is nothing to say yet, so the chips do not move.
     html`<div class="kwbar">${chips.map(chip)}${line
-      ? html`<span class=${"kwlineq " + (line.cls === "ok" ? "ok" : "bad")} data-kwline=${line.cls}>${Help(line.w + "\n\n" + T("knxwin.line.tip"))}</span>` : null}</div>`,
+      ? html`<span class=${"kwlineq " + (line.cls === "ok" ? "ok" : "bad")} data-kwline=${line.cls}>${Help(line.w + "\n\n" + T("knxwin.line.tip"))}</span>` : HelpSlot("")}</div>`,
     html`<div class="kwbar">
       <label>${T("knxwin.col.src")} ${addr("fsrc", "knxwin.ph.src")}</label>
       <label>${T("knxwin.col.dst")} ${addr("fdst", "knxwin.ph.dst")}</label>

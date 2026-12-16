@@ -159,7 +159,7 @@ function RelayWave({ v }) {
       ${text((xs[0] + xs[1]) / 2, 56, T("relay.wave.open_hold") + secs(o), true)}
       ${text((xs[1] + xs[2]) / 2, 8, T("relay.wave.close_hold") + secs(c), true)}
       ${text((xs[2] + xs[3]) / 2, 56, T("relay.wave.one"), true)}
-    </svg>${r ? Help(T("relay.wave.note", { n: r.ch })) : null}
+    </svg>${HelpSlot(r ? T("relay.wave.note", { n: r.ch }) : "")}
   </div>`;
 }
 
@@ -276,7 +276,7 @@ function RelayCard() {
       <b>${it.name}</b>${Help(T("relay.card.hint"))}
       <span class="sp"></span>
       ${cfg ? html`<${CfgMethodHead} v=${v} port="relay" locked=${locked}/>` : html`<${LibPill} it=${it}/>`}
-      ${cfg && cfgMethod(v, "relay") === "self" ? html`<span data-relayloop="1">${Help(T("cfg.relay_loop"))}</span>` : null}
+      ${cfg ? (cfgMethod(v, "relay") === "self" ? html`<span data-relayloop="1">${Help(T("cfg.relay_loop"))}</span>` : HelpSlot("")) : null}
       <${InfoBtn} id=${RELAY_ID} redraw=${renderRight}/>
     </div>
     <div class="rlbody">

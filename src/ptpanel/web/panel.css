@@ -528,6 +528,7 @@ table.gtab td.ih b{margin:0 6px}
   font-size:10px;line-height:1;cursor:help;position:relative;vertical-align:middle;
   user-select:none;flex:none}
 .qmark:focus{outline:2px solid #2f6fd0;outline-offset:1px}
+.qmark.qslot{visibility:hidden}
 .qtip{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);
   width:max-content;min-width:150px;max-width:360px;white-space:pre-line;word-break:break-word;text-align:left;
   background:#1f2733;color:#fff;padding:8px 10px;border-radius:5px;font-size:12px;line-height:1.55;

@@ -109,6 +109,10 @@ function fmtRate(bytesPerSec) { return fmtBytes(bytesPerSec) + "/s"; }
 // Qmark; a distinct name marks "this used to be a small grey hint line". Accepts
 // either a string or {tip} so cards can write ${Help("...")} or <${Help} tip=.../>.
 function Help(arg) { const tip = typeof arg === "string" ? arg : (arg && arg.tip); return tip ? html`<${Qmark} tip=${tip}/>` : null; }
+// HelpSlot: a "?" that comes and goes with the state keeps its place while it
+// has nothing to say - an invisible "?" of the same size - so nothing beside it
+// moves when a click makes it appear (user 2026-12-16).
+function HelpSlot(tip) { return tip ? Help(tip) : html`<span class="qmark qslot" aria-hidden="true">?</span>`; }
 // selWidth: the fixed width of a parameter dropdown, one character more than
 // its longest option (a CJK character counts two), plus room for the arrow
 // (decision 217). Used as style=${selWidth(labels)}.
