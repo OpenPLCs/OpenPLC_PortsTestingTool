@@ -249,16 +249,10 @@ table.crit.fixcols th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .l.echo{border-left-color:var(--off);color:var(--ink3)}
 .l.panel{border-left-color:#2f7a68;color:#2f7a68}
 
-/* Left column: the boards seen, the control port, then everything else; a
+/* Left column: the ST-Link, the control port, then everything else; a
    click opens station 1's wiring registration (connzone.js). */
 #connzone{cursor:pointer}
 #connzone button,#connzone select{cursor:default}
-.seenrow{display:grid;grid-template-columns:10px 1fr;gap:0 6px;align-items:center;font-size:12px;padding:2px 0}
-.seenrow .mono{word-break:break-all}
-.seenrow .dot{width:10px;height:10px;border-radius:50%;background:var(--ink3);opacity:.45}
-.seenrow .dot.ok{background:var(--ok);opacity:1}
-.seenrow .bad{color:var(--err)}
-.seenrow button{padding:1px 8px;font-size:11.5px}
 #connbox{padding:0 0 10px;margin-bottom:10px;border-bottom:2px solid var(--ink3)}
 .step{font:600 12px var(--sans);color:var(--ink2);margin:0 0 7px;letter-spacing:.3px}
 /* The step headings stand out from the other headings (decision 170). */

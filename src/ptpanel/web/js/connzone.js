@@ -1,10 +1,10 @@
 "use strict";
 
 // The wiring column at the left (PORTTOOL-FLOW.md C.3.6 「左 · 接线」, 「连接区」):
-// the ST-Link, the control port, the far ends of the link ports, the reference
-// board, this PC's devices, then the boards this PC sees, by UID (decision 264).
-// R&D is station 1: every row shows what its wiring registration chose, and a
-// click opens that (gear.js).
+// the ST-Link (with the UID of the board behind it), the control port, the far
+// ends of the link ports, the reference board, this PC's devices. R&D is
+// station 1: every row shows what its wiring registration chose, and a click
+// opens that (gear.js).
 
 // Each one is the far end of a loop=link port, bound through /api/link.
 const CONN_LINKS = [
@@ -319,8 +319,8 @@ function ctlConnRow() {
   if (!reg) { d.vals.push({ text: T("conn.ctl_unreg") }); return d; }
   // Only the port's name; the board's time is the line under it (user
   // 2026-12-07: 「控制口那只显示 com 口名字和系统时间」). No ID at all, not even on
-  // the hover (user 2026-12-01: 「232口不用任何id」, decision 264): the board's
-  // UID is in 「连着电脑的板子」. The firmware version on the hover.
+  // the hover (user 2026-12-01: 「232口不用任何id」): the board's UID is shown only
+  // beside the ST-Link in step 1 (decision 265). The firmware version on the hover.
   const txt = reg === "sim" ? T("line.set.sim") : reg;
   const full = state.connected ? T("conn.ctl_fw", { fw: (state.firmware || "?") + (state.knxTx ? " " + knxTxWord(state.knxTx) : "") }) : "";
   d.vals.push({ text: txt, full: full || undefined, attrs: { "data-ctl": reg } });
@@ -365,36 +365,6 @@ function ctlConnRow() {
   };
   return Object.assign(d, { ok: state.connected && !state.linkError && !silent, retry,
     why: state.connected ? (silent ? silentWhy + (hw ? " · " + hw.text : "") : (state.linkError || "")) : (t.why || t.why_short || T("conn.ctl_wait")) });
-}
-
-// 「连着电脑的板子」 (decision 264): every real board this PC sees, one row each,
-// named by its UID, from GET /api/conn's seen (seenboards.go). A board seen only
-// on USB shows the UID remembered for its USB serial; with none it says
-// UID 未知, with several it lists them and says it cannot tell, the reason
-// behind a "?" (the serial is computed from the UID and cannot be reversed).
-function SeenBoards() {
-  const rows = connInfo.seen || [];
-  const via = r => [r.ctl ? T("conn.seen_ctl", { com: r.ctl }) : "", r.sn ? T("conn.seen_st", { sn: tail8(r.sn) }) : "",
-    r.usb ? T("conn.seen_usb", { com: r.usb }) : ""].filter(Boolean).join(" · ");
-  const known = r => !!(r.uid && !r.remembered);
-  const uidPart = r => {
-    if (r.uid) {
-      return html`<span class="mono" data-seenuid=${r.uid} title=${r.remembered ? T("conn.seen_remembered_d", { serial: r.serial || "" }) : undefined}>${r.uid}</span>`;
-    }
-    if ((r.maybe || []).length) {
-      return html`<span>${r.maybe.map(u => html`<div class="mono" data-seenmaybe=${u}>${u}</div>`)}<span class="bad" data-seenambig="">${T("conn.seen_maybe")}</span>${
-        Help(T("conn.seen_maybe_d", { serial: r.serial || "", com: r.usb || "" }))}</span>`;
-    }
-    return html`<span><span class="bad" data-seenunknown=${r.serial || ""}>${T("conn.seen_unknown")}</span>${
-      Help(T("conn.seen_unknown_d", { serial: r.serial || "", com: r.usb || "" }))}</span>`;
-  };
-  return html`<div id="seenboards" class="rdstep">
-    <div class="step stepn">${T("conn.seen")}${Help(T("conn.seen_hint"))}</div>
-    ${!rows.length ? html`<div class="hint" data-seennone="">${T("conn.seen_none")}</div>` : rows.map(r => html`<div class="seenrow" data-seen=${r.uid || r.serial || ""}>
-      <span class=${"dot" + (known(r) ? " ok" : "")}></span>${uidPart(r)}
-      <span></span><span class="hint">${via(r)}</span>
-    </div>`)}
-  </div>`;
 }
 
 // hangWord words the ST-Link's look at a silent board (hangcheck.go).
@@ -656,7 +626,7 @@ function refreshConnRows(force) {
     Object.keys(state.links || {}).map(k => (linkNow(k) || {}).error || ""),
     (allPorts || []).map(p => p.name), connInfo.ref, connInfo.stlink, (connInfo.ctl_quiet_ms ?? -1) > 5000, rdChecking, connInfo.detect || null, eth, LANG, rdTile, rdRec, state.firmware, state.linkError,
     connInfo.match ? [connInfo.match.running, connInfo.match.at, connInfo.match.error] : null, freshPorts,
-    !!(typeof stageCfgs !== "undefined" && stageCfgs && stageCfgs.ref_unused), connInfo.usb || null, connInfo.seen || null]);
+    !!(typeof stageCfgs !== "undefined" && stageCfgs && stageCfgs.ref_unused), connInfo.usb || null]);
   if (force || sig !== connSig) {
     connSig = sig;
     // The AI / AO / DI / DO cards' default peer follows the reference board
@@ -689,7 +659,6 @@ function ConnZone() {
       Help(T("rd.step1_hint"))}</div>${step1Body(S)}</div>`,
     stepGate(2, "rd.s2", T("rd.s2_hint"), S.step2, step3Body(S)),
     stepGate(3, "rd.s3", T("conn.title_hint"), S.step3, step4Body()),
-    html`<${SeenBoards}/>`,
     html`<${PanelAddr}/>`,
   ];
 }

@@ -67,7 +67,6 @@ func (s *Server) reidentify(b *ptboard.Board) {
 	}
 	id, _ := ptproto.FindID(lines)
 	uid, fw := id.UID, id.Version
-	rememberBoard(uid, seenOnControl)
 	if uid == "" {
 		return
 	}

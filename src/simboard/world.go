@@ -68,19 +68,10 @@ type WorldProbe struct {
 // IsPlugged reports whether the probe is on the USB; unset means yes.
 func (p WorldProbe) IsPlugged() bool { return p.Plugged == nil || *p.Plugged }
 
-// WorldUSB is another board's own USB port on this PC, seen only by its USB
-// serial (decision 264): the 「连着电脑的板子」 list names it from the UIDs the
-// panel remembers.
-type WorldUSB struct {
-	Name   string `json:"name"`   // the port name it shows under, e.g. "COMSIMUSB1"
-	Serial string `json:"serial"` // its USB serial number
-}
-
 // World is the whole bench.
 type World struct {
 	Board  WorldBoard   `json:"board"`
 	Probes []WorldProbe `json:"probes,omitempty"`
-	USB    []WorldUSB   `json:"usb,omitempty"`
 }
 
 // WorldPath is the world file, "" when there is none.

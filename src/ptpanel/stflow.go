@@ -559,7 +559,6 @@ func (x *lineStation) runDetection(sn string, blink bool) {
 
 	atomic.AddInt64(&detectRuns, 1)
 	powered, uid, class := x.st.probeChip(sn)
-	rememberBoard(uid, seenOnSTLink)
 	// Automatic BOR: set the board's brownout level to 3 if it is not already
 	// (decision 218, user 2026-12-07). An explicit select retries a failed board.
 	if powered {

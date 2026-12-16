@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"PortTool/src/ptecho"
 	"PortTool/src/ptproto"
 	"PortTool/src/simboard"
 )
@@ -191,37 +190,18 @@ func checkWorld(p *Page, exe string) {
 	await(`() => fetch('/api/conn').then(r=>r.json()).then(c=>(c.stlink.probes||[]).some(p=>p.sn==='FAKE2'))`, 10000,
 		"W8 a second ST-Link plugged in shows in the list")
 	check(p.Eval(onJS).B(), "W8 and the chosen one stays connected", snap())
-	// 「连着电脑的板子」 (decision 264): the second ST-Link's board by its chip UID;
-	// the simulated board on the control port is not listed.
+	// The board's UID is shown only beside the chosen ST-Link in step 1; the
+	// second ST-Link's board is not listed anywhere (decision 265).
 	const other2 = "0BADF00D0BADF00D0BADF00D"
-	seenJS := func(sel string) string { return `() => !!document.querySelector('#seenboards ` + sel + `')` }
-	await(seenJS(`.seenrow[data-seen="`+other2+`"] [data-seenuid="`+other2+`"]`), 10000,
-		"W8 the boards list names the second ST-Link's board by its UID")
-	check(!strings.Contains(p.L("#seenboards").Text(), simboard.DefaultUID), "W8 the simulated board is not in the boards list", p.L("#seenboards").Text())
+	await(`() => { const e = document.querySelector('#rdstep1 [data-stlinkboard="`+simboard.DefaultUID+`"]');
+		return !!e && e.innerText.includes('`+simboard.DefaultUID+`'); }`, 10000,
+		"W8 step 1 shows the UID of the board behind the chosen ST-Link")
+	check(p.L("#connzone #seenboards").Count() == 0 && !strings.Contains(p.L("#connzone").Text(), other2),
+		"W8 and the second ST-Link's board is not listed anywhere", p.L("#connzone").Text())
 	set(func() { w.Probes = w.Probes[:1] })
 	await(`() => fetch('/api/conn').then(r=>r.json()).then(c=>!(c.stlink.probes||[]).some(p=>p.sn==='FAKE2'))`, 10000,
 		"W8 pulled again: it leaves the list")
 	check(p.Eval(onJS).B(), "W8 and the chosen one is still connected", snap())
-
-	// ---- a board seen only on USB (decision 264) ----
-	// That board's USB is now all the PC sees of it: its UID comes from the
-	// memory; a board never seen on RS232 / ST-Link says UID 未知 with a "?".
-	serial2, _ := ptecho.USBSerial(other2)
-	set(func() {
-		w.USB = []simboard.WorldUSB{{Name: "COMSIMUSB1", Serial: serial2}, {Name: "COMSIMUSB2", Serial: "DEADBEEF0001"}}
-	})
-	await(seenJS(`.seenrow[data-seen="`+other2+`"] [data-seenuid="`+other2+`"]`), 10000,
-		"W16 a board seen before, now only on USB: the list shows its remembered UID")
-	await(seenJS(`.seenrow [data-seenunknown="DEADBEEF0001"]`), 5000,
-		"W16 a board never seen on RS232 / ST-Link: UID 未知（只在 USB 上看到）")
-	check(p.Eval(`() => { const e = document.querySelector('#seenboards [data-seenunknown="DEADBEEF0001"]');
-		return !!e && !!e.parentElement.querySelector('.qmark'); }`).B(), "W16 and a \"?\" says why")
-	mem, _ := os.ReadFile(filepath.Join(dd, "porttool_boards.json"))
-	check(strings.Contains(string(mem), other2) && !strings.Contains(string(mem), simboard.DefaultUID),
-		"W16 the memory beside the exe has the ST-Link's board and not the simulated one", string(mem))
-	set(func() { w.USB = nil })
-	await(`() => !document.querySelector('#seenboards [data-seenunknown]') && !document.querySelector('#seenboards [data-seen="`+other2+`"]')`, 10000,
-		"W16 USB unplugged: both rows leave the list")
 
 	// ---- firmware versions (decision 227) ----
 	set(func() { w.Board.Power = &off })
