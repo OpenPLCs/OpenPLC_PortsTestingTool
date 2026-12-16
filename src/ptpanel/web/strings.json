@@ -14800,6 +14800,13 @@
    "de": "abgeschnitten",
    "de_of": "184a4ec5"
   },
+  "knxwin.bad.octets": {
+   "zh": "这个坏帧共 {n} 个字节：\n{raw}",
+   "en": "This bad frame has {n} octets:\n{raw}",
+   "en_of": "28720648",
+   "de": "Dieses fehlerhafte Telegramm hat {n} Bytes:\n{raw}",
+   "de_of": "28720648"
+  },
   "knxwin.bad.more": {
    "zh": "只显示最近 {shown} 条，更早的 {n} 条只计数。",
    "en": "Only the last {shown} are shown; {n} older ones are only counted.",

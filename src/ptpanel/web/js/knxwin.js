@@ -339,12 +339,42 @@ function knxLineSay(ents, v) {
   return null;
 }
 
-// The two-row header: the board's and the PC's received / sent under their names.
-function knxHead(first, last) {
-  return html`<thead><tr>${first.map(h => html`<th rowspan="2">${T(h)}</th>`)}
-    <th class="grp l" colspan="2">${T("knxwin.col.g_board")}</th><th class="grp l" colspan="2">${T("knxwin.col.g_pc")}</th>
-    ${last ? html`<th class="l" rowspan="2">${T(last)}</th>` : null}</tr>
-    <tr><th class="l">${T("knxwin.col.rx")}</th><th>${T("knxwin.col.tx")}</th><th class="l">${T("knxwin.col.rx")}</th><th>${T("knxwin.col.tx")}</th></tr></thead>`;
+// The two-row header: the board's and the PC's received / sent under their
+// names. Classes are kw* only: the page's log lines own ".l" (display:block),
+// which once stacked these headers into one column.
+// The columns are fixed shares of the table (table-layout: fixed), so rows as
+// they arrive never move a column or widen the table; a cell too long for its
+// column ends in "…" and says the whole of it on hover (knxCutTitles).
+const KNXWIN_COLS = { log: [15, 7, 6.5, 5.5, 9, 10, 10, 10, 10, 17], merged: [15, 8, 8, 7, 14, 8, 10, 10, 10, 10] };
+function knxHead(first, last, cols) {
+  return [html`<colgroup>${cols.map((w, i) => html`<col data-kwcol=${i} style=${"width:" + w + "%"}/>`)}</colgroup>`,
+    html`<thead><tr>${first.map(h => html`<th rowspan="2">${T(h)}</th>`)}
+    <th class="kwg kwl" colspan="2">${T("knxwin.col.g_board")}</th><th class="kwg kwl" colspan="2">${T("knxwin.col.g_pc")}</th>
+    ${last ? html`<th class="kwl" rowspan="2">${T(last)}</th>` : null}</tr>
+    <tr><th class="kwl">${T("knxwin.col.rx")}</th><th>${T("knxwin.col.tx")}</th><th class="kwl">${T("knxwin.col.rx")}</th><th>${T("knxwin.col.tx")}</th></tr></thead>`];
+}
+
+// A bad frame's octets in the value column: the first three, and when there
+// are more, "…" and a "?" holding all of them, so a long frame does not widen
+// anything.
+function knxBadOctets(raw) {
+  const o = (raw || "").split(/[. ]+/).filter(Boolean);
+  if (o.length <= 3) { return html`<span class="kwcut mono">${o.join(" ")}</span>`; }
+  return html`<span class="kwcut mono">${o.slice(0, 3).join(" ")}</span><span class="kwmore">…</span>${Help(T("knxwin.bad.octets", { n: o.length, raw: o.join(" ") }))}`;
+}
+
+// The value cell: its text cut to the column, tags after it.
+const knxValCell = (text, tags, title) => html`<td class="kwv" data-kwcell="value" title=${title || undefined}><div class="kwvb"><span class="kwcut">${text}</span>${tags}</div></td>`;
+
+// knxCutTitles: a cell cut short by its column says its whole text on hover.
+// Read every width first, then write, so the table is laid out once.
+function knxCutTitles(w) {
+  const els = [...w.querySelectorAll(".kwtbl th, .kwtbl td:not(.kwv), .kwtbl .kwcut")];
+  const over = els.map(el => el.scrollWidth > el.clientWidth + 1);
+  els.forEach((el, i) => {
+    if (over[i] && (!el.title || el.dataset.kwauto)) { el.title = el.textContent.trim(); el.dataset.kwauto = "1"; }
+    else if (!over[i] && el.dataset.kwauto) { el.removeAttribute("title"); delete el.dataset.kwauto; }
+  });
 }
 
 function KnxTable({ v, noisy }) {
@@ -393,26 +423,26 @@ function KnxTable({ v, noisy }) {
     const pcOn = (v.pc || {}).open;
     const rows = [...g.values()].sort((a, b) => b.e.ms - a.e.ms).map(({ e, n, br, bt, pr, pt, reps }) => html`<tr data-kwrow="msg" data-from=${e.from}>
       <td class="mono">${tm(e.ms)}</td><td class="mono">${e.src || "-"}</td><td class="mono">${e.dst || "-"}</td>
-      <td>${kind(e)}</td><td title=${e.raw || undefined}>${knxValueText(e)}</td>
+      <td>${kind(e)}</td>${knxValCell(knxValueText(e), null, e.raw)}
       <td>${n}${reps ? knxTag(T("knxwin.tag.reps", { n: reps }), "", T("knxwin.tag.rep_tip")) : null}</td>
-      <td class="l" data-kwn="b_rx">${br}</td><td data-kwn="b_tx">${bt}</td>
-      <td class="l" data-kwn="p_rx">${pcOn || pr ? pr : "-"}</td><td data-kwn="p_tx">${pt}</td></tr>`);
+      <td class="kwl" data-kwn="b_rx">${br}</td><td data-kwn="b_tx">${bt}</td>
+      <td class="kwl" data-kwn="p_rx">${pcOn || pr ? pr : "-"}</td><td data-kwn="p_tx">${pt}</td></tr>`);
     table = rows.length ? html`<table class="kwtbl">${knxHead(["knxwin.col.last", "knxwin.col.src", "knxwin.col.dst", "knxwin.col.type",
-      "knxwin.col.value_last", "knxwin.col.count"], "")}<tbody>${rows}</tbody></table>` : null;
+      "knxwin.col.value_last", "knxwin.col.count"], "", KNXWIN_COLS.merged)}<tbody>${rows}</tbody></table>` : null;
   } else {
     const rows = list.slice().reverse().map(e => {
       const c = knxCells(e, noisy), s = knxSay(e), bad = e.from === "bad";
-      const val = bad ? html`<td class="mono">${(e.raw || "").replaceAll(".", " ")}</td>`
-        : html`<td title=${e.raw || undefined}>${knxValueText(e)}${e.from === "bus" ? knxRepTag(e) : null}</td>`;
+      const val = bad ? html`<td class="kwv" data-kwcell="value"><div class="kwvb">${knxBadOctets(e.raw)}</div></td>`
+        : knxValCell(knxValueText(e), e.from === "bus" ? knxRepTag(e) : null, e.raw);
       return html`<tr data-kwrow=${bad ? "bad" : "msg"} data-from=${e.from} data-say=${e.say} class=${bad ? "badr" : undefined}>
         <td class="mono">${tm(e.ms)}</td><td class="mono">${bad ? "?" : e.src || "-"}</td><td class="mono">${bad ? "?" : e.dst || "-"}</td>
         <td>${kind(e)}</td>${val}
-        <td class=${"l " + c[0][0]} data-kwcell="b_rx">${c[0][1]}</td><td class=${c[1][0]} data-kwcell="b_tx">${c[1][1]}</td>
-        <td class=${"l " + c[2][0]} data-kwcell="p_rx">${c[2][1]}</td><td class=${c[3][0]} data-kwcell="p_tx">${c[3][1]}</td>
-        <td class=${"l say " + s[1]} data-kwsay=${s[1]}>${T(s[0])}</td></tr>`;
+        <td class=${"kwl " + c[0][0]} data-kwcell="b_rx">${c[0][1]}</td><td class=${c[1][0]} data-kwcell="b_tx">${c[1][1]}</td>
+        <td class=${"kwl " + c[2][0]} data-kwcell="p_rx">${c[2][1]}</td><td class=${c[3][0]} data-kwcell="p_tx">${c[3][1]}</td>
+        <td class=${"kwl say " + s[1]} data-kwsay=${s[1]}>${T(s[0])}</td></tr>`;
     });
     table = rows.length ? html`<table class="kwtbl">${knxHead(["knxwin.col.time", "knxwin.col.src", "knxwin.col.dst", "knxwin.col.type",
-      "knxwin.col.value"], "knxwin.col.say")}<tbody>${rows}</tbody></table>` : null;
+      "knxwin.col.value"], "knxwin.col.say", KNXWIN_COLS.log)}<tbody>${rows}</tbody></table>` : null;
   }
   const note = view === "bad" && (v.bad_total || 0) > badKept ? T("knxwin.bad.more", { shown: badKept, n: (v.bad_total || 0) - badKept }) : "";
   // A noisy receive line is the first thing to say (decision 247).
@@ -476,6 +506,7 @@ function knxWinDraw(force) {
     <div class="kwsec"><h3>${T("knxwin.sec.ends")}</h3><${KnxEnds} v=${live} run=${run}/></div>
     <div class="kwsec"><h3>${T("knxwin.sec.send")}</h3><${KnxSend} v=${live} run=${run}/></div>
     <div class="kwsec kwgrow"><h3>${T("knxwin.sec.heard")}${Help(T("knxwin.sec.heard_tip"))}</h3><${KnxTable} v=${knxWin.v} noisy=${noisy}/></div>`, w);
+  knxCutTitles(w);
 }
 
 // knxWinClose: closing the window (x or Esc) ends the session, so the board's

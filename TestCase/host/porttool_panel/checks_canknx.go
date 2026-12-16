@@ -273,7 +273,7 @@ func checkKnxWindow(p *Page, com string) {
 	check(p.L(row+` [data-kwsay]`).First().Text() == p.Eval(`T("knxwin.vd.nopc")`).S(), "结论: one sentence from the cells",
 		p.L(row+` [data-kwsay]`).First().Text())
 	check(p.Eval(`[...document.querySelectorAll('#knxwin .kwtbl thead tr')].map(r => r.children.length).join(",")`).S() == "8,4" &&
-		p.Eval(`[...document.querySelectorAll('#knxwin .kwtbl thead th.grp')].map(t => t.textContent).join("|")`).S() == p.Eval(`T("knxwin.col.g_board") + "|" + T("knxwin.col.g_pc")`).S(),
+		p.Eval(`[...document.querySelectorAll('#knxwin .kwtbl thead th.kwg')].map(t => t.textContent).join("|")`).S() == p.Eval(`T("knxwin.col.g_board") + "|" + T("knxwin.col.g_pc")`).S(),
 		"two header rows: 板子 and 上位机（KNX 接口）, each over 收到 / 发出", p.Eval(`document.querySelector('#knxwin .kwtbl thead').textContent`).S())
 	tm := p.L(row + " td").First().Text()
 	check(p.Eval(`s => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/.test(s)`, tm).B(), "the time is a date and time of day", tm)
@@ -389,6 +389,7 @@ func checkKnxWindow(p *Page, com string) {
 	_ = try(func() { p.WaitFunc("() => !(libState('knx.live') || {}).running", nil, 10000) })
 	check(!p.Eval("!!(libState('knx.live') || {}).running").B(), "and ends the session")
 	checkKnxLineSay(p)
+	checkKnxTableGeometry(p)
 	checkKnxExt(p)
 }
 
@@ -470,7 +471,7 @@ func checkKnxLineSay(p *Page) {
 		{"id":8,"ms":7000,"from":"bus","src":"1.1.12","dst":"3/2/7","apci":"write","value":"1","b_rx":"wait","p_rx":"got","say":"wait"}]`
 	rows := p.Eval(`(ents) => { const st = { running: true, live: { kind: "knx", knx: { began: Date.now() - 100000, entries: ents, pc: { open: true }, bad_total: 1 } } };
 		knxWin.st = st; knxWin.v = null; knxWin.shown = true; knxWin.view = "all"; knxWin.merge = false; knxWinDraw(true);
-		const cell = (tr, c) => { const td = tr.querySelector('[data-kwcell="' + c + '"]'); return td.className.replace(/\bl\b/, "").trim() + ":" + td.textContent; };
+		const cell = (tr, c) => { const td = tr.querySelector('[data-kwcell="' + c + '"]'); return td.className.replace(/\bkwl\b/, "").trim() + ":" + td.textContent; };
 		const trs = [...document.querySelectorAll('#knxwin tr[data-kwrow]')];
 		const hs = trs.map(r => r.getBoundingClientRect().height);
 		const out = { n: trs.length, oneLine: hs.every(x => Math.abs(x - hs[0]) < 1.5),
@@ -560,6 +561,105 @@ func checkKnxLineSay(p *Page) {
 		const e = document.querySelector('#knxwin [data-kwinv]'); const t = e ? e.textContent : "";
 		knxWin.shown = false; knxWinDraw(true); return t; }`).S()
 	check(strings.Contains(inv, "取反") && strings.Contains(inv, "3"), "telegrams passing only inverted are said in red in the board's box", inv)
+}
+
+// knxGeoJS measures the ③ table as drawn: each header cell's box, the column
+// edges the header gives (the rowspan cells, then 收到 / 发出 under each group),
+// and every body cell against them. Problems come back as words.
+const knxGeoJS = `() => {
+	const t = document.querySelector('#knxwin .kwtbl');
+	if (!t) { return { bad: ["no table"] }; }
+	const R = el => el.getBoundingClientRect(), near = (a, b) => Math.abs(a - b) <= 1.5;
+	const [r1, r2] = t.tHead.rows, h1 = [...r1.cells], h2 = [...r2.cells], bad = [], cols = [];
+	for (const c of [...h1, ...h2]) { if (getComputedStyle(c).display !== "table-cell") { bad.push("header " + c.textContent + " is display " + getComputedStyle(c).display); } }
+	let j = 0;
+	for (const c of h1) {
+		if (c.colSpan === 2) {
+			const a = h2[j], b = h2[j + 1];
+			if (!a || !b) { bad.push("no sub headers under " + c.textContent); break; }
+			if (!near(R(c).left, R(a).left) || !near(R(c).right, R(b).right)) { bad.push(c.textContent + " does not span exactly over its two sub headers"); }
+			if (!(R(c).bottom <= R(a).top + 1.5)) { bad.push(c.textContent + " is not above its sub headers"); }
+			cols.push(R(a), R(b)); j += 2;
+		} else {
+			if (c.rowSpan !== 2 || !near(R(c).top, R(r1).top) || !near(R(c).bottom, R(h2[0]).bottom)) { bad.push(c.textContent + " does not span both header rows"); }
+			cols.push(R(c));
+		}
+	}
+	if (j !== h2.length) { bad.push(h2.length + " sub headers, " + j + " under groups"); }
+	for (let i = 1; i < cols.length; i++) { if (!near(cols[i].left, cols[i - 1].right)) { bad.push("header column " + i + " does not start where " + (i - 1) + " ends"); } }
+	if (!near(cols[0].left, R(t).left) || !near(cols[cols.length - 1].right, R(t).right)) { bad.push("the header columns do not fill the table"); }
+	let rows = 0;
+	for (const tr of t.tBodies[0].rows) {
+		rows++;
+		const cs = [...tr.cells];
+		if (cs.length !== cols.length) { bad.push("a body row has " + cs.length + " cells for " + cols.length + " columns"); continue; }
+		cs.forEach((c, i) => { if (!near(R(c).left, cols[i].left) || !near(R(c).right, cols[i].right)) { bad.push("row " + rows + " cell " + i + " is off its header column"); } });
+	}
+	return { bad: bad.slice(0, 6), n: cols.length, rows, last: h1[h1.length - 1].textContent, lastRight: near(R(h1[h1.length - 1]).right, R(t).right),
+		width: Math.round(R(t).width), lefts: cols.map(r => Math.round(r.left)).join(","), groups: h1.filter(c => c.colSpan === 2).map(c => c.textContent).join("|"),
+		subs: h2.map(c => c.textContent).join("|") };
+}`
+
+// checkKnxTableGeometry: the ③ table's two header rows sit as in the approved
+// preview, in a real browser - 板子 and 上位机（KNX 接口） each exactly over its
+// 收到 / 发出, 结论 the last column, every body cell under its header (user
+// 2026-12-17: the page's log-line class .l once made them display:block and
+// stacked them) - and rows arriving, long bad frames and long values among
+// them, never change the table's width or move a column.
+func checkKnxTableGeometry(p *Page) {
+	Section("KNX: the telegram table's header and fixed columns")
+	draw := `(ents, merge) => { const st = { running: true, live: { kind: "knx", knx: { began: Date.now() - 100000, entries: ents, pc: { open: true }, bad_total: 3 } } };
+		knxWin.st = st; knxWin.v = null; knxWin.shown = true; knxWin.view = "all"; knxWin.merge = merge; knxWin.fsrc = ""; knxWin.fdst = ""; knxWinDraw(true); return true; }`
+	base := `[
+		{"id":1,"ms":1000,"from":"board","src":"15.15.250","dst":"1/1/1","apci":"write","value":"1","b_rx":"self","b_dt":0,"b_tx":"sent","p_rx":"got","p_dt":23,"ack":"ack","say":"board_ok"},
+		{"id":2,"ms":2100,"from":"bad","raw":"BC.11.FF.09","b_rx":"bad","p_rx":"nofwd","n":4,"why":"short","say":"bad_short"},
+		{"id":3,"ms":4000,"from":"pc","src":"1.1.255","dst":"1/1/2","apci":"write","value":"0C A1","long":true,"b_rx":"got","b_dt":18,"p_tx":"sent","con":"ok","say":"pc_ok"},
+		{"id":4,"ms":6000,"from":"bus","src":"1.1.12","dst":"3/2/7","apci":"write","value":"1","b_rx":"miss","p_rx":"got","say":"bus_pconly"}]`
+	p.Eval(draw, json.RawMessage(base), false)
+	g := p.Eval(knxGeoJS)
+	wantSubs := p.Eval(`[T("knxwin.col.rx"), T("knxwin.col.tx"), T("knxwin.col.rx"), T("knxwin.col.tx")].join("|")`).S()
+	check(len(g.K("bad").Strings()) == 0 && g.K("n").N() == 10 && g.K("rows").N() == 4, "the header in a real browser: 时间 … 值 over both rows, "+
+		"板子 and 上位机（KNX 接口） each exactly over its 收到 / 发出, every body cell under its header column", g.String())
+	check(g.K("groups").S() == p.Eval(`T("knxwin.col.g_board") + "|" + T("knxwin.col.g_pc")`).S() && g.K("subs").S() == wantSubs,
+		"the groups read 板子 | 上位机（KNX 接口）, the second row 收到 | 发出 | 收到 | 发出", g.String())
+	check(g.K("last").S() == p.Eval(`T("knxwin.col.say")`).S() && g.K("lastRight").B(), "结论 is the last column, at the table's right edge", g.String())
+	// A long bad frame: three octets, "…" and a "?" holding all of them.
+	var octs []string
+	for i := 0; i < 40; i++ {
+		octs = append(octs, fmt.Sprintf("%02X", (i*37+11)&0xFF))
+	}
+	longVal := strings.Repeat("A5 ", 30) + "5A"
+	more := strings.TrimSuffix(base, "]") + fmt.Sprintf(`,
+		{"id":5,"ms":7000,"from":"bad","raw":"%s","b_rx":"bad","p_rx":"nofwd","n":40,"why":"long","say":"bad_long"},
+		{"id":6,"ms":7100,"from":"bad","raw":"%s","b_rx":"bad","p_rx":"nofwd","n":23,"why":"crc","say":"bad_crc"},
+		{"id":7,"ms":8000,"from":"bus","src":"11.15.255","dst":"31/7/255","apci":"write","value":"%s","long":true,"b_rx":"got","b_dt":12,"ack":"nak","inv":true,"p_rx":"got","p_dt":4000,"reps":3,"say":"bus_both"}]`,
+		strings.Join(octs, "."), strings.Join(octs[:23], "."), longVal)
+	p.Eval(draw, json.RawMessage(more), false)
+	g2 := p.Eval(knxGeoJS)
+	check(len(g2.K("bad").Strings()) == 0 && g2.K("rows").N() == 7, "with long bad frames and a long value the cells still sit under their headers", g2.String())
+	check(g2.K("width").N() == g.K("width").N() && g2.K("lefts").S() == g.K("lefts").S(),
+		"rows with long bad frames and long values change neither the table's width nor any column's place",
+		g.K("width").String()+" "+g.K("lefts").S()+" -> "+g2.K("width").String()+" "+g2.K("lefts").S())
+	cells := p.Eval(`() => {
+		const v = tr => tr.querySelector('[data-kwcell="value"]'), rows = [...document.querySelectorAll('#knxwin tr[data-kwrow="bad"]')];
+		const tipOf = tr => (tr.querySelector('.qtip') || {}).textContent || "";
+		const long = rows.filter(tr => tr.querySelector('.qmark')).sort((a, b) => tipOf(b).length - tipOf(a).length)[0];
+		const tip = long ? tipOf(long) : "";
+		const lv = [...document.querySelectorAll('#knxwin tr[data-kwrow="msg"]')].map(tr => v(tr).querySelector('.kwcut')).find(c => c.textContent.length > 60);
+		return { longShown: long ? v(long).querySelector('.kwcut').textContent : "", longMore: long ? v(long).textContent.includes("…") : false, tip,
+			qInCell: long ? v(long).contains(long.querySelector('.qmark')) : false,
+			valCut: lv ? lv.scrollWidth > lv.clientWidth : false, valTitle: lv ? lv.title === lv.textContent : false,
+			oneLine: (() => { const h = [...document.querySelectorAll('#knxwin tr[data-kwrow]')].map(r => r.getBoundingClientRect().height); return h.every(x => Math.abs(x - h[0]) < 1.5); })() }; }`)
+	check(cells.K("longShown").S() == strings.Join(octs[:3], " ") && cells.K("longMore").B() && cells.K("qInCell").B() &&
+		strings.Contains(cells.K("tip").S(), strings.Join(octs, " ")),
+		"a long bad frame shows its first 3 octets, then … and a ? whose tip holds all of them", cells.String())
+	check(cells.K("valCut").B() && cells.K("valTitle").B(), "a value too long for its column ends in … and says the whole of it on hover", cells.String())
+	check(cells.K("oneLine").B(), "and every row stays one line high", cells.String())
+	// 合并一行 has the same two groups over its counts.
+	p.Eval(draw, json.RawMessage(more), true)
+	gm := p.Eval(knxGeoJS)
+	check(len(gm.K("bad").Strings()) == 0 && gm.K("n").N() == 10 && gm.K("subs").S() == wantSubs, "合并一行: the same two groups, each exactly over its 收到 / 发出", gm.String())
+	p.Eval(`() => { knxWin.merge = false; knxWin.shown = false; knxWinDraw(true); }`)
 }
 
 // checkRs232Baud: RS232 at another rate, picked from the board's own list, and
