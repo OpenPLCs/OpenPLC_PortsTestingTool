@@ -408,13 +408,21 @@ table.quad td.bad{color:var(--err)}
 #knxwin .kwbar label{display:inline-flex;align-items:center;gap:4px}
 #knxwin .kwscroll{flex:1;min-height:60px;overflow:auto;border:1px solid var(--line2);border-radius:5px}
 #knxwin .kwtbl{width:100%;border-collapse:collapse}
-#knxwin .kwtbl th{text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--line);padding:4px 6px;background:#fafbfc;position:sticky;top:0}
-#knxwin .kwtbl td{border-bottom:1px solid var(--line2);padding:4px 6px;vertical-align:top}
+/* Decision 260: two header rows (board / PC over received / sent) that stay on top; every row one line high */
+#knxwin .kwtbl thead{position:sticky;top:0;z-index:1}
+#knxwin .kwtbl th{text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--line);padding:4px 6px;background:#fafbfc;white-space:nowrap}
+#knxwin .kwtbl th.grp{text-align:center}
+#knxwin .kwtbl td{border-bottom:1px solid var(--line2);padding:4px 6px;vertical-align:top;white-space:nowrap}
+#knxwin .kwtbl .l{border-left:2px solid var(--line)}
 #knxwin .kwtbl td.ok{color:var(--ok);font-weight:600}
 #knxwin .kwtbl td.bad{color:var(--err);font-weight:600}
 #knxwin .kwtbl td.warn{color:var(--warn)}
-#knxwin .kwtbl tr.badr td{color:#8a4b45}
-#knxwin .kwtag{display:inline-block;font-size:11px;padding:0 6px;border-radius:8px;background:var(--line2);color:var(--ink2);margin-left:4px}
+#knxwin .kwtbl td.wait{color:var(--ink3)}
+#knxwin .kwtbl td.na{color:#c4c9d0}
+#knxwin .kwtbl .kwms{font-size:11px;font-weight:400;color:var(--ink3);margin-left:5px}
+#knxwin .kwtbl tr.badr td{background:#fff6f6}
+#knxwin .kwtbl tr.badr td.mono{color:#8a4b45}
+#knxwin .kwtag{display:inline-block;font-size:11px;font-weight:400;padding:0 6px;border-radius:8px;background:var(--line2);color:var(--ink2);margin-left:4px}
 #knxwin .kwtag.warn{color:var(--warn);background:var(--warn-bg)}
 #knxwin .kwempty{padding:14px;color:var(--ink3)}
 #knxwin .kwnote{color:var(--ink3);font-size:12px;margin-top:5px}

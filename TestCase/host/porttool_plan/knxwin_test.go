@@ -69,13 +69,21 @@ func TestKNXWindowBoardHalfWithoutAnInterface(t *testing.T) {
 	if err := e.Live("knx.live", ptlib.LiveReq{Op: ptlib.LiveKNXSend, Side: ptlib.CANBoard, GA: "1/2/3", Value: "5", Src: "1.1.250"}); err != nil {
 		t.Fatal(err)
 	}
-	v := waitKNX(t, e, "the board's telegram and its own echo", func(v *ptlib.KNXView) bool { return len(v.Rows) >= 2 })
-	tx, rx := v.Rows[0], v.Rows[1]
-	if tx.Side != "board" || tx.Dir != "tx" || tx.Src != "1.1.250" || tx.Dst != "1/2/3" || tx.APCI != "write" || tx.Value != "5" || tx.Match != "" {
-		t.Errorf("board tx row %+v", tx)
+	// One entry (decision 260): the board's telegram with its read-back folded in.
+	v := waitKNX(t, e, "the board's telegram and its own echo", func(v *ptlib.KNXView) bool {
+		return len(v.Entries) >= 1 && v.Entries[0].BRx == ptlib.KNXSelf
+	})
+	if len(v.Entries) != 1 {
+		t.Errorf("the read-back made another entry: %v", v.Entries)
 	}
-	if rx.Dir != "rx" || rx.Match != "self" || rx.CRC != "raw" {
-		t.Errorf("the board's echo is not marked as its own: %+v", rx)
+	tx := v.Entries[0]
+	if tx.From != ptlib.KNXFromBoard || tx.BTx != ptlib.KNXSent || tx.Src != "1.1.250" || tx.Dst != "1/2/3" || tx.APCI != "write" ||
+		tx.Value != "5" || tx.PRx != ptlib.KNXNoConn || tx.Say != ptlib.KNXSayNoPC {
+		t.Errorf("board's entry %v", tx)
+	}
+	v = waitKNX(t, e, "the ACK after it put on it", func(v *ptlib.KNXView) bool { return len(v.Entries) >= 1 && v.Entries[0].Ack != "" })
+	if v.Entries[0].Ack != "ack" {
+		t.Errorf("the simulated board's ACK is not on the telegram it follows: %v", v.Entries[0])
 	}
 	if err := e.Live("knx.live", ptlib.LiveReq{Op: ptlib.LiveKNXSend, Side: ptlib.CANPC, GA: "1/2/3", Value: "1"}); err == nil {
 		t.Error("the PC side sent with no interface open")
@@ -97,20 +105,20 @@ func TestKNXWindowBoardHalfWithoutAnInterface(t *testing.T) {
 		t.Fatal(err)
 	}
 	v = waitKNX(t, e, "the temperature telegram and its echo", func(v *ptlib.KNXView) bool {
-		for _, r := range v.Rows {
-			if r.Dir == "tx" && r.Dst == "7/5/4" && r.Heard {
+		for _, r := range v.Entries {
+			if r.From == ptlib.KNXFromBoard && r.Dst == "7/5/4" && r.BRx == ptlib.KNXSelf {
 				return true
 			}
 		}
 		return false
 	})
-	for _, r := range v.Rows {
+	for _, r := range v.Entries {
 		if r.Dst == "7/5/4" && (r.Value != "0C A1" || !r.Long) {
-			t.Errorf("temperature row %+v, want value 0C A1 as data", r)
+			t.Errorf("temperature entry %v, want value 0C A1 as data", r)
 		}
 	}
-	if v.Good < 2 || v.AckTotal < 1 || len(v.Acks) != v.AckTotal || v.BadTotal != 0 {
-		t.Errorf("good %d, acks %d (%d kept), bad %d; want both echoes good, the acks apart, none bad", v.Good, v.AckTotal, len(v.Acks), v.BadTotal)
+	if v.Good < 2 || v.AckTotal < 1 || v.BadTotal != 0 || len(v.Entries) != 2 {
+		t.Errorf("good %d, acks %d, bad %d, entries %d; want both echoes good, acks counted, none bad, two telegrams", v.Good, v.AckTotal, v.BadTotal, len(v.Entries))
 	}
 	for _, bad := range []ptlib.LiveReq{
 		{Op: ptlib.LiveKNXSend, Side: ptlib.CANBoard, GA: "1/2/3", Type: "temp", Value: "warm"},
@@ -132,8 +140,8 @@ func TestKNXWindowBoardHalfWithoutAnInterface(t *testing.T) {
 	}
 	v = waitKNX(t, e, "a few repeated telegrams", func(v *ptlib.KNXView) bool {
 		n := 0
-		for _, r := range v.Rows {
-			if r.Dir == "tx" && r.Dst == "1/2/5" {
+		for _, r := range v.Entries {
+			if r.From == ptlib.KNXFromBoard && r.Dst == "1/2/5" {
 				n++
 			}
 		}
@@ -146,8 +154,8 @@ func TestKNXWindowBoardHalfWithoutAnInterface(t *testing.T) {
 		t.Fatalf("after 停止连发 the state still says it repeats: %+v", lv)
 	}
 	count := func(v *ptlib.KNXView) (n int) {
-		for _, r := range v.Rows {
-			if r.Dir == "tx" && r.Dst == "1/2/5" {
+		for _, r := range v.Entries {
+			if r.From == ptlib.KNXFromBoard && r.Dst == "1/2/5" {
 				n++
 			}
 		}
@@ -192,7 +200,10 @@ func TestKNXWindowMatchesAndConfirms(t *testing.T) {
 		t.Fatal(err)
 	}
 	pc.ev <- knxusb.Event{Kind: knxusb.KindInd, T: knxusb.GroupWrite(0xFFFA, 0x0A03, 5)}
-	waitKNX(t, e, "the board's telegram matched on the PC side", func(v *ptlib.KNXView) bool { return v.Matched == 1 })
+	v := waitKNX(t, e, "the board's telegram matched on the PC side", func(v *ptlib.KNXView) bool { return v.Matched == 1 })
+	if len(v.Entries) != 1 || v.Entries[0].PRx != ptlib.KNXGot || v.Entries[0].Say != ptlib.KNXSayBoardOK {
+		t.Errorf("one entry for the board's telegram the PC received: %v", v.Entries)
+	}
 
 	if err := e.Live("knx.live", ptlib.LiveReq{Op: ptlib.LiveKNXSend, Side: ptlib.CANPC, GA: "1/2/4", Value: "1"}); err != nil {
 		t.Fatal(err)
@@ -202,12 +213,12 @@ func TestKNXWindowMatchesAndConfirms(t *testing.T) {
 	}
 	pc.ev <- knxusb.Event{Kind: knxusb.KindCon, T: pc.sent[0], OK: true}
 	// The simulated board has no bus, so the PC's telegram never reaches it.
-	v := waitKNX(t, e, "the PC's telegram confirmed and missing on the board", func(v *ptlib.KNXView) bool {
+	v = waitKNX(t, e, "the PC's telegram confirmed and missing on the board", func(v *ptlib.KNXView) bool {
 		return v.PC.ConOK == 1 && v.Missing == 1
 	})
-	for _, r := range v.Rows {
-		if r.Side == "pc" && r.Dir == "tx" && (r.Con != "ok" || r.Match != "missing") {
-			t.Errorf("PC tx row %+v", r)
+	for _, r := range v.Entries {
+		if r.From == ptlib.KNXFromPC && (r.Con != "ok" || r.BRx != ptlib.KNXMiss || r.Say != ptlib.KNXSayPCBoardMiss) {
+			t.Errorf("PC's entry %v", r)
 		}
 	}
 	close(pc.ev) // the interface goes away: the board's half stays

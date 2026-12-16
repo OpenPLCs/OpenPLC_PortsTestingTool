@@ -7800,6 +7800,307 @@
    "de": "KNX-Analyse",
    "de_of": "538c9418"
   },
+  "knxwin.tv.all": {
+   "zh": "全部",
+   "en": "All",
+   "en_of": "778fc8f9",
+   "de": "Alle",
+   "de_of": "778fc8f9"
+  },
+  "knxwin.tv.problem": {
+   "zh": "有问题的",
+   "en": "With a problem",
+   "en_of": "22508093",
+   "de": "Mit Problem",
+   "de_of": "22508093"
+  },
+  "knxwin.tv.pc_tx": {
+   "zh": "上位机发的",
+   "en": "Sent by the PC",
+   "en_of": "c8c5ffef",
+   "de": "Vom PC gesendet",
+   "de_of": "c8c5ffef"
+  },
+  "knxwin.tv.bus": {
+   "zh": "总线上其他设备",
+   "en": "Other devices on the bus",
+   "en_of": "1d1ec9a3",
+   "de": "Andere Geräte am Bus",
+   "de_of": "1d1ec9a3"
+  },
+  "knxwin.col.g_board": {
+   "zh": "板子",
+   "en": "Board",
+   "en_of": "d2d2de15",
+   "de": "Platine",
+   "de_of": "d2d2de15"
+  },
+  "knxwin.col.g_pc": {
+   "zh": "上位机（KNX 接口）",
+   "en": "PC (KNX interface)",
+   "en_of": "ac137f1f",
+   "de": "PC (KNX-Schnittstelle)",
+   "de_of": "ac137f1f"
+  },
+  "knxwin.col.rx": {
+   "zh": "收到",
+   "en": "Received",
+   "en_of": "e37d13e3",
+   "de": "Empfangen",
+   "de_of": "e37d13e3"
+  },
+  "knxwin.col.tx": {
+   "zh": "发出",
+   "en": "Sent",
+   "en_of": "3d391baa",
+   "de": "Gesendet",
+   "de_of": "3d391baa"
+  },
+  "knxwin.col.say": {
+   "zh": "结论",
+   "en": "Conclusion",
+   "en_of": "32b3f16d",
+   "de": "Ergebnis",
+   "de_of": "32b3f16d"
+  },
+  "knxwin.c.got": {
+   "zh": "✓ 收到",
+   "en": "✓ received",
+   "en_of": "711963e0",
+   "de": "✓ empfangen",
+   "de_of": "711963e0"
+  },
+  "knxwin.c.miss": {
+   "zh": "✗ 没收到",
+   "en": "✗ not received",
+   "en_of": "62b1de13",
+   "de": "✗ nicht empfangen",
+   "de_of": "62b1de13"
+  },
+  "knxwin.c.wait": {
+   "zh": "… 等待",
+   "en": "… waiting",
+   "en_of": "a79862a2",
+   "de": "… wartet",
+   "de_of": "a79862a2"
+  },
+  "knxwin.c.self": {
+   "zh": "读回自己的",
+   "en": "read back its own",
+   "en_of": "ddfd3921",
+   "de": "eigenes zurückgelesen",
+   "de_of": "ddfd3921"
+  },
+  "knxwin.c.noself": {
+   "zh": "✗ 没读回",
+   "en": "✗ not read back",
+   "en_of": "665a05a5",
+   "de": "✗ nicht zurückgelesen",
+   "de_of": "665a05a5"
+  },
+  "knxwin.c.sent": {
+   "zh": "✓ 发出",
+   "en": "✓ sent",
+   "en_of": "67f5eed2",
+   "de": "✓ gesendet",
+   "de_of": "67f5eed2"
+  },
+  "knxwin.c.unsent": {
+   "zh": "✗ 没发出去",
+   "en": "✗ not sent",
+   "en_of": "50b3ba85",
+   "de": "✗ nicht gesendet",
+   "de_of": "50b3ba85"
+  },
+  "knxwin.c.unsent_pc": {
+   "zh": "✗ 接口说没发成",
+   "en": "✗ the interface says not sent",
+   "en_of": "ba0e7282",
+   "de": "✗ laut Schnittstelle nicht gesendet",
+   "de_of": "ba0e7282"
+  },
+  "knxwin.c.noconn": {
+   "zh": "没连接口",
+   "en": "no interface",
+   "en_of": "b75273aa",
+   "de": "keine Schnittstelle",
+   "de_of": "b75273aa"
+  },
+  "knxwin.c.bad": {
+   "zh": "✗ 坏帧",
+   "en": "✗ bad frame",
+   "en_of": "41b11c43",
+   "de": "✗ fehlerhafter Rahmen",
+   "de_of": "41b11c43"
+  },
+  "knxwin.c.bad_d": {
+   "zh": "{n} 字节，{why}",
+   "en": "{n} octets, {why}",
+   "en_of": "8c550890",
+   "de": "{n} Bytes, {why}",
+   "de_of": "8c550890"
+  },
+  "knxwin.c.nofwd": {
+   "zh": "接口不转发坏帧",
+   "en": "interfaces do not pass bad frames on",
+   "en_of": "69f28f1a",
+   "de": "Schnittstellen leiten fehlerhafte Rahmen nicht weiter",
+   "de_of": "69f28f1a"
+  },
+  "knxwin.c.ms": {
+   "zh": "+{n} ms",
+   "en": "+{n} ms",
+   "en_of": "84b87803",
+   "de": "+{n} ms",
+   "de_of": "84b87803"
+  },
+  "knxwin.tag.noack": {
+   "zh": "无应答",
+   "en": "no ACK",
+   "en_of": "d9b2c51d",
+   "de": "kein ACK",
+   "de_of": "d9b2c51d"
+  },
+  "knxwin.tag.noack_tip": {
+   "zh": "这条报文之后，板子没听到任何设备回确认（ACK）。总线上没有设备用这个组地址时就是这样，板子自己从不回确认。",
+   "en": "After this telegram the board heard no device acknowledge it (ACK). That is how it is when no device on the bus uses this group address; the board itself never acknowledges.",
+   "en_of": "a29a937a",
+   "de": "Nach diesem Telegramm hat die Platine von keinem Gerät eine Quittung (ACK) gehört. So ist es, wenn kein Gerät am Bus diese Gruppenadresse verwendet; die Platine selbst quittiert nie.",
+   "de_of": "a29a937a"
+  },
+  "knxwin.tag.con_ok": {
+   "zh": "接口确认",
+   "en": "interface confirmed",
+   "en_of": "9af54439",
+   "de": "Schnittstelle bestätigt",
+   "de_of": "9af54439"
+  },
+  "knxwin.tag.con_fail": {
+   "zh": "没有设备应答",
+   "en": "no device acknowledged",
+   "en_of": "fa25b582",
+   "de": "kein Gerät hat quittiert",
+   "de_of": "fa25b582"
+  },
+  "knxwin.tag.con_fail_tip": {
+   "zh": "接口重发 3 次后，总线上仍没有设备回确认（ACK）。这不是没发出去：总线上没有设备用这个组地址时就是这样（板子从不回确认）。发没发上总线，看板子「收到」那一格。",
+   "en": "After 3 repeats no device on the bus acknowledged it (ACK). That is not \"not sent\": it is how it is when no device on the bus uses this group address (the board never acknowledges). Whether it reached the bus, see the board's Received cell.",
+   "en_of": "02146cbd",
+   "de": "Nach 3 Wiederholungen hat kein Gerät am Bus quittiert (ACK). Das heißt nicht „nicht gesendet“: So ist es, wenn kein Gerät am Bus diese Gruppenadresse verwendet (die Platine quittiert nie). Ob es auf den Bus kam, zeigt die Zelle „Empfangen“ der Platine.",
+   "de_of": "02146cbd"
+  },
+  "knxwin.tag.inv": {
+   "zh": "反相后才过",
+   "en": "passed only inverted",
+   "en_of": "b884b7fc",
+   "de": "erst invertiert gültig",
+   "de_of": "b884b7fc"
+  },
+  "knxwin.tag.inv_tip": {
+   "zh": "这条报文的字节全部取反（0 和 1 对调）后校验才通过：板子看到的高低电平和总线上的正好相反。一直这样就是接收极性接反了，偶尔几条且有噪声多半是乱码凑巧通过。",
+   "en": "This telegram passed its check only with every byte inverted (0 and 1 swapped): the board sees the levels the other way round. Always so, the receive polarity is wired the wrong way; a few now and then with noise, most likely junk passing by chance.",
+   "en_of": "26abe4bc",
+   "de": "Dieses Telegramm war erst mit invertierten Bytes (0 und 1 vertauscht) gültig: Die Platine sieht die Pegel umgekehrt. Immer so, Empfangspolarität falsch; vereinzelt mit Störung, meist zufälliger Müll.",
+   "de_of": "26abe4bc"
+  },
+  "knxwin.vd.board_ok": {
+   "zh": "✓ 板子发、上位机收到，内容一致",
+   "en": "✓ board sent, the PC received it, same content",
+   "en_of": "1a753e5b",
+   "de": "✓ Platine gesendet, PC empfangen, gleicher Inhalt",
+   "de_of": "1a753e5b"
+  },
+  "knxwin.vd.board_pcmiss": {
+   "zh": "✗ 板子发上了总线，上位机没收到",
+   "en": "✗ the board put it on the bus, the PC did not receive it",
+   "en_of": "6a9939d9",
+   "de": "✗ Platine hat es auf den Bus gebracht, der PC hat es nicht empfangen",
+   "de_of": "6a9939d9"
+  },
+  "knxwin.vd.board_nobus": {
+   "zh": "✗ 板子发了但没上总线",
+   "en": "✗ the board sent it, but it never reached the bus",
+   "en_of": "848cf097",
+   "de": "✗ Platine hat gesendet, aber es kam nicht auf den Bus",
+   "de_of": "848cf097"
+  },
+  "knxwin.vd.pc_ok": {
+   "zh": "✓ 上位机发、板子收到，内容一致",
+   "en": "✓ PC sent, the board received it, same content",
+   "en_of": "246e5b0e",
+   "de": "✓ PC gesendet, Platine empfangen, gleicher Inhalt",
+   "de_of": "246e5b0e"
+  },
+  "knxwin.vd.pc_unsent": {
+   "zh": "✗ 上位机接口没把报文发上总线",
+   "en": "✗ the PC's interface did not put the telegram on the bus",
+   "en_of": "1b185278",
+   "de": "✗ Die Schnittstelle des PCs hat das Telegramm nicht auf den Bus gebracht",
+   "de_of": "1b185278"
+  },
+  "knxwin.vd.pc_boardmiss": {
+   "zh": "✗ 上位机发上了总线，板子没收到",
+   "en": "✗ the PC put it on the bus, the board did not receive it",
+   "en_of": "9a62aa81",
+   "de": "✗ PC hat es auf den Bus gebracht, die Platine hat es nicht empfangen",
+   "de_of": "9a62aa81"
+  },
+  "knxwin.vd.bad_crc": {
+   "zh": "✗ 板子收到坏帧（校验错）",
+   "en": "✗ the board received a bad frame (check failed)",
+   "en_of": "330013b9",
+   "de": "✗ Platine hat einen fehlerhaften Rahmen empfangen (Prüfsumme falsch)",
+   "de_of": "330013b9"
+  },
+  "knxwin.vd.bad_short": {
+   "zh": "✗ 板子收到坏帧（被截断）",
+   "en": "✗ the board received a bad frame (cut off)",
+   "en_of": "7cb46220",
+   "de": "✗ Platine hat einen fehlerhaften Rahmen empfangen (abgeschnitten)",
+   "de_of": "7cb46220"
+  },
+  "knxwin.vd.bad_long": {
+   "zh": "✗ 板子收到坏帧（太长）",
+   "en": "✗ the board received a bad frame (too long)",
+   "en_of": "d6ae96e0",
+   "de": "✗ Platine hat einen fehlerhaften Rahmen empfangen (zu lang)",
+   "de_of": "d6ae96e0"
+  },
+  "knxwin.vd.bus_both": {
+   "zh": "✓ 其他设备的报文，两边都收到",
+   "en": "✓ another device's telegram, both received it",
+   "en_of": "1a695acf",
+   "de": "✓ Telegramm eines anderen Geräts, beide haben es empfangen",
+   "de_of": "1a695acf"
+  },
+  "knxwin.vd.bus_pconly": {
+   "zh": "✗ 其他设备的报文只有上位机收到",
+   "en": "✗ another device's telegram, only the PC received it",
+   "en_of": "d0d81707",
+   "de": "✗ Telegramm eines anderen Geräts, nur der PC hat es empfangen",
+   "de_of": "d0d81707"
+  },
+  "knxwin.vd.bus_boardonly": {
+   "zh": "✗ 其他设备的报文只有板子收到",
+   "en": "✗ another device's telegram, only the board received it",
+   "en_of": "867eb248",
+   "de": "✗ Telegramm eines anderen Geräts, nur die Platine hat es empfangen",
+   "de_of": "867eb248"
+  },
+  "knxwin.vd.wait": {
+   "zh": "等待中（2 秒内）",
+   "en": "waiting (within 2 s)",
+   "en_of": "a5da71a0",
+   "de": "wartet (innerhalb 2 s)",
+   "de_of": "a5da71a0"
+  },
+  "knxwin.vd.nopc": {
+   "zh": "上位机没连 KNX 接口，无法判断上位机这边",
+   "en": "no KNX interface on the PC, its side cannot be told",
+   "en_of": "7ab2be80",
+   "de": "keine KNX-Schnittstelle am PC, seine Seite lässt sich nicht beurteilen",
+   "de_of": "7ab2be80"
+  },
   "knxwin.summary": {
    "zh": "比对：对上了 {ok} 条，没收到 {miss} 条，内容不一致 {bad} 条",
    "en": "Checked: {ok} telegrams matched, {miss} not received, {bad} with different content",
@@ -14045,11 +14346,11 @@
    "de_of": "f23c6ca5"
   },
   "knxwin.sec.heard_tip": {
-   "zh": "一条报文一行：板子和电脑收到或发出的同一条报文合在一行（组地址、类型、值相同，源地址相同，前后 1.5 秒内），「板子」「电脑」两列说各自收到没有。电脑收到的是它选的那个 KNX 接口所在线路上的报文，板子收到的是板子 KNX 端子那条线上的。坏帧和确认只有板子那边有",
-   "en": "One row per telegram: what the board and the PC received or sent of the same telegram is one row (same group address, kind, value and source, within 1.5 s); the Board and PC columns say whether each received it. The PC hears the line its chosen KNX interface is on, the board the line on its KNX terminals. Bad frames and acknowledges are the board's only",
-   "en_of": "c9610c07",
-   "de": "Eine Zeile je Telegramm: was Platine und PC vom selben Telegramm empfangen oder gesendet haben, steht in einer Zeile (gleiche Gruppenadresse, Art, Wert und Quelle, innerhalb 1,5 s); die Spalten Platine und PC sagen, ob jede Seite es empfing. Der PC hört die Linie seiner gewählten KNX-Schnittstelle, die Platine die Linie an ihren KNX-Klemmen. Fehlerhafte Rahmen und Quittungen gibt es nur auf Platinenseite",
-   "de_of": "c9610c07"
+   "zh": "一行是总线上的一条报文（或一个坏帧），四个格子和结论都来自同一次配对。✓ 收到 / 发出，灰字是比发送方晚了多少毫秒；✗ 应该收到却没收到；… 2 秒内还在等；— 这一格不适用（比如上位机不会「收到」自己发的）。只有对方应该收到的格子才写 ✗：板子发的看上位机，上位机发的看板子，其他设备发的两边都看。板子发的那一行，「板子收到」写「读回自己的」，说明报文确实上了总线。发送方的重发并进同一行（重发 N 次）；板子在报文后面听到的确认写成小标签（ACK / 无应答）。上位机收到的是它选的那个 KNX 接口所在线路上的报文；接口不转发坏帧，坏帧只有板子看得到",
+   "en": "One row is one telegram on the bus (or one bad frame); the four cells and the conclusion come from the same pairing. ✓ received / sent, the grey figure is how many milliseconds after the sender; ✗ should have been received and was not; … still waiting within 2 s; — does not apply (the PC does not \"receive\" its own telegram, for one). Only a cell whose side should have received it says ✗: for the board's telegram the PC, for the PC's the board, for another device's both. On a row the board sent, the board's Received cell says \"read back its own\": the telegram did reach the bus. The sender's repeats fold into the same row (repeated N×); the acknowledge the board heard after a telegram is a small tag (ACK / no ACK). The PC receives what is on the line of its chosen KNX interface; interfaces do not pass bad frames on, only the board sees them",
+   "en_of": "6b82ede4",
+   "de": "Eine Zeile ist ein Telegramm am Bus (oder ein fehlerhafter Rahmen); die vier Zellen und das Ergebnis stammen aus derselben Zuordnung. ✓ empfangen / gesendet, die graue Zahl ist, wie viele Millisekunden nach dem Sender; ✗ hätte empfangen werden sollen und wurde es nicht; … wartet noch (innerhalb 2 s); — trifft nicht zu (der PC „empfängt“ z. B. sein eigenes Telegramm nicht). ✗ steht nur in der Zelle der Seite, die es hätte empfangen sollen: beim Telegramm der Platine der PC, beim Telegramm des PCs die Platine, bei einem anderen Gerät beide. In einer Zeile der Platine steht unter „Empfangen“ der Platine „eigenes zurückgelesen“: Das Telegramm kam auf den Bus. Wiederholungen des Senders stehen in derselben Zeile (n× wiederholt); die Quittung, die die Platine nach einem Telegramm hörte, ist ein kleines Etikett (ACK / kein ACK). Der PC empfängt die Linie seiner gewählten KNX-Schnittstelle; Schnittstellen leiten fehlerhafte Rahmen nicht weiter, nur die Platine sieht sie",
+   "de_of": "6b82ede4"
   },
   "knxwin.b.idle": {
    "zh": "还没开始",
@@ -14436,27 +14737,6 @@
    "de": "Anzahl",
    "de_of": "d4a97e75"
   },
-  "knxwin.col.n": {
-   "zh": "字节数",
-   "en": "Octets",
-   "en_of": "7fd5ef08",
-   "de": "Bytes",
-   "de_of": "7fd5ef08"
-  },
-  "knxwin.col.raw": {
-   "zh": "原始字节",
-   "en": "Raw octets",
-   "en_of": "f51149c5",
-   "de": "Rohbytes",
-   "de_of": "f51149c5"
-  },
-  "knxwin.col.why": {
-   "zh": "为什么算坏的",
-   "en": "Why it is bad",
-   "en_of": "f6702868",
-   "de": "Warum fehlerhaft",
-   "de_of": "f6702868"
-  },
   "knxwin.v.on": {
    "zh": "开（1）",
    "en": "on (1)",
@@ -14471,19 +14751,12 @@
    "de": "aus (0)",
    "de_of": "ebfbaf03"
   },
-  "knxwin.tag.rep": {
-   "zh": "重发",
-   "en": "repeat",
-   "en_of": "95907b8e",
-   "de": "Wiederholung",
-   "de_of": "95907b8e"
-  },
   "knxwin.tag.reps": {
-   "zh": "其中重发 {n}",
-   "en": "{n} repeats",
-   "en_of": "74e91c97",
-   "de": "davon {n} Wiederholungen",
-   "de_of": "74e91c97"
+   "zh": "重发 {n} 次",
+   "en": "repeated {n}×",
+   "en_of": "ef9b30e0",
+   "de": "{n}× wiederholt",
+   "de_of": "ef9b30e0"
   },
   "knxwin.tag.rep_tip": {
    "zh": "发送方没等到确认，同一条又发了一遍（KNX 规定最多重发 3 遍）。总线上没有设备认这个组地址时就会这样。",
@@ -14507,25 +14780,25 @@
    "de_of": "509d2b68"
   },
   "knxwin.bad.long": {
-   "zh": "16 字节还凑不成报文",
-   "en": "16 octets and still no telegram",
-   "en_of": "4efaeba4",
-   "de": "16 Bytes und noch kein Telegramm",
-   "de_of": "4efaeba4"
+   "zh": "太长",
+   "en": "too long",
+   "en_of": "773033e6",
+   "de": "zu lang",
+   "de_of": "773033e6"
   },
   "knxwin.bad.crc": {
-   "zh": "长度对上了，校验不过",
-   "en": "length right, check failed",
-   "en_of": "036c215a",
-   "de": "Länge stimmt, Prüfung falsch",
-   "de_of": "036c215a"
+   "zh": "校验错",
+   "en": "check failed",
+   "en_of": "06ec2857",
+   "de": "Prüfsumme falsch",
+   "de_of": "06ec2857"
   },
   "knxwin.bad.short": {
-   "zh": "半截断了",
+   "zh": "被截断",
    "en": "cut off",
-   "en_of": "fd26aad5",
+   "en_of": "184a4ec5",
    "de": "abgeschnitten",
-   "de_of": "fd26aad5"
+   "de_of": "184a4ec5"
   },
   "knxwin.bad.more": {
    "zh": "只显示最近 {shown} 条，更早的 {n} 条只计数。",
@@ -14540,48 +14813,6 @@
    "en_of": "7e641673",
    "de": "unlesbar",
    "de_of": "7e641673"
-  },
-  "knxwin.res.ok_pc": {
-   "zh": "✓ 电脑收到了，内容一致",
-   "en": "✓ the PC received it, same content",
-   "en_of": "45cba42f",
-   "de": "✓ der PC hat es empfangen, gleicher Inhalt",
-   "de_of": "45cba42f"
-  },
-  "knxwin.res.ok_board": {
-   "zh": "✓ 板子收到了，内容一致",
-   "en": "✓ the board received it, same content",
-   "en_of": "36c00e08",
-   "de": "✓ die Platine hat es empfangen, gleicher Inhalt",
-   "de_of": "36c00e08"
-  },
-  "knxwin.res.missing_pc": {
-   "zh": "✗ 2 秒内电脑没收到",
-   "en": "✗ the PC did not receive it within 2 s",
-   "en_of": "135e7ed8",
-   "de": "✗ der PC hat es in 2 s nicht empfangen",
-   "de_of": "135e7ed8"
-  },
-  "knxwin.res.missing_board": {
-   "zh": "✗ 2 秒内板子没收到",
-   "en": "✗ the board did not receive it within 2 s",
-   "en_of": "217c66d2",
-   "de": "✗ die Platine hat es in 2 s nicht empfangen",
-   "de_of": "217c66d2"
-  },
-  "knxwin.res.bad": {
-   "zh": "✗ 对方收到的内容不一样：{got}",
-   "en": "✗ the other end received something else: {got}",
-   "en_of": "e264484a",
-   "de": "✗ die Gegenseite empfing etwas anderes: {got}",
-   "de_of": "e264484a"
-  },
-  "knxwin.res.unsent": {
-   "zh": "✗ 没发出去",
-   "en": "✗ not sent",
-   "en_of": "50b3ba85",
-   "de": "✗ nicht gesendet",
-   "de_of": "50b3ba85"
   },
   "knxwin.b.title": {
    "zh": "板子：{word}",
@@ -14926,27 +15157,6 @@
    "de": "gesendet",
    "de_of": "3d391baa"
   },
-  "knxwin.s.sent_heard": {
-   "zh": "发出，读回",
-   "en": "sent, read back",
-   "en_of": "7e21c2da",
-   "de": "gesendet, zurückgelesen",
-   "de_of": "7e21c2da"
-  },
-  "knxwin.s.sent_ok": {
-   "zh": "发出，接口确认",
-   "en": "sent, interface confirmed",
-   "en_of": "22c5b5ff",
-   "de": "gesendet, Schnittstelle bestätigt",
-   "de_of": "22c5b5ff"
-  },
-  "knxwin.s.sent_fail": {
-   "zh": "发出，没有设备应答",
-   "en": "sent, no device acknowledged",
-   "en_of": "11d69d11",
-   "de": "gesendet, kein Gerät hat quittiert",
-   "de_of": "11d69d11"
-  },
   "knxwin.s.unsent": {
    "zh": "没发出去",
    "en": "not sent",
@@ -14967,13 +15177,6 @@
    "en_of": "caab2da2",
    "de": "nicht empfangen",
    "de_of": "caab2da2"
-  },
-  "knxwin.s.noconn": {
-   "zh": "没连接口",
-   "en": "no interface",
-   "en_of": "b75273aa",
-   "de": "keine Schnittstelle",
-   "de_of": "b75273aa"
   },
   "knxwin.line.same": {
    "zh": "同一条线：总线上别的设备发的 {n} 条，板子和电脑都收到了",
@@ -15016,55 +15219,6 @@
    "en_of": "653509b2",
    "de": "Der PC empfängt, was auf der Linie seiner gewählten KNX-Schnittstelle liegt (wie der ETS-Gruppenmonitor), die Platine, was auf der Linie an ihren KNX-Klemmen liegt; gleich ist es nur auf derselben Linie oder wenn ein Linienkoppler dazwischen weiterleitet. Die ersten zwei Teile einer Quelladresse (1.1.x, 9.0.x) nennen die Linie. Gezählt werden nur Telegramme anderer Geräte, nicht die von Platine oder PC",
    "de_of": "653509b2"
-  },
-  "knxwin.note.good": {
-   "zh": "完整报文",
-   "en": "complete telegram",
-   "en_of": "fd2a259d",
-   "de": "vollständiges Telegramm",
-   "de_of": "fd2a259d"
-  },
-  "knxwin.note.good_inv": {
-   "zh": "完整报文（字节反相后校验才通过）",
-   "en": "complete telegram (check passed only with the octets inverted)",
-   "en_of": "0bfb62fc",
-   "de": "vollständiges Telegramm (Prüfung nur mit invertierten Bytes bestanden)",
-   "de_of": "0bfb62fc"
-  },
-  "knxwin.note.ack": {
-   "zh": "，确认 {k}",
-   "en": ", acknowledged {k}",
-   "en_of": "e9a7ca1d",
-   "de": ", quittiert {k}",
-   "de_of": "e9a7ca1d"
-  },
-  "knxwin.note.noack": {
-   "zh": "，没有确认",
-   "en": ", no acknowledge",
-   "en_of": "6638ef5a",
-   "de": ", keine Quittung",
-   "de_of": "6638ef5a"
-  },
-  "knxwin.note.ack1": {
-   "zh": "确认 {k}",
-   "en": "acknowledged {k}",
-   "en_of": "aa71a685",
-   "de": "quittiert {k}",
-   "de_of": "aa71a685"
-  },
-  "knxwin.note.noack1": {
-   "zh": "没有确认",
-   "en": "no acknowledge",
-   "en_of": "3d20c28b",
-   "de": "keine Quittung",
-   "de_of": "3d20c28b"
-  },
-  "knxwin.note.sep": {
-   "zh": "；",
-   "en": "; ",
-   "en_of": "207da69d",
-   "de": "; ",
-   "de_of": "207da69d"
   },
   "canwin.rep.locked": {
    "zh": "连续发的时候不能取消「连续发」：先按「停止连发」。ID、数据、间隔、次数都可以边发边改",
@@ -15375,11 +15529,11 @@
    "de_of": "33b0b34c"
   },
   "knxwin.b.inv_tip": {
-   "zh": "板子每收到一串字节，先按原样校验，不过再把每个字节取反（0 和 1 对调）校验一次。按原样过是正常的；只有取反才过，说明板子看到的高低电平和总线上的正好相反：一直这样就是接收极性接反了，偶尔几条且有噪声多半是乱码凑巧通过。表里这种报文备注写「字节反相后校验才通过」",
-   "en": "For every run of bytes the board first checks it as received, then with every byte inverted (0 and 1 swapped). Passing as received is normal; passing only inverted means the board sees the levels the other way round: always so, the receive polarity is wired the wrong way; a few now and then with noise, most likely junk passing by chance. Such telegrams carry 字节反相后校验才通过 in the note",
-   "en_of": "b8250980",
-   "de": "Jede Bytefolge wird zuerst wie empfangen geprüft, dann mit invertierten Bytes. Wie empfangen ist normal; nur invertiert heißt, die Platine sieht die Pegel umgekehrt: immer so, Polarität falsch; vereinzelt mit Störung, meist zufälliger Müll",
-   "de_of": "b8250980"
+   "zh": "板子每收到一串字节，先按原样校验，不过再把每个字节取反（0 和 1 对调）校验一次。按原样过是正常的；只有取反才过，说明板子看到的高低电平和总线上的正好相反：一直这样就是接收极性接反了，偶尔几条且有噪声多半是乱码凑巧通过。表里这种报文的「板子收到」格带「反相后才过」",
+   "en": "For every run of bytes the board first checks it as received, then with every byte inverted (0 and 1 swapped). Passing as received is normal; passing only inverted means the board sees the levels the other way round: always so, the receive polarity is wired the wrong way; a few now and then with noise, most likely junk passing by chance. Such telegrams carry \"passed only inverted\" in the board's Received cell",
+   "en_of": "9f0fb2e2",
+   "de": "Jede Bytefolge wird zuerst wie empfangen geprüft, dann mit invertierten Bytes. Wie empfangen ist normal; nur invertiert heißt, die Platine sieht die Pegel umgekehrt: immer so, Polarität falsch; vereinzelt mit Störung, meist zufälliger Müll. Solche Telegramme tragen in der Zelle „Empfangen“ der Platine „erst invertiert gültig“",
+   "de_of": "9f0fb2e2"
   },
   "field.inverted": {
    "zh": "⚠ 板子收到的要取反才通过（接收极性反了）",

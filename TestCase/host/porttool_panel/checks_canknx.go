@@ -204,12 +204,12 @@ func indexOfStr(v []string, want string) int {
 	return -1
 }
 
-// checkKnxWindow: the KNX analyser window (decisions 151 #8, 220;
+// checkKnxWindow: the KNX analyser window (decisions 151 #8, 220, 260;
 // PORTTOOL-FLOW.md C.3.6 "KNX 分析"). On the simulated board this PC's side
 // stays off and says why, the board's half works: a telegram the board sends
-// shows under 我发的 with its read-back, and under 完整报文 as its own; a DPT 9
-// value reads as degrees. Runs after checkKnxPortVerdict, so the record-only
-// outcome cannot touch that check.
+// is one row under 板子发的, its read-back and the ACK after it in its cells,
+// the PC's cells saying no interface; a DPT 9 value reads as degrees. Runs
+// after checkKnxPortVerdict, so the record-only outcome cannot touch that check.
 func checkKnxWindow(p *Page, com string) {
 	Section("KNX: the analyser window")
 	check(p.L(`#connrows [data-conn="knxusb"]`).Count() == 1, "the connection block has a KNX USB interface row")
@@ -249,7 +249,10 @@ func checkKnxWindow(p *Page, com string) {
 		"② one sentence says who writes what where", say)
 	check(p.L(`#knxwin [data-kwraw]`).Text() == "BC 11 FA 0A 03 E1 00 85 C5", "and the octets it puts on the bus", p.L(`#knxwin [data-kwraw]`).Text())
 	w.L(`button[data-kwsend="board"]`).Click()
-	// One telegram, one row (decision 230): who sent it, what the board and the PC made of it.
+	// One telegram, one row (decisions 230, 260): what the board and the PC made of it, in four cells.
+	check(p.Eval(`[...document.querySelectorAll('#knxwin button[data-kwview]')].map(b => b.dataset.kwview).join(",")`).S() == "all,problem,board_tx,pc_tx,bus,bad",
+		"the filters: 全部, 有问题的, 板子发的, 上位机发的, 总线上其他设备, 坏帧",
+		p.Eval(`[...document.querySelectorAll('#knxwin button[data-kwview]')].map(b => b.dataset.kwview).join(",")`).S())
 	w.L(`button[data-kwview="board_tx"]`).Click()
 	row := `#knxwin tr[data-kwrow="msg"][data-from="board"]`
 	if try(func() { p.WaitSel(row, 10000) }) == nil {
@@ -257,13 +260,21 @@ func checkKnxWindow(p *Page, com string) {
 	} else {
 		check(false, "③ 板子发的 lists the board's telegram", cut(p.L("#kwtable").Text(), 300))
 	}
+	cell := func(c string) string { return p.L(row + ` [data-kwcell="` + c + `"]`).First().Text() }
 	_ = try(func() {
-		p.WaitFunc(`() => (document.querySelector('#knxwin tr[data-kwrow="msg"][data-from="board"] [data-kwside="board"]') || {}).textContent === T("knxwin.s.sent_heard")`, nil, 5000)
+		p.WaitFunc(`() => [...document.querySelectorAll('#knxwin tr[data-kwrow="msg"][data-from="board"] [data-kwcell="b_tx"]')].some(c => c.textContent.includes("ACK"))`, nil, 5000)
 	})
-	check(p.L(row+` [data-kwside="board"]`).First().Text() == p.Eval(`T("knxwin.s.sent_heard")`).S(),
-		"its board column: sent, read back", p.L(row).First().Text())
-	check(p.L(row+` [data-kwside="pc"]`).First().Text() == p.Eval(`T("knxwin.s.noconn")`).S(),
-		"its PC column: no interface on the simulated board", p.L(row).First().Text())
+	check(strings.HasPrefix(cell("b_rx"), p.Eval(`T("knxwin.c.self")`).S()) && strings.HasSuffix(cell("b_rx"), " ms"),
+		"板子 收到: read back its own, with the time after it on the same line", cell("b_rx"))
+	check(strings.HasPrefix(cell("b_tx"), p.Eval(`T("knxwin.c.sent")`).S()) && strings.Contains(cell("b_tx"), "ACK"),
+		"板子 发出: sent, the ACK that followed it as a tag", cell("b_tx"))
+	check(strings.Contains(cell("p_rx"), p.Eval(`T("knxwin.c.noconn")`).S()) && cell("p_tx") == "—",
+		"上位机 收到: no interface on the simulated board; 发出: does not apply", cell("p_rx")+" | "+cell("p_tx"))
+	check(p.L(row+` [data-kwsay]`).First().Text() == p.Eval(`T("knxwin.vd.nopc")`).S(), "结论: one sentence from the cells",
+		p.L(row+` [data-kwsay]`).First().Text())
+	check(p.Eval(`[...document.querySelectorAll('#knxwin .kwtbl thead tr')].map(r => r.children.length).join(",")`).S() == "8,4" &&
+		p.Eval(`[...document.querySelectorAll('#knxwin .kwtbl thead th.grp')].map(t => t.textContent).join("|")`).S() == p.Eval(`T("knxwin.col.g_board") + "|" + T("knxwin.col.g_pc")`).S(),
+		"two header rows: 板子 and 上位机（KNX 接口）, each over 收到 / 发出", p.Eval(`document.querySelector('#knxwin .kwtbl thead').textContent`).S())
 	tm := p.L(row + " td").First().Text()
 	check(p.Eval(`s => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}$/.test(s)`, tm).B(), "the time is a date and time of day", tm)
 	check(p.L(`#knxwin button[data-kwview="mine"]`).Count() == 0 && p.L(`#knxwin button[data-kwview="pc_tx"]`).Count() == 1,
@@ -286,11 +297,11 @@ func checkKnxWindow(p *Page, com string) {
 	n := p.Eval(`document.querySelectorAll('#knxwin tr[data-kwrow="msg"]').length`).N()
 	check(n == 1, "the group address filter keeps only 7/5/x", show([]string{p.L("#kwtable").Text()}))
 	w.L(`input[data-kwfilter="fdst"]`).Fill("")
-	// No 两边都收到 / 确认 filters; an acknowledge is in the note of the telegram it answers.
-	check(p.L(`#knxwin button[data-kwview="both"]`).Count() == 0 && p.L(`#knxwin button[data-kwview="ack"]`).Count() == 0,
-		"no 两边都收到 and no 确认 filter")
-	note := p.Eval(`[...document.querySelectorAll('#knxwin tr[data-kwrow="msg"][data-from="board"]')].map(r => r.lastElementChild.textContent).join(" | ")`).S()
-	check(strings.Contains(note, "确认 ACK"), "the board's telegram notes the acknowledge that followed it", note)
+	// Every row one line high (decision 260).
+	hs := p.Eval(`[...document.querySelectorAll('#knxwin tr[data-kwrow]')].map(r => Math.round(r.getBoundingClientRect().height)).join(",")`).S()
+	check(p.Eval(`() => { const h = [...document.querySelectorAll('#knxwin tr[data-kwrow]')].map(r => r.getBoundingClientRect().height);
+		const line = parseFloat(getComputedStyle(document.querySelector('#knxwin .kwtbl td')).lineHeight) || 20;
+		return h.length > 1 && h.every(x => Math.abs(x - h[0]) < 1.5 && x < line * 2); }`).B(), "every row is one line high", hs)
 	check(strings.TrimSpace(p.L(`#knxwin label:has(input[data-kwmerge])`).Text()) == "合并一行", "the merge box reads 合并一行",
 		p.L(`#knxwin label:has(input[data-kwmerge])`).Text())
 	check(p.Eval(`(() => { const a = document.querySelector('#knxwin [data-kwview="all"]').closest('.kwbar'), b = document.getElementById('kwpause').closest('.kwbar');
@@ -401,54 +412,119 @@ func checkKnxExt(p *Page) {
 		"without a KNX interface (the simulated board) the exchange does not run and says why", cut(st.String(), 300))
 }
 
-// checkKnxLineSay feeds the table's folding and its same-line sentence rows a
-// real bench gives and the simulated board cannot (it has no PC side): an
-// interface on another line, one on the same line, a board missing telegrams
-// (decision 230).
+// checkKnxLineSay feeds the table entries a real bench gives and the simulated
+// board cannot (it has no PC side), as the server pairs them (decision 260):
+// an interface on another line, one on the same line, a board missing
+// telegrams (decision 230); and rows of every kind, drawn as they come.
 func checkKnxLineSay(p *Page) {
-	say := func(rows string) J {
-		return p.Eval(`(rows) => { const v = { pc: { open: true }, rows }; const m = knxMsgs(rows);
-			const l = knxLineSay(m, v, 100000); return { n: m.length, both: m.filter(x => x.board && x.pc).length, cls: l ? l.cls : "", w: l ? l.w : "" }; }`, json.RawMessage(rows))
+	say := func(ents string) J {
+		return p.Eval(`(ents) => { const v = { pc: { open: true }, entries: ents }; const l = knxLineSay(ents, v);
+			return { n: ents.length, cls: l ? l.cls : "", w: l ? l.w : "" }; }`, json.RawMessage(ents))
+	}
+	ent := func(ms int, src, dst, bRx, pRx, sayKey string) string {
+		return fmt.Sprintf(`{"id":%d,"ms":%d,"from":"bus","src":"%s","dst":"%s","apci":"write","value":"1","b_rx":"%s","p_rx":"%s","say":"%s"}`,
+			ms, ms, src, dst, bRx, pRx, sayKey)
 	}
 	var pcOther, sameLine, missing []string
 	for i := 0; i < 6; i++ {
-		pcOther = append(pcOther, fmt.Sprintf(`{"ms":%d,"side":"pc","dir":"rx","src":"1.1.%d","dst":"2/0/%d","apci":"write","value":"1"}`, i*1000, 20+i, i))
-		pcOther = append(pcOther, fmt.Sprintf(`{"ms":%d,"side":"board","dir":"rx","src":"9.0.12","dst":"7/5/4","apci":"write","value":"0C A1","long":true}`, i*1000+300))
-		sameLine = append(sameLine, fmt.Sprintf(`{"ms":%d,"side":"board","dir":"rx","src":"9.0.12","dst":"7/5/4","apci":"write","value":"%d"}`, i*1000, i),
-			fmt.Sprintf(`{"ms":%d,"side":"pc","dir":"rx","src":"9.0.12","dst":"7/5/4","apci":"write","value":"%d"}`, i*1000+40, i))
-		missing = append(missing, fmt.Sprintf(`{"ms":%d,"side":"pc","dir":"rx","src":"9.0.12","dst":"7/5/4","apci":"write","value":"%d"}`, i*1000, i))
+		pcOther = append(pcOther, ent(i*1000, fmt.Sprintf("1.1.%d", 20+i), fmt.Sprintf("2/0/%d", i), "miss", "got", "bus_pconly"),
+			ent(i*1000+300, "9.0.12", "7/5/4", "got", "miss", "bus_boardonly"))
+		sameLine = append(sameLine, ent(i*1000, "9.0.12", "7/5/4", "got", "got", "bus_both"))
 		if i < 2 {
-			missing = append(missing, fmt.Sprintf(`{"ms":%d,"side":"board","dir":"rx","src":"9.0.12","dst":"7/5/4","apci":"write","value":"%d"}`, i*1000+40, i))
+			missing = append(missing, ent(i*1000, "9.0.12", "7/5/4", "got", "got", "bus_both"))
+		} else {
+			missing = append(missing, ent(i*1000, "9.0.12", "7/5/4", "miss", "got", "bus_pconly"))
 		}
 	}
 	o := say("[" + strings.Join(pcOther, ",") + "]")
-	check(o.K("both").N() == 0 && o.K("cls").S() == "bad" && strings.Contains(o.K("w").S(), "1.1.x") && strings.Contains(o.K("w").S(), "9.0.x"),
-		"an interface on another line: none heard by both, the sentence says not the same line and names 1.1.x and 9.0.x", o.String())
+	check(o.K("cls").S() == "bad" && strings.Contains(o.K("w").S(), "1.1.x") && strings.Contains(o.K("w").S(), "9.0.x"),
+		"an interface on another line: none received by both, the sentence says not the same line and names 1.1.x and 9.0.x", o.String())
 	o = say("[" + strings.Join(sameLine, ",") + "]")
-	check(o.K("n").N() == 6 && o.K("both").N() == 6 && o.K("cls").S() == "ok",
-		"the same line: each telegram heard by both is one row, the sentence says the same line", o.String())
+	check(o.K("cls").S() == "ok", "the same line: the sentence says so", o.String())
 	o = say("[" + strings.Join(missing, ",") + "]")
 	check(o.K("cls").S() == "warn" && strings.Contains(o.K("w").S(), "4"), "the board missing some: it says how many", o.String())
-	// Decision 233: the sentence is a "?" right of 坏帧, red on a problem, green when fine.
-	dom := func(rows string) J {
-		return p.Eval(`(rows) => { const st = { running: true, live: { kind: "knx", knx: { began: Date.now() - 100000, rows, bads: [], acks: [], pc: { open: true } } } };
+	// Decision 233: the sentence is a "?" right of the chips, red on a problem, green when fine.
+	dom := func(ents string) J {
+		return p.Eval(`(ents) => { const st = { running: true, live: { kind: "knx", knx: { began: Date.now() - 100000, entries: ents, pc: { open: true } } } };
 			knxWin.st = st; knxWin.v = null; knxWin.shown = true; knxWin.view = "all"; knxWinDraw(true);
 			const q = document.querySelector('#knxwin .kwlineq'); const prev = q && q.previousElementSibling;
-			const r = { cls: q ? q.className : "", afterBad: !!(prev && prev.dataset.kwview === "bad"), tip: q ? q.textContent : "" };
-			knxWin.shown = false; knxWinDraw(true); return r; }`, json.RawMessage(rows))
+			const r = { cls: q ? q.className : "", afterChip: !!(prev && prev.dataset.kwview === "bad"), tip: q ? q.textContent : "" };
+			knxWin.shown = false; knxWinDraw(true); return r; }`, json.RawMessage(ents))
 	}
 	d := dom("[" + strings.Join(pcOther, ",") + "]")
-	check(strings.Contains(d.K("cls").S(), "bad") && d.K("afterBad").B() && strings.Contains(d.K("tip").S(), "1.1.x"),
+	check(strings.Contains(d.K("cls").S(), "bad") && d.K("afterChip").B() && strings.Contains(d.K("tip").S(), "1.1.x"),
 		"another line: a red ? right of 坏帧 holds the sentence", d.String())
 	d = dom("[" + strings.Join(sameLine, ",") + "]")
 	check(strings.Contains(d.K("cls").S(), "ok"), "the same line: the ? is green", d.String())
+
+	// Rows of every kind (the preview the user approved, decision 260): the
+	// cells and the conclusion as the server gave them, one line each.
+	kinds := `[
+		{"id":1,"ms":1000,"from":"board","src":"15.15.250","dst":"1/1/1","apci":"write","value":"1","b_rx":"self","b_dt":0,"b_tx":"sent","p_rx":"got","p_dt":23,"ack":"ack","say":"board_ok"},
+		{"id":2,"ms":2000,"from":"board","src":"15.15.250","dst":"1/1/1","apci":"write","value":"1","b_rx":"self","b_tx":"sent","p_rx":"miss","ack":"none","reps":2,"say":"board_pcmiss"},
+		{"id":3,"ms":2100,"from":"bad","raw":"BC.FF.FA.09.01.E1.00.81.2E.CC","b_rx":"bad","p_rx":"nofwd","n":10,"why":"crc","say":"bad_crc"},
+		{"id":4,"ms":3000,"from":"board","src":"15.15.250","dst":"1/1/3","apci":"write","value":"0","b_rx":"noself","b_tx":"sent","p_rx":"miss","say":"board_nobus"},
+		{"id":5,"ms":4000,"from":"pc","src":"1.1.255","dst":"1/1/2","apci":"write","value":"0C A1","long":true,"b_rx":"got","b_dt":18,"p_tx":"sent","con":"fail","say":"pc_ok"},
+		{"id":6,"ms":5000,"from":"pc","dst":"1/1/2","apci":"write","value":"1","p_tx":"unsent","say":"pc_unsent"},
+		{"id":7,"ms":6000,"from":"bus","src":"1.1.12","dst":"3/2/7","apci":"write","value":"1","b_rx":"miss","p_rx":"got","say":"bus_pconly"},
+		{"id":8,"ms":7000,"from":"bus","src":"1.1.12","dst":"3/2/7","apci":"write","value":"1","b_rx":"wait","p_rx":"got","say":"wait"}]`
+	rows := p.Eval(`(ents) => { const st = { running: true, live: { kind: "knx", knx: { began: Date.now() - 100000, entries: ents, pc: { open: true }, bad_total: 1 } } };
+		knxWin.st = st; knxWin.v = null; knxWin.shown = true; knxWin.view = "all"; knxWin.merge = false; knxWinDraw(true);
+		const cell = (tr, c) => { const td = tr.querySelector('[data-kwcell="' + c + '"]'); return td.className.replace(/\bl\b/, "").trim() + ":" + td.textContent; };
+		const trs = [...document.querySelectorAll('#knxwin tr[data-kwrow]')];
+		const hs = trs.map(r => r.getBoundingClientRect().height);
+		const out = { n: trs.length, oneLine: hs.every(x => Math.abs(x - hs[0]) < 1.5),
+			rows: trs.map(tr => [tr.dataset.from, cell(tr, "b_rx"), cell(tr, "b_tx"), cell(tr, "p_rx"), cell(tr, "p_tx"),
+				tr.querySelector('[data-kwsay]').dataset.kwsay + ":" + tr.querySelector('[data-kwsay]').textContent].join(" | ")),
+			problems: Number(document.querySelector('#knxwin button[data-kwview="problem"] .n').textContent),
+			conTag: !!document.querySelector('#knxwin tr[data-from="pc"] [data-kwcell="p_tx"] .kwtag.warn') };
+		knxWin.view = "problem"; knxWinDraw(true);
+		out.problemRows = document.querySelectorAll('#knxwin tr[data-kwrow]').length;
+		knxWin.view = "all"; knxWin.merge = true; knxWinDraw(true);
+		out.merged = [...document.querySelectorAll('#knxwin tr[data-kwrow="msg"]')].map(tr => [...tr.querySelectorAll('[data-kwn]')].map(c => c.textContent).join("/")).join(" ");
+		knxWin.merge = false; knxWin.shown = false; knxWinDraw(true); return out; }`, json.RawMessage(kinds))
+	got := rows.K("rows").Strings()
+	// Newest first.
+	want := []string{
+		`bus | wait:` + p.Eval(`T("knxwin.c.wait")`).S(),
+		`bus | bad:` + p.Eval(`T("knxwin.c.miss")`).S(),
+		`pc | na:—`,
+		`pc | ok:` + p.Eval(`T("knxwin.c.got")`).S() + `+18 ms`,
+		`board | bad:` + p.Eval(`T("knxwin.c.noself")`).S(),
+		`bad | bad:` + p.Eval(`T("knxwin.c.bad")`).S() + p.Eval(`T("knxwin.c.bad_d", { n: 10, why: T("knxwin.bad.crc") })`).S(),
+		`board | wait:` + p.Eval(`T("knxwin.c.self")`).S(),
+		`board | wait:` + p.Eval(`T("knxwin.c.self")`).S() + `+0 ms`,
+	}
+	ok := len(got) == len(want)
+	for i := 0; ok && i < len(want); i++ {
+		ok = strings.HasPrefix(got[i], want[i]+" | ")
+	}
+	check(ok, "rows of every kind: the board's 收到 cell as the server says (read back, not read back, bad frame, waiting, missing)", show(got))
+	byFrom := func(i int) []string { return strings.Split(got[i], " | ") }
+	check(len(got) == 8 && strings.Contains(byFrom(7)[2], "ACK") && strings.Contains(byFrom(7)[3], "+23 ms") && strings.HasPrefix(byFrom(7)[5], "ok:") &&
+		strings.Contains(byFrom(6)[2], p.Eval(`T("knxwin.tag.noack")`).S()) && strings.Contains(byFrom(6)[2], p.Eval(`T("knxwin.tag.reps", { n: 2 })`).S()) &&
+		strings.HasPrefix(byFrom(6)[3], "bad:"),
+		"board's rows: ACK / 无应答 / 重发 2 次 in 发出, the PC's ✓ with its +23 ms on the same line, its ✗ where it should have received", show(got))
+	check(len(got) == 8 && strings.Contains(byFrom(5)[3], p.Eval(`T("knxwin.c.nofwd")`).S()) && byFrom(5)[2] == "na:—" && byFrom(5)[4] == "na:—" &&
+		byFrom(5)[5] == "bad:"+p.Eval(`T("knxwin.vd.bad_crc")`).S(),
+		"a bad frame: 上位机 收到 says interfaces do not pass them on, the rest —, 结论 板子收到坏帧（校验错）", show(got))
+	check(len(got) == 8 && strings.HasPrefix(byFrom(2)[4], "bad:"+p.Eval(`T("knxwin.c.unsent_pc")`).S()) && strings.HasPrefix(byFrom(2)[5], "bad:"),
+		"a send the PC's interface refused: ✗ in 上位机 发出, 结论 says it did not reach the bus", show(got))
+	// A PC send no device acknowledged (L_Data.con negative) that the board received:
+	// not a failed send (user 2026-12-16) - an amber tag in a green cell, a green conclusion.
+	check(len(got) == 8 && strings.HasPrefix(byFrom(3)[4], "ok:") && rows.K("conTag").B() && strings.HasPrefix(byFrom(3)[5], "ok:"),
+		"a PC send nobody acknowledged that the board received: sent (amber tag), the conclusion green", show(got))
+	check(rows.K("oneLine").B(), "every kind of row is one line high")
+	check(rows.K("problems").N() == 5 && rows.K("problemRows").N() == 5, "有问题的 lists the ✗ rows only", rows.String())
+	check(rows.K("merged").S() == "0/0/2/0 0/0/0/0 1/0/0/1 0/1/0/0 0/2/1/0",
+		"合并一行 counts per source and address: board received / sent, PC received / sent", rows.K("merged").S())
 	// The PC end follows the interface list (user 2026-12-16): a session that
 	// started with no interface opens one found later, once; with none usable it
 	// searches again. The page's actions are caught, nothing is sent.
 	follow := p.Eval(`() => { const acts = [], loads = [], keep = [anaWinAct, knxUsbLoad, knxUsbInfo, knxWin.st, knxWin.shown];
 		anaWinAct = (w, d, b) => { acts.push(b.op); return Promise.resolve(true); };
 		knxUsbLoad = b => { loads.push(JSON.stringify(b || {})); return Promise.resolve(); };
-		const st = { running: true, live: { kind: "knx", knx: { began: Date.now(), rows: [], bads: [], acks: [], pc: { open: false, why: "none" } } } };
+		const st = { running: true, live: { kind: "knx", knx: { began: Date.now(), entries: [], pc: { open: false, why: "none" } } } };
 		knxWin.st = st; knxWin.shown = true; knxWin.pcRun = false; knxWin.v = null;
 		knxUsbInfo = { ifaces: [], pick: "" }; knxWinDraw(true);
 		const first = acts.length;
@@ -467,7 +543,7 @@ func checkKnxLineSay(p *Page) {
 		anaWinAct = (w, d, b) => { acts.push(b.op); return Promise.resolve(true); };
 		knxUsbLoad = b => Promise.resolve();
 		knxUsbInfo = { ifaces: [{ id: "ip:10.0.0.9:3671", kind: "ip", label: "IP" }], pick: "ip:10.0.0.9:3671" };
-		knxWin.st = { running: true, live: { kind: "knx", knx: { began: Date.now(), rows: [], bads: [], acks: [], pc: { open: false, why: "open" } } } };
+		knxWin.st = { running: true, live: { kind: "knx", knx: { began: Date.now(), entries: [], pc: { open: false, why: "open" } } } };
 		knxWin.shown = true; knxWin.pcRun = false; knxWin.v = null;
 		knxWinDraw(true); knxWinDraw(true);
 		const soon = acts.length;
@@ -477,13 +553,8 @@ func checkKnxLineSay(p *Page) {
 		return r; }`)
 	check(retry.K("soon").N() == 0 && retry.K("acts").S() == "knx_reopen",
 		"the KNX window's PC end: the picked interface that would not open is tried again after 30 s, once", retry.String())
-	// A PC send no device acknowledged (L_Data.con negative) but the board
-	// heard: not "not sent" in red (user 2026-12-16).
-	noack := p.Eval(`() => { const r = { side: "pc", dir: "tx", match: "ok", con: "fail" };
-		return knxSideWord({ pc: r, ms: 0 }, "pc", { pc: { open: true } }, 0).cls + "|" + knxMineResult(r).cls; }`).S()
-	check(noack == "warn|ok", "a PC send nobody acknowledged that the board heard: amber word, green result", noack)
 	// Decision 249: telegrams that pass only inverted are said in the board's box.
-	inv := p.Eval(`() => { const st = { running: true, live: { kind: "knx", knx: { began: Date.now(), rows: [], bads: [], acks: [], good: 5,
+	inv := p.Eval(`() => { const st = { running: true, live: { kind: "knx", knx: { began: Date.now(), entries: [], good: 5,
 			board: { bus: "ok", pps: 40, crc_inv: 3 }, pc: { open: true } } } };
 		knxWin.st = st; knxWin.v = null; knxWin.shown = true; knxWinDraw(true);
 		const e = document.querySelector('#knxwin [data-kwinv]'); const t = e ? e.textContent : "";

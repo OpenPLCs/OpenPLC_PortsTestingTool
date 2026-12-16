@@ -2,9 +2,9 @@ package ptlib
 
 // The KNX analyser window (decision 151 #8, PORTTOOL-FLOW.md C.3.6 "KNX 分析",
 // B.12): the board runs knx mode=frames ga=none, this PC's KNX USB interface
-// sits on the same bus, and every telegram either side sends is matched
-// against what the other side receives. Unlike the CAN window, a missing PC
-// end leaves the board's half usable. Nothing is judged.
+// sits on the same bus, and every telegram on the bus becomes one entry of
+// what both sides made of it (knxlog.go, decision 260). Unlike the CAN
+// window, a missing PC end leaves the board's half usable. Nothing is judged.
 
 import (
 	"context"
@@ -61,30 +61,10 @@ const (
 
 const (
 	knxMatchWait = 2 * time.Second
-	knxRowsMax   = 500
-	knxBadMax    = 40  // bad frames kept to show; all are counted (decision 220)
-	knxAckMax    = 200 // acknowledge octets kept to show
+	knxRowsMax   = 500 // telegram entries kept
+	knxBadMax    = 100 // bad frame entries kept to show; all are counted (decision 220)
 	knxEveryMin  = 100 // ms; a telegram is about 20 ms on TP1 at 9600 bit/s
 )
-
-// KNXRow is one telegram one side sent or received.
-type KNXRow struct {
-	MS    int64  `json:"ms"`
-	Side  string `json:"side"` // board | pc
-	Dir   string `json:"dir"`  // tx | rx
-	Src   string `json:"src,omitempty"`
-	Dst   string `json:"dst,omitempty"`
-	APCI  string `json:"apci,omitempty"` // write | read | response | ""
-	Value string `json:"value,omitempty"`
-	Long  bool   `json:"long,omitempty"`  // Value is data octets in hex, not the 6-bit value
-	Rep   bool   `json:"rep,omitempty"`   // board rx: the sender's repeat of an unacknowledged telegram
-	Heard bool   `json:"heard,omitempty"` // board tx: the board read its own telegram back
-	Raw   string `json:"raw,omitempty"`   // board: the octets as reported
-	CRC   string `json:"crc,omitempty"`   // board rx: raw | inv | bad
-	Match string `json:"match,omitempty"` // tx: wait | ok | bad | missing | unsent; rx: ok | self
-	Got   string `json:"got,omitempty"`
-	Con   string `json:"con,omitempty"` // pc tx: ok | fail, the interface's L_Data.con
-}
 
 // KNXBoard is the board's side: the !knx frame's counters (B.12).
 type KNXBoard struct {
@@ -109,20 +89,6 @@ type KNXBoard struct {
 	Left     int    `json:"left,omitempty"`
 }
 
-// KNXBad is one run of octets the board could not make a telegram of.
-type KNXBad struct {
-	MS  int64  `json:"ms"`
-	N   int    `json:"n"`
-	Raw string `json:"raw"`
-	Why string `json:"why"` // long: 16 octets and still no telegram | crc: length right, check wrong | short: cut off
-}
-
-// KNXAck is one acknowledge octet the board heard.
-type KNXAck struct {
-	MS   int64  `json:"ms"`
-	Kind string `json:"kind"` // ack | nak | busy | bad
-}
-
 // KNXPC is this PC's side.
 type KNXPC struct {
 	Open    bool   `json:"open"`
@@ -142,18 +108,18 @@ type KNXPC struct {
 type KNXView struct {
 	Board   KNXBoard `json:"board"`
 	PC      KNXPC    `json:"pc"`
-	Matched int      `json:"matched"`
-	Missing int      `json:"missing"`
-	Bad     int      `json:"bad"`
-	Rows    []KNXRow `json:"rows"`
-	Dropped int      `json:"dropped,omitempty"`
+	Matched int      `json:"matched"` // sends the other side received
+	Missing int      `json:"missing"` // sends the other side did not receive within 2 s
+	// Entries is the table (decision 260): one per telegram on the bus and
+	// one per bad frame, oldest first; the page only draws them.
+	Entries []KNXEntry `json:"entries"`
+	Dropped int        `json:"dropped,omitempty"`
 	// Decision 220: what the board heard, by kind. Good counts every telegram
-	// that passed its check; bad frames and acknowledges keep only the last few.
-	Good     int      `json:"good"`
-	Bads     []KNXBad `json:"bads"`
-	BadTotal int      `json:"bad_total"`
-	Acks     []KNXAck `json:"acks"`
-	AckTotal int      `json:"ack_total"`
+	// that passed its check, BadTotal every bad frame (the table keeps the
+	// last knxBadMax), AckTotal every acknowledge octet.
+	Good     int `json:"good"`
+	BadTotal int `json:"bad_total"`
+	AckTotal int `json:"ack_total"`
 	// Began is when the session started (Unix ms, this PC's clock): the window
 	// shows each row's MS as a date and time (decision 230).
 	Began int64 `json:"began"`
@@ -282,7 +248,7 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 		return o, "", d
 	}
 
-	v := KNXView{Rows: []KNXRow{}, Bads: []KNXBad{}, Acks: []KNXAck{}}
+	v := KNXView{Entries: []KNXEntry{}}
 	var peer KNXPeer
 	// openPeer opens this PC's end; the board's half never waits for it.
 	openPeer := func() {
@@ -325,15 +291,13 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 
 	began := time.Now()
 	v.Began = began.UnixMilli()
-	// The board hears its own telegram on the same pair; those rows are marked, not matched.
-	match := frameMatcher{wait: knxMatchWait}
+	log := newKNXLog(began)
 	rep := map[string]*knxRepeat{}
 
 	show := func() {
 		c := v
-		c.Rows = append([]KNXRow(nil), v.Rows...)
-		c.Bads = append([]KNXBad(nil), v.Bads...)
-		c.Acks = append([]KNXAck(nil), v.Acks...)
+		c.Entries = log.entries()
+		c.Matched, c.Missing, c.Dropped = log.matched, log.missing, log.dropped
 		c.Board.Every, c.Board.Left, c.PC.Every, c.PC.Left = 0, 0, 0, 0
 		if r := rep[CANBoard]; r != nil {
 			c.Board.Every, c.Board.Left = int(r.every/time.Millisecond), r.left
@@ -342,73 +306,6 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 			c.PC.Every, c.PC.Left = int(r.every/time.Millisecond), r.left
 		}
 		e.change(j.item.ID, func(s *State) { s.Live = &LiveState{Kind: "knx", KNX: &c} })
-	}
-	add := func(r KNXRow) int {
-		r.MS = time.Since(began).Milliseconds()
-		v.Rows = append(v.Rows, r)
-		if over := len(v.Rows) - knxRowsMax; over > 0 {
-			v.Rows = v.Rows[over:]
-			v.Dropped += over
-			match.dropped(over)
-		}
-		return len(v.Rows) - 1
-	}
-	rowOf := func(side, dir string, t knxusb.Telegram) KNXRow {
-		return KNXRow{Side: side, Dir: dir, Src: knxusb.IAText(t.Src), Dst: t.DstText(), APCI: t.APCI(), Value: t.Value(),
-			Long: len(t.TPDU) > 2}
-	}
-	sent := func(side string, t knxusb.Telegram, r KNXRow, ok bool) {
-		r.Match = "wait"
-		if !ok {
-			r.Match = "unsent"
-		}
-		if ok && peer == nil {
-			r.Match = "" // nobody on the other side to wait for
-		}
-		i := add(r)
-		dst, tp := knxKey(t)
-		if side == CANBoard && ok {
-			match.sentOwn(i, dst, tp, t.Src)
-		}
-		if r.Match != "wait" {
-			return
-		}
-		if o, ok := match.sent(i, side, dst, tp); ok {
-			v.Rows[i].Match, v.Rows[o].Match = "ok", "ok"
-			v.Matched++
-		}
-	}
-	received := func(side string, t knxusb.Telegram, r KNXRow) {
-		dst, tp := knxKey(t)
-		if side == CANBoard && match.heardOwn(dst, tp, t.Src) {
-			r.Match = "self"
-			// The latest of the board's own sends this answers.
-			for k := len(v.Rows) - 1; k >= 0; k-- {
-				x := &v.Rows[k]
-				if x.Side == CANBoard && x.Dir == "tx" && !x.Heard && x.Dst == r.Dst && x.Value == r.Value {
-					x.Heard = true
-					break
-				}
-			}
-			add(r)
-			return
-		}
-		i := add(r)
-		if p, ok := match.received(i, side, dst, tp, r.Value); ok {
-			v.Rows[p].Match, v.Rows[i].Match = "ok", "ok"
-			v.Matched++
-		}
-	}
-	expire := func(now time.Time) {
-		for _, x := range match.expire(now) {
-			if x.got != "" {
-				v.Rows[x.row].Match, v.Rows[x.row].Got = "bad", x.got
-				v.Bad++
-			} else {
-				v.Rows[x.row].Match = "missing"
-				v.Missing++
-			}
-		}
 	}
 	sendFrom := func(side string, r *knxRepeat) error {
 		if side == CANPC {
@@ -423,9 +320,7 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 			if err == nil {
 				v.PC.Tx++
 			}
-			row := rowOf(CANPC, "tx", t)
-			row.Src = "" // the interface puts its own address in
-			sent(CANPC, t, row, err == nil)
+			log.pcTx(time.Now(), t, err == nil)
 			return err
 		}
 		val := strconv.Itoa(int(r.val))
@@ -436,16 +331,18 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 		if r.srcText != "" {
 			cmd = fmt.Sprintf("pt.set knx src=%s tx=%s:%s", r.srcText, knxusb.GAText(r.ga), val)
 		}
-		// The board reports the telegram itself as !knx.tx; the row comes from that.
+		// The board reports the telegram itself as !knx.tx; the entry comes from that.
 		return send(cmd)
 	}
 	end := func(o ptreport.Outcome) (ptreport.Outcome, string, string) {
+		// Nothing can come in any more: what is still awaited did not come, so
+		// the table left standing shows no 等待.
+		log.settle(time.Now().Add(knxMatchWait), peer != nil)
 		shut()
 		att.Outcome = o
 		att.DurationMS = time.Since(att.StartedAt).Milliseconds()
-		att.SetExtra("knx_matched", strconv.Itoa(v.Matched))
-		att.SetExtra("knx_missing", strconv.Itoa(v.Missing))
-		att.SetExtra("knx_bad", strconv.Itoa(v.Bad))
+		att.SetExtra("knx_matched", strconv.Itoa(log.matched))
+		att.SetExtra("knx_missing", strconv.Itoa(log.missing))
 		att.SetExtra("knx_crc_bad", strconv.Itoa(v.Board.CRCBad))
 		if v.PC.Name != "" {
 			att.SetExtra("knx_interface", v.PC.Name+" "+v.PC.EMI)
@@ -539,8 +436,8 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 		case LiveKNXClear:
 			pc := v.PC
 			pc.Tx, pc.Rx, pc.ConOK, pc.ConFail = 0, 0, 0, 0
-			v = KNXView{Board: v.Board, PC: pc, Rows: []KNXRow{}, Bads: []KNXBad{}, Acks: []KNXAck{}, Began: v.Began}
-			match.clear()
+			v = KNXView{Board: v.Board, PC: pc, Entries: []KNXEntry{}, Began: v.Began}
+			log.clear()
 			show()
 			m.reply <- nil
 		default:
@@ -587,37 +484,23 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 			switch f.Port {
 			case "knx.tx":
 				t, raw, ok := boardTelegram(f)
-				r := KNXRow{Side: CANBoard, Dir: "tx", Raw: raw}
-				if ok {
-					r = rowOf(CANBoard, "tx", t)
-					r.Raw = raw
-				}
-				sent(CANBoard, t, r, ok)
+				log.boardTx(time.Now(), t, raw, ok, peer != nil)
 			case "knx.rx":
-				ms := time.Since(began).Milliseconds()
 				if get(f, "n") == "1" {
-					// An acknowledge octet: crc= names its kind.
+					// An acknowledge octet: crc= names its kind. It answers
+					// the telegram the board reported just before it.
 					v.AckTotal++
-					v.Acks = append(v.Acks, KNXAck{MS: ms, Kind: get(f, "crc")})
-					if over := len(v.Acks) - knxAckMax; over > 0 {
-						v.Acks = v.Acks[over:]
-					}
+					log.ack(get(f, "crc"))
 					break
 				}
 				t, raw, rep, ok := boardTelegramRep(f)
 				if !ok || get(f, "crc") == "bad" {
-					b := boardOctets(f)
 					v.BadTotal++
-					v.Bads = append(v.Bads, KNXBad{MS: ms, N: len(b), Raw: raw, Why: knxBadWhy(b)})
-					if over := len(v.Bads) - knxBadMax; over > 0 {
-						v.Bads = v.Bads[over:]
-					}
+					log.bad(time.Now(), boardOctets(f), raw)
 					break
 				}
 				v.Good++
-				r := rowOf(CANBoard, "rx", t)
-				r.Raw, r.CRC, r.Rep = raw, get(f, "crc"), rep
-				received(CANBoard, t, r)
+				log.boardRx(time.Now(), t, raw, rep, get(f, "crc") == "inv", peer != nil)
 			case "knx.sum":
 				// mode=frames sends its frame-layer counters on their own line:
 				// together with the bit-engine statistics on !knx they overran
@@ -663,29 +546,20 @@ func (e *Engine) runKNXWin(ctx context.Context, j *job) (ptreport.Outcome, strin
 			}
 			if pe.Kind == knxusb.KindCon {
 				// The confirmation settles the oldest unconfirmed send it describes.
-				for i := range v.Rows {
-					r := &v.Rows[i]
-					if r.Side != CANPC || r.Dir != "tx" || r.Con != "" || r.Match == "unsent" ||
-						r.Dst != pe.T.DstText() || r.APCI != pe.T.APCI() || r.Value != pe.T.Value() {
-						continue
-					}
-					r.Con = "fail"
-					v.PC.ConFail++
+				if log.con(pe.T, pe.OK) {
 					if pe.OK {
-						r.Con = "ok"
 						v.PC.ConOK++
-						v.PC.ConFail--
+					} else {
+						v.PC.ConFail++
 					}
-					break
 				}
 			} else {
 				v.PC.Rx++
-				received(CANPC, pe.T, rowOf(CANPC, "rx", pe.T))
+				log.pcRx(time.Now(), pe.T, pe.Rep)
 			}
 			show()
 		case now := <-tick.C:
-			changed := match.waiting()
-			expire(now)
+			changed := log.settle(now, peer != nil)
 			for side, r := range rep {
 				if now.Before(r.next) {
 					continue

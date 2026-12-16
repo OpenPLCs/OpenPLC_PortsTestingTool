@@ -10,18 +10,11 @@ const KNXWIN_WHY = { sim: "knxwin.why.sim", unsupported: "knxwin.why.unsupported
 const KNXWIN_APCI = { write: "knxwin.apci.write", read: "knxwin.apci.read", response: "knxwin.apci.response" };
 const KNXWIN_BADWHY = { long: "knxwin.bad.long", crc: "knxwin.bad.crc", short: "knxwin.bad.short" };
 const KNXWIN_ACK = { ack: "ACK", nak: "NAK", busy: "BUSY" };
-// The table's filters (decision 230): telegrams by who sent and who heard them, then the board's bad frames and acknowledges.
-// No 两边都收到 (the normal case, counted in the sentence above the table) and
-// no 确认: an acknowledge is written in the note of the telegram it answers.
-const KNXWIN_VIEWS = { all: "knxwin.view.all", board_tx: "knxwin.view.board_tx", pc_tx: "knxwin.view.pc_tx",
-  board_only: "knxwin.view.board_only", pc_only: "knxwin.view.pc_only", noise: "knxwin.view.noise", bad: "knxwin.view.bad" };
-// An acknowledge octet belongs to the board telegram just before it, this close.
-const KNXWIN_ACK_MS = 500;
-// The "from" words, written out for the dictionary check (decision 230).
-const KNXWIN_FROM = { board: "knxwin.from.board", pc: "knxwin.from.pc", bus: "knxwin.from.bus" };
-// A sent telegram's result, by its match state and who should have heard it.
-const KNXWIN_RES = { ok: { pc: "knxwin.res.ok_pc", board: "knxwin.res.ok_board" },
-  missing: { pc: "knxwin.res.missing_pc", board: "knxwin.res.missing_board" } };
+// The table's filters (decisions 230, 260): everything, the rows whose
+// conclusion is a ✗, by who sent the telegram, the board's bad frames, and on
+// a noisy receive line the telegrams that are likely noise.
+const KNXWIN_VIEWS = { all: "knxwin.tv.all", problem: "knxwin.tv.problem", board_tx: "knxwin.view.board_tx", pc_tx: "knxwin.tv.pc_tx",
+  bus: "knxwin.tv.bus", bad: "knxwin.view.bad", noise: "knxwin.view.noise" };
 // The board's receive line counts as noisy at this many pulses a second; a
 // quiet bus with traffic every few seconds gives tens (decision 220).
 const KNXWIN_NOISY_PPS = 1000;
@@ -251,27 +244,12 @@ function KnxSend({ v, run }) {
   </div>`;
 }
 
-// ---- ③ the telegrams on the bus (decision 230) ----
+// ---- ③ the telegrams on the bus (decisions 230, 260) ----
 
-// A sent telegram's result, for the note column.
-function knxMineResult(r) {
-  let res = "", cls = "";
-  const other = r.side === "board" ? "pc" : "board";
-  switch (r.match) {
-    case "ok": res = T(KNXWIN_RES.ok[other]); cls = "ok"; break;
-    case "bad": res = T("knxwin.res.bad", { got: r.got || "-" }); cls = "bad"; break;
-    case "missing": res = T(KNXWIN_RES.missing[other]); cls = "bad"; break;
-    case "unsent": res = T("knxwin.res.unsent"); cls = "bad"; break;
-    case "wait": res = T("canwin.match.wait"); break;
-  }
-  // A negative L_Data.con from the PC's interface means no device on the bus
-  // acknowledged the telegram after its repeats - normal for a group address
-  // nobody on the bus listens to (the board never acknowledges). It is not
-  // "not sent": the board hearing it says it was on the bus (user 2026-12-16,
-  // read as 「不能通过上位机发包」 while the board got every one).
-  if (r.con === "fail" && r.match !== "ok" && cls !== "bad") { cls = "warn"; }
-  return { res, cls };
-}
+// The server pairs (ptlib/knxlog.go): one entry per telegram on the bus and
+// one per bad frame, each with four cells - the board received / sent, the PC
+// received / sent - and a one-sentence conclusion drawn from those cells. The
+// page draws them as they are and matches nothing itself.
 
 // A row's time as a date and time of day on this PC's clock (decision 230).
 function knxTime(began, ms) {
@@ -279,80 +257,62 @@ function knxTime(began, ms) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
 }
 
-// Two reports are one telegram when address, kind and value agree, the
-// sources agree (or one side does not know its source) and they are this
-// close in time.
-const KNXWIN_SAME_MS = 1500;
+const knxMs = d => d === undefined || d === null ? null : html`<span class="kwms">${T("knxwin.c.ms", { n: d })}</span>`;
+const knxTag = (text, cls, tip) => html`<span class=${"kwtag" + (cls ? " " + cls : "")} title=${tip || undefined}>${text}</span>`;
+// The acknowledge octet the board heard right after the telegram, or none.
+function knxAckTag(e) {
+  if (!e.ack) { return null; }
+  if (e.ack === "none") { return knxTag(T("knxwin.tag.noack"), "", T("knxwin.tag.noack_tip")); }
+  return knxTag(KNXWIN_ACK[e.ack] || T("knxwin.ack.bad"), e.ack === "ack" ? "" : "warn");
+}
+const knxRepTag = e => e.reps ? knxTag(T("knxwin.tag.reps", { n: e.reps }), "", T("knxwin.tag.rep_tip")) : null;
+// A cell that does not apply: a dash, maybe a short grey word why.
+const knxNA = w => ["na", html`—${w ? html`<span class="kwms">${w}</span>` : null}`];
 
-// knxMsgs folds the board's and the PC's rows into one entry per telegram on
-// the bus: who sent it and what each side made of it (decision 230). The
-// board reading back its own telegram is not a second telegram.
-function knxMsgs(rows) {
-  const out = [];
-  for (const r of rows.slice().sort((a, b) => a.ms - b.ms)) {
-    if (r.side === "board" && r.dir === "rx" && r.match === "self") { continue; }
-    const key = (r.dst || "") + "|" + (r.apci || "") + "|" + (r.value || "");
-    let m = null;
-    for (let i = out.length - 1; i >= 0 && r.ms - out[i].ms <= KNXWIN_SAME_MS; i--) {
-      const x = out[i];
-      if (x.key !== key || x[r.side] || (x.src && r.src && x.src !== r.src)) { continue; }
-      m = x; break;
+// knxCells: the four cells of an entry, each [class, content], one line each.
+function knxCells(e, noisy) {
+  if (e.from === "bad") {
+    return [["bad", html`${T("knxwin.c.bad")}<span class="kwms">${T("knxwin.c.bad_d", { n: e.n || 0, why: T(KNXWIN_BADWHY[e.why] || "knxwin.bad.short") })}</span>`],
+      knxNA(), knxNA(T("knxwin.c.nofwd")), knxNA()];
+  }
+  const rx = (s, dt, tags) => {
+    switch (s) {
+      case "got": return ["ok", html`${T("knxwin.c.got")}${knxMs(dt)}${tags}`];
+      case "self": return ["wait", html`${T("knxwin.c.self")}${knxMs(dt)}`];
+      case "noself": return ["bad", T("knxwin.c.noself")];
+      case "miss": return ["bad", T("knxwin.c.miss")];
+      case "wait": return ["wait", T("knxwin.c.wait")];
+      case "noconn": return knxNA(T("knxwin.c.noconn"));
     }
-    if (!m) {
-      m = { key, ms: r.ms, src: "", dst: r.dst, apci: r.apci, value: r.value, long: r.long, raw: "", from: "bus", board: null, pc: null, rep: false };
-      out.push(m);
-    }
-    if (!m.src && r.src) { m.src = r.src; }
-    if (!m.raw && r.raw) { m.raw = r.raw; }
-    if (r.dir === "tx") { m.from = r.side; }
-    if (r.rep) { m.rep = true; }
-    m[r.side] = r;
+    return knxNA();
+  };
+  // What the board heard after another's telegram and how it passed, beside its ✓.
+  const bTags = html`${knxAckTag(e)}${e.inv ? knxTag(T("knxwin.tag.inv"), "warn", T("knxwin.tag.inv_tip")) : null}${
+    noisy && e.from === "bus" ? knxTag(T("knxwin.tag.noise"), "warn", T("knxwin.tag.noise_tip")) : null}`;
+  const bRx = rx(e.b_rx, e.b_dt, e.from === "board" ? null : bTags);
+  let bTx = knxNA(), pTx = knxNA();
+  if (e.from === "board") {
+    bTx = e.b_tx === "sent" ? ["ok", html`${T("knxwin.c.sent")}${knxAckTag(e)}${knxRepTag(e)}`] : ["bad", T("knxwin.c.unsent")];
   }
-  return out;
+  if (e.from === "pc") {
+    // A negative L_Data.con is no device acknowledging after the repeats, not a
+    // failed send (the board never acknowledges): an amber tag, the board's cell tells.
+    const con = e.con === "ok" ? knxTag(T("knxwin.tag.con_ok"))
+      : e.con === "fail" ? knxTag(T("knxwin.tag.con_fail"), "warn", T("knxwin.tag.con_fail_tip")) : null;
+    pTx = e.p_tx === "sent" ? ["ok", html`${T("knxwin.c.sent")}${con}${knxRepTag(e)}`] : ["bad", T("knxwin.c.unsent_pc")];
+  }
+  return [bRx, bTx, rx(e.p_rx, e.p_dt, null), pTx];
 }
 
-// knxAcks puts each acknowledge the board heard on the telegram it answers:
-// the latest one the board sent or received before it, not yet answered.
-function knxAcks(msgs, acks) {
-  const mine = msgs.filter(m => m.board).sort((a, b) => a.board.ms - b.board.ms);
-  for (const a of acks) {
-    for (let i = mine.length - 1; i >= 0; i--) {
-      const m = mine[i];
-      if (m.board.ms > a.ms) { continue; }
-      if (a.ms - m.board.ms <= KNXWIN_ACK_MS && !m.ack) { m.ack = a.kind; }
-      break;
-    }
-  }
-}
-
-// The note of a telegram the board received or sent: what it was and whether
-// a receiver acknowledged it (ACK / NAK / BUSY). "No acknowledge" only where
-// the acknowledges kept still reach back that far.
-function knxBoardNote(m, v) {
-  if (!m.board) { return ""; }
-  const acks = v.acks || [];
-  const known = (v.ack_total || 0) <= acks.length || (acks.length && m.board.ms >= acks[0].ms);
-  const ack = m.ack ? T("knxwin.note.ack", { k: KNXWIN_ACK[m.ack] || T("knxwin.ack.bad") }) : known ? T("knxwin.note.noack") : "";
-  if (m.board.dir === "rx") {
-    return T(m.board.crc === "inv" ? "knxwin.note.good_inv" : "knxwin.note.good") + ack;
-  }
-  return m.ack ? T("knxwin.note.ack1", { k: KNXWIN_ACK[m.ack] || T("knxwin.ack.bad") }) : known ? T("knxwin.note.noack1") : "";
-}
-
-// What one side made of a telegram, a word and its class.
-function knxSideWord(m, side, v, now) {
-  const r = m[side];
-  if (r && r.dir === "tx") {
-    if (r.match === "unsent") { return { w: T("knxwin.s.unsent"), cls: "bad" }; }
-    if (side === "board") { return { w: T(r.heard ? "knxwin.s.sent_heard" : "knxwin.s.sent"), cls: "ok" }; }
-    if (r.con === "fail") { return { w: T("knxwin.s.sent_fail"), cls: "warn" }; }
-    return { w: T(r.con === "ok" ? "knxwin.s.sent_ok" : "knxwin.s.sent"), cls: "ok" };
-  }
-  if (r) { return { w: T("knxwin.s.got"), cls: "ok" }; }
-  if (side === "pc" && !(v.pc || {}).open) { return { w: T("knxwin.s.noconn"), cls: "" }; }
-  if (now - m.ms < 2000) { return { w: T("canwin.match.wait"), cls: "" }; }
-  return { w: T("knxwin.s.miss"), cls: m.from === "bus" ? "warn" : "bad" };
-}
+// The conclusions, each with its colour: green, red, or grey for "cannot say yet".
+const KNXWIN_SAY = {
+  board_ok: ["knxwin.vd.board_ok", "ok"], board_pcmiss: ["knxwin.vd.board_pcmiss", "bad"], board_nobus: ["knxwin.vd.board_nobus", "bad"],
+  pc_ok: ["knxwin.vd.pc_ok", "ok"], pc_unsent: ["knxwin.vd.pc_unsent", "bad"], pc_boardmiss: ["knxwin.vd.pc_boardmiss", "bad"],
+  bus_both: ["knxwin.vd.bus_both", "ok"], bus_pconly: ["knxwin.vd.bus_pconly", "bad"], bus_boardonly: ["knxwin.vd.bus_boardonly", "bad"],
+  wait: ["knxwin.vd.wait", "wait"], nopc: ["knxwin.vd.nopc", "wait"],
+  bad_crc: ["knxwin.vd.bad_crc", "bad"], bad_short: ["knxwin.vd.bad_short", "bad"], bad_long: ["knxwin.vd.bad_long", "bad"],
+};
+const knxSay = e => KNXWIN_SAY[e.say] || KNXWIN_SAY.wait;
 
 // "a.b.c" -> "a.b.x", the line a source address is on.
 const knxLine = src => src ? src.split(".").slice(0, 2).join(".") + ".x" : "";
@@ -362,15 +322,15 @@ function knxTopLine(list) {
   return [...n.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]).slice(0, 2).join(" / ");
 }
 
-// knxLineSay: is the PC's interface on the same KNX line as the board?
-// Only telegrams some other device sent count, 2 s old at least.
-function knxLineSay(msgs, v, now) {
+// knxLineSay: is the PC's interface on the same KNX line as the board? Only
+// other devices' telegrams whose 2 s are over count, read off their cells.
+function knxLineSay(ents, v) {
   if (!(v.pc || {}).open) { return null; }
-  const bus = msgs.filter(m => m.from === "bus" && now - m.ms >= 2000);
-  const both = bus.filter(m => m.board && m.pc).length;
-  const pcOnly = bus.filter(m => m.pc && !m.board), boardOnly = bus.filter(m => m.board && !m.pc);
+  const bus = ents.filter(e => e.from === "bus" && e.b_rx !== "wait" && e.p_rx !== "wait");
+  const both = bus.filter(e => e.b_rx === "got" && e.p_rx === "got").length;
+  const pcOnly = bus.filter(e => e.p_rx === "got" && e.b_rx === "miss"), boardOnly = bus.filter(e => e.b_rx === "got" && e.p_rx === "miss");
   if (pcOnly.length >= 5 && both === 0) {
-    const pcLine = knxTopLine(pcOnly), boardLine = knxTopLine(msgs.filter(m => m.from === "bus" && m.board));
+    const pcLine = knxTopLine(pcOnly), boardLine = knxTopLine(ents.filter(e => e.from === "bus" && e.b_rx === "got"));
     return { cls: "bad", w: T(boardLine ? "knxwin.line.apart" : "knxwin.line.apart1", { n: pcOnly.length, pc: pcLine || "-", board: boardLine }) };
   }
   if (pcOnly.length >= 3 && pcOnly.length * 5 > both) { return { cls: "warn", w: T("knxwin.line.board_miss", { n: pcOnly.length, both }) }; }
@@ -379,81 +339,90 @@ function knxLineSay(msgs, v, now) {
   return null;
 }
 
+// The two-row header: the board's and the PC's received / sent under their names.
+function knxHead(first, last) {
+  return html`<thead><tr>${first.map(h => html`<th rowspan="2">${T(h)}</th>`)}
+    <th class="grp l" colspan="2">${T("knxwin.col.g_board")}</th><th class="grp l" colspan="2">${T("knxwin.col.g_pc")}</th>
+    ${last ? html`<th class="l" rowspan="2">${T(last)}</th>` : null}</tr>
+    <tr><th class="l">${T("knxwin.col.rx")}</th><th>${T("knxwin.col.tx")}</th><th class="l">${T("knxwin.col.rx")}</th><th>${T("knxwin.col.tx")}</th></tr></thead>`;
+}
+
 function KnxTable({ v, noisy }) {
-  const now = Date.now() - (v.began || Date.now());
   const fs = knxWin.fsrc.trim(), fd = knxWin.fdst.trim();
-  const keep = m => (!fs || (m.src || "").startsWith(fs)) && (!fd || (m.dst || "").startsWith(fd));
-  const all = knxMsgs(v.rows || []);
-  knxAcks(all, v.acks || []);
+  const keep = e => (!fs || (e.src || "").startsWith(fs)) && (!fd || (e.dst || "").startsWith(fd));
+  const all = v.entries || [];
   // On a noisy receive line a "telegram" only the board heard, from no one the
   // PC hears, is most likely junk that passed the check by chance (random
   // sources such as 11.7.173): not listed as bus traffic, kept apart under
   // 疑似噪声 (decision 247; the user took them for another interface's data).
-  const suspect = m => noisy && !!m.board && !m.pc && m.from === "bus";
-  const msgs = all.filter(keep);
-  const bads = v.bads || [], acks = v.acks || [];
+  const suspect = e => noisy && e.from === "bus" && e.b_rx === "got" && e.p_rx !== "got";
+  const ents = all.filter(keep);
   const pick = {
-    all: m => !suspect(m), board_tx: m => m.from === "board", pc_tx: m => m.from === "pc",
-    board_only: m => !!m.board && !m.pc && !suspect(m), pc_only: m => !!m.pc && !m.board, noise: suspect,
+    all: e => !suspect(e), problem: e => !suspect(e) && knxSay(e)[1] === "bad",
+    board_tx: e => e.from === "board", pc_tx: e => e.from === "pc", bus: e => e.from === "bus" && !suspect(e),
+    bad: e => e.from === "bad", noise: suspect,
   };
   const counts = {};
-  for (const k of Object.keys(pick)) { counts[k] = msgs.filter(pick[k]).length; }
-  counts.bad = v.bad_total || 0;
+  for (const k of Object.keys(pick)) { counts[k] = ents.filter(pick[k]).length; }
+  // Every bad frame is counted; the table keeps the last ones.
+  const badKept = all.filter(e => e.from === "bad").length;
+  if (!fs && !fd) { counts.bad = Math.max(counts.bad, v.bad_total || 0); }
   const view = knxWin.view in counts ? knxWin.view : "all";
   const chips = Object.keys(KNXWIN_VIEWS).filter(k => k !== "noise" || counts.noise > 0);
-  const chip = k => html`<button class=${"kwchip" + (view === k ? " on" : "") + (k === "bad" ? " badc" : "")} data-kwview=${k}
+  const chip = k => html`<button class=${"kwchip" + (view === k ? " on" : "") + (k === "bad" || k === "problem" ? " badc" : "")} data-kwview=${k}
     onClick=${() => { knxWin.view = k; knxWinDraw(true); }}>${T(KNXWIN_VIEWS[k])}<span class="n">${counts[k]}</span></button>`;
   const tm = ms => knxTime(v.began, ms);
-  const kind = m => m.dst ? T(KNXWIN_APCI[m.apci] || "knxwin.apci.other") : "-";
-  let head = [], body = [], note = "";
-  if (view === "bad") {
-    head = ["knxwin.col.time", "knxwin.col.n", "knxwin.col.raw", "knxwin.col.why"];
-    body = bads.slice().reverse().map(r => html`<tr class="badr" data-kwrow="bad">
-      <td class="mono">${tm(r.ms)}</td><td>${r.n}</td><td class="mono">${r.raw.replaceAll(".", " ")}</td><td>${T(KNXWIN_BADWHY[r.why] || "knxwin.bad.short")}</td></tr>`);
-    if (counts.bad > bads.length) { note = T("knxwin.bad.more", { shown: bads.length, n: counts.bad - bads.length }); }
-  } else {
-    const list = msgs.filter(pick[view]);
-    if (knxWin.merge) {
-      const g = new Map();
-      for (const m of list) {
-        const k = m.src + ">" + m.dst, o = g.get(k);
-        const rb = m.board && m.board.dir === "rx" ? 1 : 0, rp = m.pc && m.pc.dir === "rx" ? 1 : 0;   // received, not sent
-        if (o) { o.n++; o.nb += rb; o.np += rp; o.reps += m.rep ? 1 : 0; if (m.ms >= o.m.ms) { o.m = m; } }
-        else { g.set(k, { m, n: 1, nb: rb, np: rp, reps: m.rep ? 1 : 0 }); }
-      }
-      head = ["knxwin.col.last", "knxwin.col.src", "knxwin.col.dst", "knxwin.col.type", "knxwin.col.value_last", "knxwin.col.from",
-        "knxwin.col.count", "knxwin.col.n_board", "knxwin.col.n_pc"];
-      body = [...g.values()].sort((a, b) => b.m.ms - a.m.ms).map(({ m, n, nb, np, reps }) => html`<tr data-kwrow="msg" data-from=${m.from}>
-        <td class="mono">${tm(m.ms)}</td><td class="mono">${m.src || "-"}</td><td class="mono">${m.dst || "-"}</td>
-        <td>${kind(m)}</td><td title=${m.raw || undefined}>${knxValueText(m)}</td><td>${T(KNXWIN_FROM[m.from])}</td>
-        <td>${n}${reps ? html`<span class="kwtag" title=${T("knxwin.tag.rep_tip")}>${T("knxwin.tag.reps", { n: reps })}</span>` : null}</td>
-        <td data-kwn="board">${nb}</td><td data-kwn="pc">${(v.pc || {}).open || np ? np : "-"}</td></tr>`);
-    } else {
-      head = ["knxwin.col.time", "knxwin.col.src", "knxwin.col.dst", "knxwin.col.type", "knxwin.col.value", "knxwin.col.from",
-        "knxwin.col.board", "knxwin.col.pc", "knxwin.col.note"];
-      body = list.slice().reverse().map(m => {
-        const b = knxSideWord(m, "board", v, now), p = knxSideWord(m, "pc", v, now);
-        const tx = m.from === "board" ? m.board : m.from === "pc" ? m.pc : null;
-        const res = tx ? knxMineResult(tx) : { res: "", cls: "" };
-        const bn = knxBoardNote(m, v);
-        if (bn) { res.res = res.res ? res.res + T("knxwin.note.sep") + bn : bn; }
-        return html`<tr data-kwrow="msg" data-from=${m.from} data-board=${m.board ? "1" : "0"} data-pc=${m.pc ? "1" : "0"}>
-          <td class="mono">${tm(m.ms)}</td><td class="mono">${m.src || "-"}</td><td class="mono">${m.dst || "-"}</td>
-          <td>${kind(m)}</td><td title=${m.raw || undefined}>${knxValueText(m)}</td><td>${T(KNXWIN_FROM[m.from])}</td>
-          <td class=${b.cls} data-kwside="board">${b.w}</td><td class=${p.cls} data-kwside="pc">${p.w}</td>
-          <td class=${res.cls}>${res.res}${m.rep ? html`<span class="kwtag" title=${T("knxwin.tag.rep_tip")}>${T("knxwin.tag.rep")}</span>` : null}${
-            noisy && m.board && m.board.dir === "rx" ? html`<span class="kwtag warn" title=${T("knxwin.tag.noise_tip")}>${T("knxwin.tag.noise")}</span>` : null}</td></tr>`;
-      });
+  const kind = e => e.from === "bad" ? T("knxwin.view.bad") : e.dst ? T(KNXWIN_APCI[e.apci] || "knxwin.apci.other") : "-";
+  const list = ents.filter(pick[view]);
+  const merge = knxWin.merge && view !== "bad";
+  let table;
+  if (merge) {
+    // One row per source and address: how often each of the four cells said
+    // received / sent.
+    const g = new Map();
+    for (const e of list) {
+      if (e.from === "bad") { continue; }
+      const k = (e.src || "") + ">" + e.dst;
+      const o = g.get(k) || { e, n: 0, br: 0, bt: 0, pr: 0, pt: 0, reps: 0 };
+      o.n++; o.reps += e.reps || 0;
+      o.br += e.b_rx === "got" ? 1 : 0; o.bt += e.b_tx === "sent" ? 1 : 0;
+      o.pr += e.p_rx === "got" ? 1 : 0; o.pt += e.p_tx === "sent" ? 1 : 0;
+      if (e.ms >= o.e.ms) { o.e = e; }
+      g.set(k, o);
     }
+    const pcOn = (v.pc || {}).open;
+    const rows = [...g.values()].sort((a, b) => b.e.ms - a.e.ms).map(({ e, n, br, bt, pr, pt, reps }) => html`<tr data-kwrow="msg" data-from=${e.from}>
+      <td class="mono">${tm(e.ms)}</td><td class="mono">${e.src || "-"}</td><td class="mono">${e.dst || "-"}</td>
+      <td>${kind(e)}</td><td title=${e.raw || undefined}>${knxValueText(e)}</td>
+      <td>${n}${reps ? knxTag(T("knxwin.tag.reps", { n: reps }), "", T("knxwin.tag.rep_tip")) : null}</td>
+      <td class="l" data-kwn="b_rx">${br}</td><td data-kwn="b_tx">${bt}</td>
+      <td class="l" data-kwn="p_rx">${pcOn || pr ? pr : "-"}</td><td data-kwn="p_tx">${pt}</td></tr>`);
+    table = rows.length ? html`<table class="kwtbl">${knxHead(["knxwin.col.last", "knxwin.col.src", "knxwin.col.dst", "knxwin.col.type",
+      "knxwin.col.value_last", "knxwin.col.count"], "")}<tbody>${rows}</tbody></table>` : null;
+  } else {
+    const rows = list.slice().reverse().map(e => {
+      const c = knxCells(e, noisy), s = knxSay(e), bad = e.from === "bad";
+      const val = bad ? html`<td class="mono">${(e.raw || "").replaceAll(".", " ")}</td>`
+        : html`<td title=${e.raw || undefined}>${knxValueText(e)}${e.from === "bus" ? knxRepTag(e) : null}</td>`;
+      return html`<tr data-kwrow=${bad ? "bad" : "msg"} data-from=${e.from} data-say=${e.say} class=${bad ? "badr" : undefined}>
+        <td class="mono">${tm(e.ms)}</td><td class="mono">${bad ? "?" : e.src || "-"}</td><td class="mono">${bad ? "?" : e.dst || "-"}</td>
+        <td>${kind(e)}</td>${val}
+        <td class=${"l " + c[0][0]} data-kwcell="b_rx">${c[0][1]}</td><td class=${c[1][0]} data-kwcell="b_tx">${c[1][1]}</td>
+        <td class=${"l " + c[2][0]} data-kwcell="p_rx">${c[2][1]}</td><td class=${c[3][0]} data-kwcell="p_tx">${c[3][1]}</td>
+        <td class=${"l say " + s[1]} data-kwsay=${s[1]}>${T(s[0])}</td></tr>`;
+    });
+    table = rows.length ? html`<table class="kwtbl">${knxHead(["knxwin.col.time", "knxwin.col.src", "knxwin.col.dst", "knxwin.col.type",
+      "knxwin.col.value"], "knxwin.col.say")}<tbody>${rows}</tbody></table>` : null;
   }
+  const note = view === "bad" && (v.bad_total || 0) > badKept ? T("knxwin.bad.more", { shown: badKept, n: (v.bad_total || 0) - badKept }) : "";
   // A noisy receive line is the first thing to say (decision 247).
   const nNoise = all.filter(suspect).length;
   const line = noisy ? { cls: "bad", w: T("knxwin.line.noisy", { pps: (v.board || {}).pps || 0, bad: v.bad_total || 0, n: nNoise }) }
-    : knxLineSay(all.filter(m => !suspect(m)), v, now);
+    : knxLineSay(all.filter(e => !suspect(e)), v);
   const addr = (k, ph) => html`<input data-kwfilter=${k} size="9" placeholder=${T(ph)} value=${knxWin[k]}
     onInput=${e => { knxWin[k] = e.currentTarget.value; knxWinDraw(true); }}/>`;
   return [
-    // The same-line sentence is folded into a "?" right of 坏帧 (decision 233):
+    // The same-line sentence is folded into a "?" right of the chips (decision 233):
     // red when something is wrong, green when the two ends agree.
     // Its place is kept while there is nothing to say yet, so the chips do not move.
     html`<div class="kwbar">${chips.map(chip)}${line
@@ -467,9 +436,7 @@ function KnxTable({ v, noisy }) {
       <button id="kwpause" onClick=${() => { knxWin.paused = !knxWin.paused; knxWinDraw(true); }}>${T(knxWin.paused ? "canwin.resume" : "canwin.pause")}</button>
       <button id="kwclear" disabled=${!(knxWin.st && knxWin.st.running)} onClick=${() => anaWinAct(knxWin, knxWinDraw, { op: "knx_clear" })}>${T("canwin.clear")}</button>
     </div>`,
-    html`<div class="kwscroll" id="kwtable">${body.length
-      ? html`<table class="kwtbl"><tbody><tr>${head.map(h => html`<th>${h ? T(h) : ""}</th>`)}</tr>${body}</tbody></table>`
-      : html`<div class="kwempty">${T("knxwin.none")}</div>`}</div>`,
+    html`<div class="kwscroll" id="kwtable">${table || html`<div class="kwempty">${T("knxwin.none")}</div>`}</div>`,
     note ? html`<div class="kwnote">${note}</div>` : null,
   ];
 }
