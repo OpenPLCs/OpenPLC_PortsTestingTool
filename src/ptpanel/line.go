@@ -69,6 +69,7 @@ type lineTile struct {
 	Step     int            `json:"step"` // 1..5 for a step, 0 during prep
 	UID      string         `json:"uid"`
 	FW       string         `json:"fw"`                // fixture firmware on the board; "" none, "blank" empty chip
+	KNXTx    string         `json:"knx_tx,omitempty"`  // the board's KNX TX variant (pt.id knx_tx=), filled in by view
 	Want     string         `json:"want"`              // the fixture version this PortTool ships; "" none found
 	Flashed  string         `json:"flashed,omitempty"` // after a successful flash: the version just flashed, for R&D step 2's one-time success notice (decision 219)
 	Passed   map[int]bool   `json:"passed"`
@@ -134,10 +135,27 @@ func (x *lineStation) set(f func(t *lineTile)) {
 
 func (x *lineStation) view() lineTile {
 	x.mu.Lock()
-	defer x.mu.Unlock()
 	t := x.tile
+	x.mu.Unlock()
 	t.LED = t.State == lnFail || t.State == lnDone
+	t.KNXTx = x.knxTx(t)
 	return t
+}
+
+// knxTx is the KNX TX variant of the board the tile shows: what the station's
+// panel last read from pt.id, while it is connected to that same board (UID)
+// on that same fixture version. Taken from the panel, not kept in the tile,
+// so it can never outlive the board it was read from.
+func (x *lineStation) knxTx(t lineTile) string {
+	if x.srv == nil || t.UID == "" || t.FW == "" {
+		return ""
+	}
+	x.srv.mu.Lock()
+	defer x.srv.mu.Unlock()
+	if x.srv.board == nil || !strings.EqualFold(x.srv.uid, t.UID) || x.srv.caps.Version != t.FW {
+		return ""
+	}
+	return x.srv.knxTx
 }
 
 func (x *lineStation) enter(state string, why msg) {

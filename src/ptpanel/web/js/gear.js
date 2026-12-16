@@ -156,14 +156,30 @@ function verCmp(a, b) {
   }
   return 0;
 }
+// The board's fixture is a build for another KNX TX circuit (pt.id knx_tx=,
+// ptproto.ID.KNXTx). It has the same version number as the normal build this
+// package ships, so it is said right after the version wherever that shows
+// (PORTTOOL-FLOW C.3.6 「顶栏」); never a reason to offer a flash.
+function knxTxWord(v) {
+  return !v ? "" : v === "idle_high" ? T("fw.knx_tx.idle_high") : T("fw.knx_tx.other", { v });
+}
+function knxTxHint(v) {
+  return !v ? "" : v === "idle_high" ? T("fw.knx_tx.idle_high_d") : T("fw.knx_tx.other_d", { v });
+}
+// KnxTxTag: the word and its "?", for beside a version on screen.
+function KnxTxTag({ v }) {
+  if (!v) { return null; }
+  return html`<span class="knxtx" data-knxtx=${v}>${" " + knxTxWord(v)}</span>${Help(knxTxHint(v))}`;
+}
 // What a tile says is on its board: the fixture version, older or newer than the
-// one this package ships, none, an empty chip.
+// one this package ships, none, an empty chip; the KNX TX variant after it.
 function fwText(t) {
   if (t.fw === "blank") { return T("line.fw.blank"); }
   if (t.fw === "unknown") { return T("line.fw.unknown"); }
   if (!t.fw) { return T("line.fw.none"); }
-  if (t.want && t.fw !== t.want) { return T(verCmp(t.fw, t.want) > 0 ? "line.fw.newer" : "line.fw.old", { v: t.fw }); }
-  return t.fw;
+  const knx = t.knx_tx ? " " + knxTxWord(t.knx_tx) : "";
+  if (t.want && t.fw !== t.want) { return T(verCmp(t.fw, t.want) > 0 ? "line.fw.newer" : "line.fw.old", { v: t.fw }) + knx; }
+  return t.fw + knx;
 }
 // boardNewer: the board runs a fixture newer than the one this package ships.
 const boardNewer = t => !!(t.want && t.fw && t.fw !== "blank" && verCmp(t.fw, t.want) > 0);

@@ -3,14 +3,23 @@ package ptproto
 import "strings"
 
 // ID is what the fixture firmware answers to pt.id: the chip's unique ID
-// (three words, %08X each) and the fixture version.
+// (three words, %08X each), the fixture version, and which KNX TX circuit the
+// image was built for.
 type ID struct {
 	UID     string
 	Version string
+	// KNXTx is the image's KNX TX variant: "" for the released circuit (the
+	// reply says nothing), KNXTxIdleHigh for a build with KNX_TX_IDLE_HIGH=1
+	// (the modified circuit with one more inverter after U12, PB14 idles high).
+	// The version number is the same for both builds.
+	KNXTx string
 }
 
+// KNXTxIdleHigh is the pt.id knx_tx= value of a KNX_TX_IDLE_HIGH=1 build.
+const KNXTxIdleHigh = "idle_high"
+
 // ParseID reads a pt.id reply line, "OK uid=<24 hex digits> porttool=<version>
-// rx_errors=.. rx_dropped=..". It is the one reader of that reply: the panel's
+// rx_errors=.. rx_dropped=.. [knx_tx=idle_high]". It is the one reader of that reply: the panel's
 // pt.id look on the control port, re-identifying a connected board, the plan
 // report, the board tests. Bytes before "OK " on the same line are skipped -
 // residue on the board's line when a look opens the port mid-stream. The UID
@@ -28,7 +37,8 @@ func ParseID(line string) (id ID, ok bool) {
 	if !hasVer || ver == "" || !ValidUID(uid) {
 		return ID{}, false
 	}
-	return ID{UID: strings.ToUpper(uid), Version: ver}, true
+	knx, _ := Get(f, "knx_tx")
+	return ID{UID: strings.ToUpper(uid), Version: ver, KNXTx: knx}, true
 }
 
 // ValidUID says whether s is a chip UID as pt.id prints it: 24 hex digits.

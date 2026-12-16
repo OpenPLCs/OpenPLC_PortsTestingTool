@@ -672,6 +672,8 @@ table.rltab .unit{color:var(--ink3);font-size:12px;margin-left:3px}
 header .fwhead{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12.5px}
 header .fwhead .bad{color:var(--err);font-weight:600}
 header .fwhead .warn{color:var(--warn);font-weight:600}
+/* The KNX TX test build beside the board version (gear.js KnxTxTag). */
+.knxtx{color:var(--warn);font-weight:600}
 header .fwhead.ok{color:var(--ok);font-weight:600}
 /* The CAN window's record as the KNX one (decision 245). */
 #canwin .cwhead .cwerr{font-size:13px;padding:0}

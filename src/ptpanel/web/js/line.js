@@ -358,7 +358,7 @@ function Board({ n }) {
   return [
     html`<div class="row">
       <button onClick=${() => go("wall")}>${T("line.board.back")}</button>
-      <h2>${T("line.board.title", { n, uid: t.uid || T("line.uid_unknown") })}</h2><span class="kv">${fwText(t)}</span><span class="sp"></span>
+      <h2>${T("line.board.title", { n, uid: t.uid || T("line.uid_unknown") })}</h2><span class="kv">${fwText(t)}</span>${Help(knxTxHint(t.knx_tx))}<span class="sp"></span>
       <span class="kv">${T("line.board.tpl", { tpl: tplName(t.tpl), v: (t.tpl || {}).ver || "" })}</span>
       <span class=${"led" + (t.led ? " on" : "")} title=${T("line.led_tip")}></span>
       ${t.state !== "done" ? html`<button class=${t.paused ? "primary" : undefined} onClick=${() => act(n, t.paused ? "resume" : "pause")}>${T(t.paused ? "line.btn.resume" : "line.btn.pause")}</button>` : null}

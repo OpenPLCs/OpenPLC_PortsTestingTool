@@ -124,8 +124,8 @@ func (s *Server) askUID() (uid string, sim bool, err error) {
 	if b == nil {
 		return "", false, msgError{m("go.uid.no_board")}
 	}
-	uid, err = uidOf(b)
-	return uid, err == nil && simboard.IsSim(name), err
+	id, err := idFrom(b)
+	return id.UID, err == nil && simboard.IsSim(name), err
 }
 
 // handleUID is the connected board's UID, asked once per connection: the R&D
@@ -138,14 +138,15 @@ func (s *Server) handleUID(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"uid": uid})
 		return
 	}
-	uid, _, err := s.askUID()
+	id, err := idFrom(b)
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"uid": "", "error": msgOf(err)})
 		return
 	}
+	uid = id.UID
 	s.mu.Lock()
 	if s.board == b {
-		s.uid = uid
+		s.uid, s.knxTx = uid, id.KNXTx
 	}
 	s.mu.Unlock()
 	s.Ports.ForBoard(uid)
@@ -154,14 +155,20 @@ func (s *Server) handleUID(w http.ResponseWriter, r *http.Request) {
 
 // uidOf asks one connected board for its UID (pt.id).
 func uidOf(b *ptboard.Board) (string, error) {
+	id, err := idFrom(b)
+	return id.UID, err
+}
+
+// idFrom asks one connected board pt.id: UID, version, KNX TX variant.
+func idFrom(b *ptboard.Board) (ptproto.ID, error) {
 	lines, err := b.Send("pt.id", ptboard.ExpectFor("pt.id"), ptboard.TimeoutFor("pt.id"))
 	if err != nil {
-		return "", msgError{m("go.uid.no_answer", "detail", err)}
+		return ptproto.ID{}, msgError{m("go.uid.no_answer", "detail", err)}
 	}
 	if id, ok := ptproto.FindID(lines); ok {
-		return id.UID, nil
+		return id, nil
 	}
-	return "", msgError{m("go.uid.missing")}
+	return ptproto.ID{}, msgError{m("go.uid.missing")}
 }
 
 // findCDC names this station's board's USB CDC port: by the UID when the panel

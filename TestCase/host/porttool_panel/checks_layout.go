@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -137,6 +138,7 @@ func runChecks(p *Page, com string) {
 	status := p.L("#status").Text()
 	check(strings.Contains(strings.ToLower(status), "porttool") || regexp.MustCompile(`\d+\.\d+\.\d+`).MatchString(status),
 		"the header shows the firmware version the board reported", status)
+	checkKNXTxTag(p)
 
 	for _, g := range checkGroups(com) {
 		if onlyWants(g.name) {
@@ -867,4 +869,45 @@ func checkGroups(com string) []checkGroup {
 		{"dio", "the R&D DI / DO sessions, leave and come back", func(p *Page) { checkLiveCards(p, com) }},
 		{"match", "adapter matching", func(p *Page) { checkAdapterMatch(p, com) }},
 	}
+}
+
+// checkKNXTxTag: a fixture built with KNX_TX_IDLE_HIGH=1 has the normal build's
+// version number, so the panel says the variant right after the board version
+// (pt.id knx_tx=, PORTTOOL-FLOW C.3.6 「顶栏」). The simulated board is built
+// from the normal sources and never reports it, so the page is rendered once
+// with the state as the server serves it for such a board (the server side is
+// ptpanel's TestKNXTxVariantInState), then put back.
+func checkKNXTxTag(p *Page) {
+	if p.Eval(`() => !!state.knxTx`).B() {
+		// A real board running the test build: the header must already say so.
+		check(p.L("#status [data-knxtx]").Count() == 1, "the board runs the KNX TX test build: the header says so after the version", p.L("#status").Text())
+		return
+	}
+	check(p.L("#status [data-knxtx]").Count() == 0, "a normal fixture build shows no KNX TX variant in the header", p.L("#status").Text())
+	got := p.Eval(`() => {
+		const keep = state;
+		state = Object.assign({}, keep, { knxTx: "idle_high" });
+		renderHeader();
+		const s = document.querySelector("#status");
+		const tag = s.querySelector("[data-knxtx]");
+		const r = { text: s.innerText, tag: tag ? tag.innerText : "", q: !!(tag && tag.nextElementSibling && tag.nextElementSibling.classList.contains("qmark")),
+			tip: tag && tag.nextElementSibling ? tag.nextElementSibling.querySelector(".qtip").textContent : "",
+			fwhead: !!document.querySelector("header [data-fwhead]"),
+			tile: fwText({ fw: keep.firmware, want: keep.firmware, knx_tx: "idle_high" }) };
+		state = keep;
+		renderHeader();
+		return JSON.stringify(r);
+	}`).S()
+	var r struct {
+		Text, Tag, Tip, Tile string
+		Q, Fwhead            bool
+	}
+	_ = json.Unmarshal([]byte(got), &r)
+	check(regexp.MustCompile(`Bd \d+\.\d+\.\d+ TX反相测试版`).MatchString(r.Text) && r.Q,
+		"the KNX TX test build: the header reads 'Bd <version> TX反相测试版' with a '?'", got)
+	check(strings.Contains(r.Tip, "KNX_TX_IDLE_HIGH=1") && strings.Contains(r.Tip, "U12") && strings.Contains(r.Tip, "PB14"),
+		"its '?' says it is the KNX_TX_IDLE_HIGH=1 build for the modified TX circuit", r.Tip)
+	check(!r.Fwhead, "the variant alone does not offer to flash the package's fixture", got)
+	check(strings.HasSuffix(r.Tile, " TX反相测试版"), "the big screen's tile says the variant after the version", r.Tile)
+	check(p.L("#status [data-knxtx]").Count() == 0, "the header is back to the board's own state afterwards", p.L("#status").Text())
 }
