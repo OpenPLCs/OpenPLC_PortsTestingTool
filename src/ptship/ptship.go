@@ -21,4 +21,4 @@ package ptship
 // `go build` and tests, and the delivery build (tools/ptbuild) refuses to pack
 // unless it also equals the built fixture image's VERSION, so a third-number
 // divergence is caught before anything ships.
-const FixtureVersion = "0.19.1"
+const FixtureVersion = "0.19.2"
