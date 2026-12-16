@@ -8640,13 +8640,6 @@
    "de": "{crc} (von der Platine von der Karte zurückgelesen)",
    "de_of": "4b863a3a"
   },
-  "sdf.put.rate": {
-   "zh": "经{via}，平均 {kbps} KB/s",
-   "en": "Over {via}, {kbps} KB/s on average",
-   "en_of": "db603091",
-   "de": "Über {via}, im Mittel {kbps} KB/s",
-   "de_of": "db603091"
-  },
   "sdf.ls.title": {
    "zh": "卡上的文件",
    "en": "Files on the card",

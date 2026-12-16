@@ -8,11 +8,16 @@ package ptpanel
 //     dictionary key is used;
 //  4. no Chinese outside the dictionary in the page or the Go code feeding it,
 //     except what strings.json lists under not_translated.
+//  5. no key is written twice in strings.json: a JSON decoder (Go's and the
+//     browser's) silently keeps the last copy, so a stale duplicate further
+//     down wins over the entry being edited (sdf.put.rate, 2026-12-14).
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -382,4 +387,76 @@ func TestDictionaryIsWholeAndCurrent(t *testing.T) {
 func itoa(n int) string {
 	b, _ := json.Marshal(n)
 	return string(b)
+}
+
+// duplicateKeys lists every object key written more than once in the same
+// object of a JSON document, as "path: key". json.Unmarshal cannot see them:
+// it keeps the last copy without a word.
+func duplicateKeys(data []byte) ([]string, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	var dups []string
+	var walk func(path string) error
+	walk = func(path string) error {
+		tok, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		d, ok := tok.(json.Delim)
+		if !ok {
+			return nil
+		}
+		switch d {
+		case '{':
+			seen := map[string]bool{}
+			for dec.More() {
+				kt, err := dec.Token()
+				if err != nil {
+					return err
+				}
+				k, _ := kt.(string)
+				if seen[k] {
+					dups = append(dups, path+": "+k)
+				}
+				seen[k] = true
+				if err := walk(path + "/" + k); err != nil {
+					return err
+				}
+			}
+		case '[':
+			for i := 0; dec.More(); i++ {
+				if err := walk(fmt.Sprintf("%s[%d]", path, i)); err != nil {
+					return err
+				}
+			}
+		}
+		_, err = dec.Token() // the closing delimiter
+		return err
+	}
+	if err := walk(""); err != nil {
+		return nil, err
+	}
+	return dups, nil
+}
+
+func TestDictionaryHasNoDuplicateKeys(t *testing.T) {
+	dups, err := duplicateKeys([]byte(readText(t, "web/strings.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dups {
+		t.Errorf("strings.json writes this key twice (the browser only sees the last copy): %s", d)
+	}
+}
+
+// The check itself: a key written twice is reported, at any depth.
+func TestDuplicateKeysAreFound(t *testing.T) {
+	doc := `{"strings": {"a.b": {"zh": "x"}, "c": {"zh": "y", "zh": "z"}, "a.b": {"zh": "w"}}, "list": [{"k": 1, "k": 2}]}`
+	dups, err := duplicateKeys([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/strings/c: zh", "/strings: a.b", "/list[0]: k"}
+	if strings.Join(dups, "|") != strings.Join(want, "|") {
+		t.Errorf("duplicateKeys = %q, want %q", dups, want)
+	}
 }
