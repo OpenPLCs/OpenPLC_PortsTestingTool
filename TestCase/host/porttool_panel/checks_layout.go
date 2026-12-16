@@ -61,7 +61,14 @@ func runChecks(p *Page, com string) {
 	}
 	// Decision 216: the serial-number note is in the title's "?", so the title text ends with the glyph.
 	check(strings.HasPrefix(p.L("#lnbox h2").Text(), "研发测试接线登记"), "clicking the wiring column opens station 1's wiring registration", p.L("#lnbox h2").Text())
-	p.L(`#lnbox button[data-gear="control"]`).Click()
+	// The simulated board is picked in the ST-Link row, not among the control
+	// ports (user 2026-12-16); a real port is picked as the control port.
+	gear := "control"
+	if isSim(com) {
+		gear = "stlink"
+		check(p.L(`#lnbox button[data-gear="control"]`).Count() == 1, "before the simulated board is chosen the control port can be changed")
+	}
+	p.L(`#lnbox button[data-gear="` + gear + `"]`).Click()
 	p.WaitSel(".popmenu div", 3000)
 	opts := p.L(".popmenu div")
 	var texts []string
@@ -87,8 +94,8 @@ func runChecks(p *Page, com string) {
 		return
 	}
 	if isSim(com) {
-		// It is invented data: after every real port, only 「没登记」 below it.
-		check(pick == len(texts)-2, "the simulated board comes after every real port", show(texts))
+		// It is invented data: after every real probe, only 「没登记」 below it.
+		check(pick == len(texts)-2, "the simulated board comes after every real ST-Link", show(texts))
 	}
 	opts.Nth(pick).Click()
 	if try(func() { p.WaitSel("#afterconn.live", 20000) }) != nil {
@@ -96,6 +103,18 @@ func runChecks(p *Page, com string) {
 		return
 	}
 	check(true, "registering the control port connects by itself")
+	if isSim(com) {
+		// Everything follows the simulated board: the control port is not
+		// changed on its own, the ST-Link row and step 1 say 模拟板.
+		_ = try(func() { p.WaitFunc(`() => !document.querySelector('#lnbox button[data-gear="control"]')`, nil, 5000) })
+		check(p.L(`#lnbox button[data-gear="control"]`).Count() == 0, "with the simulated board chosen, the control port is not changed on its own")
+		check(p.Eval(`() => [...document.querySelectorAll("#lnbox tr")].some(r => r.textContent.includes(T("line.gear.stlink")) && r.textContent.includes("模拟板"))`).B(),
+			"the registration's ST-Link row says 模拟板")
+		p.Eval("() => closeModal()")
+		_ = try(func() { p.WaitSel(`#rdstep1 [data-stlinksim]`, 5000) })
+		check(p.L(`#rdstep1 [data-stlinksim]`).Count() == 1 && p.L(`#rdstep1 [data-rdoffline]`).Count() == 0,
+			"step 1 says 模拟板, not offline", p.L("#rdstep1").Text())
+	}
 	p.Eval("() => closeModal()")
 	name := com
 	if isSim(com) {

@@ -462,6 +462,7 @@ func (st *Stations) handleStlinkSelect(w http.ResponseWriter, r *http.Request) {
 	x.srv.mu.Lock()
 	x.srv.STLinkSN = sn
 	x.srv.mu.Unlock()
+	x.srv.simBoard.Store(false)
 	st.mu.Lock()
 	st.save()
 	st.mu.Unlock()

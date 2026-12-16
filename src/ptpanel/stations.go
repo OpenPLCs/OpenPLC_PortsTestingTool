@@ -79,6 +79,7 @@ func (st *Stations) open(n int, sn, control string) {
 	s.Ports = portmap.ForStation(n)
 	s.STLinkSN = sn
 	s.Station = n
+	s.simBoard.Store(isSimChoice(sn, control))
 	h := s.Handler()
 	ln := &lineStation{n: n, srv: s, st: st, h: h, control: control, act: make(chan string, 4), stop: make(chan struct{})}
 	ln.tile = lineTile{N: n, State: lnEmpty}
@@ -287,9 +288,17 @@ func (st *Stations) handleSet(w http.ResponseWriter, r *http.Request) {
 		x.line.control = strings.TrimSpace(*b.Control)
 		x.line.mu.Unlock()
 	}
+	x.line.mu.Lock()
+	ctl := x.line.control
+	x.line.mu.Unlock()
+	x.srv.simBoard.Store(isSimChoice(x.srv.STLinkSN, ctl))
 	st.save()
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
+
+// isSimChoice: a station with no ST-Link and the simulated control port runs
+// on the simulated board throughout (the registration's ST-Link row offers it).
+func isSimChoice(sn, control string) bool { return sn == "" && control == "sim" }
 
 // close stops the station's line loop and drops its board.
 func (x *station) close() {

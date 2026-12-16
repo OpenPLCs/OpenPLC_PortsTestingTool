@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -127,6 +128,11 @@ type Server struct {
 	Ports    *portmap.Map
 	STLinkSN string
 	sdfMu    sync.Mutex
+	// simBoard: the station's board is the simulated one, chosen in the
+	// registration's ST-Link row (no ST-Link, control port "sim"). Nothing
+	// looks for real ST-Links or KNX interfaces by itself then (user
+	// 2026-12-16: 「选了模拟板以后，一切都按照模拟板的内容继续」).
+	simBoard atomic.Bool
 
 	// det is the cached ST-Link detection for this station (decision 218/219):
 	// detection is an EVENT, not a loop (stflow.go). Guarded by detMu.

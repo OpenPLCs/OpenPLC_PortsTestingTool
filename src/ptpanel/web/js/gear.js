@@ -230,16 +230,21 @@ function gearRows(d) {
   const ref = cn.ref || {};
   const probes = ((cn.stlink || {}).probes || []);
   const knxCur = ((d.knx || {}).ifaces || []).find(x => x.id === (d.knx || {}).pick) || null;
+  // The simulated board is chosen in the ST-Link row (user 2026-12-16: 「stlink
+  // 可以选模拟板（从 rs232 移出来）」): its control port is the simulated one and
+  // is not changed on its own; every other row follows the simulated board.
+  const sim = rec.control === "sim" && !rec.stlink;
   return [
     { blk: "line.gear.blk.dut", name: "line.gear.control", on: !!st.connected || (!!tile.state && tile.state !== "empty"),
-      val: rec.control === "sim" ? T("line.set.sim") : rec.control || "", reg: "control" },
+      val: rec.control === "sim" ? T("line.set.sim") : rec.control || "", reg: sim ? undefined : "control" },
     { blk: "line.gear.blk.dut", name: "line.gear.usb", on: usbOn, val: usbSerial, note: "line.gear.usb_note" },
     { blk: "line.gear.blk.dut", name: "line.gear.eth", on: ip.state === "ok", val: ip.addr || "", note: "line.gear.eth_note" },
     { blk: "line.gear.blk.dut", name: "line.gear.rs485", on: !!(peers.rs485 && peers.rs485.com), val: (peers.rs485 || {}).com || "", reg: "rs485" },
     { blk: "line.gear.blk.dut", name: "line.gear.can", on: !!(peers.can && peers.can.com), val: (peers.can || {}).com || "", reg: "can" },
     { blk: "line.gear.blk.ref", name: "line.gear.ref", on: !!ref.connected,
       val: ref.port || (d.refUnused ? T("conn.ref_unused") : ""), reg: "ref" },
-    { blk: "line.gear.blk.pc", name: "line.gear.stlink", on: probes.some(p => !rec.stlink || p.sn === rec.stlink), val: rec.stlink || "", reg: "stlink" },
+    { blk: "line.gear.blk.pc", name: "line.gear.stlink", on: sim || probes.some(p => !rec.stlink || p.sn === rec.stlink),
+      val: sim ? T("line.set.sim") : rec.stlink || "", reg: "stlink" },
     // The PC's KNX interface: a KNX USB one or a KNXnet/IP one on the network (decisions 221, 234).
     { blk: "line.gear.blk.pc", name: "line.gear.knx", on: !!knxCur && !knxCur.secure, reg: "knx",
       val: knxCur ? knxCur.label : (d.knx || {}).missing ? T("knxwin.iface.missing", { id: d.knx.missing.replace(/^ip:|:3671$/g, "") }) : "" },
@@ -289,6 +294,11 @@ function gearPick(n, reg, d, anchor, after) {
       for (let i = 0; i < 20 && r && r.scanning; i++) { await new Promise(t => setTimeout(t, 500)); r = await api(base + "/api/knxusb"); }
       if (typeof knxUsbLoad === "function") { knxUsbLoad(); }
     } else if (reg === "control") { r = await api("/api/stations/set", { n, control: v }); }
+    else if (reg === "stlink" && v === STLINK_SIM) {
+      // The simulated board: no ST-Link, the simulated control port; the
+      // detection and the real probes are left alone from here on.
+      r = await api("/api/stations/set", { n, sn: "", control: "sim" });
+    }
     else if (reg === "stlink") {
       // Selecting an ST-Link registers it and answers at once (decision 219); the
       // detection and the LED blink run in the background on the server (blinking
@@ -325,6 +335,8 @@ function gearPick(n, reg, d, anchor, after) {
         onClick=${e => { e.stopPropagation(); api("/api/stlink/blink", { sn: p.sn, seconds: 8 }); }}>${T("conn.stlink_blink")}</button>`;
       items.push([label, () => store(p.sn)]);
     }
+    // Invented data: after every real probe, only 「没登记」 below it.
+    items.push([T("line.set.sim"), () => store(STLINK_SIM)]);
   } else {
     const want = reg === "can" ? (p => p.canable) : (p => !p.canable && !p.bt);
     if (reg === "control") {
@@ -343,13 +355,15 @@ function gearPick(n, reg, d, anchor, after) {
       const rs232 = reg === "control" && looksLikeRs232(p.label || "");
       items.push([(p.label || p.name) + (rs232 ? T("ui.loadPorts.2") : ""), () => store(p.name)]);
     }
-    if (reg === "control" || reg === "ref") { items.push([T("line.set.sim"), () => store("sim")]); }
+    // The simulated board is picked in the ST-Link row; the reference board may still be one.
+    if (reg === "ref") { items.push([T("line.set.sim"), () => store("sim")]); }
     if (reg === "ref") { items.push([T("conn.ref_unused"), () => store(REF_NOT_USED)]); }
   }
   items.push([T("line.gear.none"), () => store("")]);
   popMenu(anchor, items);
 }
 const REF_NOT_USED = "-";
+const STLINK_SIM = "\u0000sim";
 const KNX_RESCAN = "\u0000rescan";
 
 // A hint, never a choice: the label is all there is, and adapters can share a VID/PID.

@@ -41,8 +41,8 @@
 <h2 id="step1">2. Step 1: connect the control port</h2>
 <img src="shots/en/connect.png" alt="Connecting the control port">
 <ol>
-  <li>Click the “Wiring” column on the left to open station 1's wiring registration, and press “Change” on the “Control port RS232” line.</li>
-  <li>Pick the board's RS232 control port: usually the USB-to-serial adapter plugged into the PC, wired to terminals C05/C06; press “Find it” if you do not know which. Without a board, pick “Simulated board” to try the panel. Once picked, the panel connects by itself whenever the board is plugged in with the fixture firmware running; a board without the current fixture firmware gets “Flash” in “Boards this PC sees”.</li>
+  <li>Click the “Wiring” column on the left to open station 1's wiring registration, and press “Change” on the “ST-Link” line.</li>
+  <li>Pick the ST-Link wired to the board: the panel finds the RS232 control port by the chip it reads and connects. The control port can also be picked on the “Control port RS232” line: usually the USB-to-serial adapter plugged into the PC, wired to terminals C05/C06; press “Find it” if you do not know which. Without a board, pick “Simulated board” here in the ST-Link list: the whole panel then runs on the simulated board, to try it out. Once picked, the panel connects by itself whenever the board is plugged in with the fixture firmware running; a board without the current fixture firmware gets “Flash” in “Boards this PC sees”.</li>
 </ol>
 
 <h2 id="step2">3. Step 2: connect the other ports</h2>

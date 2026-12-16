@@ -43,10 +43,10 @@ func guideScenes() []scene {
 		// 「左 · 接线」; the column is now four gated steps, decision 219).
 		{name: "connect", setup: func(p *Page) {
 			p.L("#rdstep2 .step").First().Click()
-			p.WaitSel(`#lnbox button[data-gear="control"]`, 0)
-			p.L(`#lnbox button[data-gear="control"]`).Click()
+			p.WaitSel(`#lnbox button[data-gear="stlink"]`, 0)
+			p.L(`#lnbox button[data-gear="stlink"]`).Click()
 			p.WaitSel(".popmenu div", 0)
-		}, marks: []mark{{`#lnbox button[data-gear="control"]`, 1}, {".popmenu", 2}}},
+		}, marks: []mark{{`#lnbox button[data-gear="stlink"]`, 1}, {".popmenu", 2}}},
 
 		{name: "overview", setup: func(p *Page) {
 			p.Eval(`() => { const d = [...document.querySelectorAll(".popmenu div")].find(x => x.textContent === T("line.set.sim")); d.click(); }`)

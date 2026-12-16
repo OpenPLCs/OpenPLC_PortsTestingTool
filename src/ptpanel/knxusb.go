@@ -214,7 +214,10 @@ func (s *Server) handleKNXUSB(w http.ResponseWriter, r *http.Request) {
 			body.Rescan = false
 		}
 	}
-	if (body.Rescan || first) && c.knxBegin() {
+	// The simulated board has no KNX bus (knxPeer): no search by itself; an
+	// asked-for one (再查, a pick in the registration) still runs.
+	sim := s.simBoard.Load()
+	if (body.Rescan || (first && !sim)) && c.knxBegin() {
 		go c.knxRun()
 	}
 	c.mu.Lock()
@@ -238,7 +241,12 @@ func (s *Server) handleKNXUSB(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	writeJSON(w, 200, c.knxJSONLocked())
+	out := c.knxJSONLocked()
+	if sim {
+		out["sim"] = true
+		out["scanning"] = c.knx.scanning
+	}
+	writeJSON(w, 200, out)
 }
 
 // knxPeer opens the picked interface for the KNX window. The simulated board

@@ -249,6 +249,12 @@ function pushBoardState(d, p) {
 // not plugged in: 没插. A 闪灯 button identifies the physical probe.
 function stlinkConnRows() {
   const st = connInfo.stlink || {};
+  // The simulated board, chosen in this row of the registration (user
+  // 2026-12-16): no probe is looked for, the rest of the column follows it.
+  if (rdSimChosen()) {
+    return [{ key: "stlink", label: "conn.stlink", title: "conn.stlink_d", ok: true,
+      vals: [{ text: T("line.set.sim"), attrs: { "data-stlinksim": "" } }] }];
+  }
   // A re-read of the list (every few seconds) waits while a detection or the
   // 8-s LED blink holds the probe; meanwhile the last list stays on screen.
   // Only the very first read, with nothing to show yet, says 正在查 (the row used
@@ -398,6 +404,10 @@ function fwVerdict(fw, want) {
   return fw && verSet(fw) === verSet(want) ? "upgrade" : "must";
 }
 
+// The simulated board was chosen as station 1's board (the ST-Link row of the
+// registration, user 2026-12-16): no ST-Link, the simulated control port.
+const rdSimChosen = () => (rdRec.control || "") === "sim" && !rdRec.stlink;
+
 // rdSteps derives the steps' state from the polled data (connInfo.stlink,
 // rdTile, rdRec, state): what each step is ("show" / "gate") and the values
 // the bodies need.
@@ -456,7 +466,9 @@ async function rdRecheckAll(auto) {
   if (rdChecking) { return; }
   rdChecking = true; refreshConnRows(true);
   try {
-    connInfo = await api("/api/conn", { stlink: true });
+    // On the simulated board no real ST-Link or KNX interface is looked for.
+    const sim = rdSimChosen();
+    connInfo = await api("/api/conn", sim ? {} : { stlink: true });
     refreshConnRows(true);
     if (rdRec.stlink) { await api("/api/line/act", { n: 1, act: "redetect" }); }
     const anyRun = typeof libData !== "undefined" && (!!libData.running || Object.keys(libData.runs || {}).length > 0);
@@ -469,7 +481,7 @@ async function rdRecheckAll(auto) {
       const j = await api("/api/match", {});
       if (j && !j.error) { connInfo.match = j.match; }
     }
-    if (typeof knxRescan === "function") { await knxRescan(false, !!auto); }
+    if (typeof knxRescan === "function" && !sim) { await knxRescan(false, !!auto); }
     await afterGear();
   } finally { rdChecking = false; if (auto) { rdAutoDone = true; } refreshConnRows(true); }
 }
@@ -553,6 +565,8 @@ async function afterGear() {
   await loadPorts();
   connInfo = await api("/api/conn");
   refreshConnRows(true);
+  // The KNX row follows a change between the simulated board and a real one.
+  if (typeof knxUsbLoad === "function") { knxUsbLoad(); }
 }
 $("#connzone").title = T("conn.zone_hint");
 $("#connzone").onclick = e => {

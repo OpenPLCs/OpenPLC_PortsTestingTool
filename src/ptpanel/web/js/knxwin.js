@@ -568,6 +568,12 @@ function KnxIfacePick({ run }) {
 function knxConnRow() {
   const k = knxUsbInfo || {}, d = { key: "knxusb", label: "conn.knxusb", title: "conn.knxusb_d", vals: [] };
   const list = k.ifaces || [];
+  // The simulated board has no KNX bus: no interface is looked for (user 2026-12-16).
+  if (k.sim && !k.scanning && !list.length) {
+    d.vals.push({ text: T("line.set.sim") }, html`<${Qmark} tip=${T("knxwin.why.sim")}/>`);
+    // 重试 still searches when a person asks for it (decision 170).
+    return Object.assign(d, { ok: false, why: T("knxwin.why.sim"), retry: () => knxRescan(false) });
+  }
   if (k.scanning) { return Object.assign(d, { why: T("knxwin.iface.scanning") }); }
   const cur = list.find(x => x.id === k.pick);
   if (cur) {

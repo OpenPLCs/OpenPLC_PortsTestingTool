@@ -178,7 +178,9 @@ func (s *Server) handleConn(w http.ResponseWriter, r *http.Request) {
 		first := !s.conn.probe.checked && !s.conn.probe.busy
 		again := s.conn.probe.checked && !s.conn.probe.busy && time.Since(s.conn.probe.at) > s.probeEvery()
 		s.conn.mu.Unlock()
-		if first || again {
+		// The simulated board chosen as the board: no real probe is looked
+		// for unless asked (POST stlink, the registration's ST-Link list).
+		if (first || again) && !s.simBoard.Load() {
 			// Listing probes takes a second or two; the first poll starts it
 			// and later polls pick the answer up.
 			go s.probeStlink()
