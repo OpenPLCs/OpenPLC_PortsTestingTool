@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "2026-12-15-b",
+  "version": "2026-12-16",
   "_note": "Port spec table (decision 255): the only place a pass/fail number lives. Meaning, basis and sign-off of every key: $PROD/docs/tables/PORT-SPECS.md. Plans, card defaults and test programs reference keys and never write a number of their own.",
   "specs": [
     {
@@ -1182,6 +1182,32 @@
       "status": "draft"
     },
     {
+      "key": "temp.same_as_fixture.diff_c",
+      "port": "temp",
+      "kind": "metric",
+      "firmware": [
+        "user"
+      ],
+      "op": "range",
+      "min": -2.0,
+      "max": 2.0,
+      "unit": "C",
+      "status": "draft"
+    },
+    {
+      "key": "temp.same_as_fixture.vdda_diff_mv",
+      "port": "temp",
+      "kind": "metric",
+      "firmware": [
+        "user"
+      ],
+      "op": "range",
+      "min": -10,
+      "max": 10,
+      "unit": "mV",
+      "status": "draft"
+    },
+    {
       "key": "ain.raw.ok",
       "port": "ain",
       "kind": "metric",
@@ -1786,6 +1812,19 @@
       "status": "draft"
     },
     {
+      "key": "ain.same_as_fixture.diff_pct",
+      "port": "ain",
+      "kind": "metric",
+      "firmware": [
+        "user"
+      ],
+      "op": "range",
+      "min": -0.5,
+      "max": 0.5,
+      "unit": "% FS",
+      "status": "draft"
+    },
+    {
       "key": "rtc.lsefreq.drift_max_ppm",
       "port": "rtc",
       "kind": "metric",
@@ -1830,6 +1869,19 @@
       ],
       "op": "range",
       "max": 2,
+      "unit": "% FS",
+      "status": "draft"
+    },
+    {
+      "key": "aout.same_as_fixture.diff_pct",
+      "port": "aout",
+      "kind": "metric",
+      "firmware": [
+        "user"
+      ],
+      "op": "range",
+      "min": -0.5,
+      "max": 0.5,
       "unit": "% FS",
       "status": "draft"
     },

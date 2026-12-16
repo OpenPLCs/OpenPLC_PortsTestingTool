@@ -160,10 +160,23 @@ func TestEverySpecIsUsed(t *testing.T) {
 	for _, k := range unused {
 		t.Errorf("spec %s is used by no plan and no code; delete it or use it", k)
 	}
+	for k := range externalUse {
+		if _, ok := Get(k); !ok {
+			t.Errorf("externalUse names %s, which the table does not have", k)
+		}
+	}
 }
 
-// externalUse are keys judged only outside this repository.
-var externalUse = map[string]bool{}
+// externalUse are keys judged only outside this repository: T3-27's
+// tolerances ($TEST tools/compare_fixture_and_demo_readings.py, how far the
+// demo's reading may sit from the fixture's on the same board). $TEST's P21
+// fails when one of them is missing from the table.
+var externalUse = map[string]bool{
+	"ain.same_as_fixture.diff_pct":      true,
+	"aout.same_as_fixture.diff_pct":     true,
+	"temp.same_as_fixture.diff_c":       true,
+	"temp.same_as_fixture.vdda_diff_mv": true,
+}
 
 // TestCardDefaultsComeFromTheTable: a card parameter's default limit
 // (ptitems limit() / limitSpec(), decision 164) is either "" (record only) or
