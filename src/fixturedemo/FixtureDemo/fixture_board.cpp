@@ -694,7 +694,7 @@ void fx_knx_begin(void)
 
 void fx_knx_end(void)
 {
-    KNX.onBusFrame(nullptr);   /* stop reporting; the stack idles PB14 low itself */
+    KNX.onBusFrame(nullptr);   /* stop reporting; the stack idles PB14 high itself */
 }
 
 int fx_knx_send(uint16_t ga, uint8_t val, const uint8_t *data, uint8_t ndata)
