@@ -136,7 +136,7 @@ function Header() {
   const pkgFw = st.port === "sim" || typeof rdTile === "undefined" ? "" : (rdTile || {}).want || "";
   const status = !st.connected ? html`<span id="status" class="bad">${T("ui.applyState.6")}</span>`
     : st.linkError ? html`<span id="status" class="bad">${T("ui.applyState.3")}</span>`
-    : html`<span id="status"><span dangerouslySetInnerHTML=${{ __html: T("ui.applyState.connected", {port: st.port, firmware: st.firmware || "?"}) }}></span><${KnxTxTag} v=${st.knxTx}/>${
+    : html`<span id="status"><span dangerouslySetInnerHTML=${{ __html: T("ui.applyState.connected", {port: st.port, firmware: st.firmware || "?"}) }}></span>${
       pkgFw && st.firmware && st.firmware !== pkgFw ? html`<span class="bad">${T(verCmp(st.firmware, pkgFw) > 0 ? "html.bd_newer" : "html.bd_older", {want: pkgFw})}</span>` : null}${
       st.tool && st.firmware && mm(st.tool) !== mm(st.firmware) ? html`<b class="verbad">${" " + T("html.ver_mismatch", {tool: st.tool, firmware: st.firmware})}</b>` : null}</span>`;
   // The plan in use stays selectable even when the list came back empty.

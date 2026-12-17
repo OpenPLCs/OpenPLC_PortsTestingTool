@@ -2081,34 +2081,6 @@
    "de": "{v} (neuer als dieses Paket)",
    "de_of": "e5df3350"
   },
-  "fw.knx_tx.idle_high": {
-   "zh": "TX反相测试版",
-   "en": "TX inverted test build",
-   "en_of": "8ecb73ac",
-   "de": "TX-invertiert-Testversion",
-   "de_of": "8ecb73ac"
-  },
-  "fw.knx_tx.idle_high_d": {
-   "zh": "这块板上的工装固件是 KNX 发送电路的测试版：编译时加了 KNX_TX_IDLE_HIGH=1，给改过的 KNX 发送电路用（U12 后面多加了一级反相器，PB14 空闲时为高电平）。只给改过电路的板子用；没改过的板子烧它，KNX 发送不对。\n版本号和正式版一样，所以面板不会因为它提示换固件；要换回正式版，用 ST-Link 烧本包带的工装固件。",
-   "en": "The fixture firmware on this board is the test build for the KNX transmit circuit: built with KNX_TX_IDLE_HIGH=1 for the modified KNX TX circuit (one more inverter after U12, PB14 high when idle). Only for boards with the modified circuit; on an unmodified board KNX transmit is wrong.\nIts version number is the same as the normal build's, so the panel does not offer to replace it; to go back to the normal build, flash this package's fixture firmware with the ST-Link.",
-   "en_of": "8df066a7",
-   "de": "Die Prüf-Firmware auf dieser Platine ist die Testversion für die KNX-Sendeschaltung: gebaut mit KNX_TX_IDLE_HIGH=1 für die geänderte KNX-TX-Schaltung (ein zusätzlicher Inverter nach U12, PB14 im Ruhezustand high). Nur für Platinen mit geänderter Schaltung; auf einer unveränderten Platine sendet KNX falsch.\nDie Versionsnummer ist dieselbe wie bei der normalen Version, daher bietet das Panel keinen Austausch an; zurück zur normalen Version: die Prüf-Firmware dieses Pakets mit dem ST-Link flashen.",
-   "de_of": "8df066a7"
-  },
-  "fw.knx_tx.other": {
-   "zh": "KNX 发送试验版（{v}）",
-   "en": "KNX transmit test build ({v})",
-   "en_of": "677d3457",
-   "de": "KNX-Sende-Testversion ({v})",
-   "de_of": "677d3457"
-  },
-  "fw.knx_tx.other_d": {
-   "zh": "这块板上的工装固件是 KNX 发送电路的一个试验版（板子报 knx_tx={v}），这个版本的面板不认识它。版本号和正式版一样；要换回正式版，用 ST-Link 烧本包带的工装固件。",
-   "en": "The fixture firmware on this board is a test build for the KNX transmit circuit (the board reports knx_tx={v}) that this panel version does not know. Its version number is the same as the normal build's; to go back to the normal build, flash this package's fixture firmware with the ST-Link.",
-   "en_of": "7a26f943",
-   "de": "Die Prüf-Firmware auf dieser Platine ist eine Testversion für die KNX-Sendeschaltung (die Platine meldet knx_tx={v}), die diese Panel-Version nicht kennt. Die Versionsnummer ist dieselbe wie bei der normalen Version; zurück zur normalen Version: die Prüf-Firmware dieses Pakets mit dem ST-Link flashen.",
-   "de_of": "7a26f943"
-  },
   "line.fw.old": {
    "zh": "{v}（旧）",
    "en": "{v} (old)",

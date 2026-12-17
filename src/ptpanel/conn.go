@@ -275,7 +275,7 @@ func (s *Server) connJSON() map[string]any {
 	// Compute the guard before taking c.mu: stlinkGuard locks c.mu itself.
 	mismatch, stUID, ctlUID := s.stlinkGuard()
 	s.mu.Lock()
-	b, fw, uid, knxTx := s.board, s.caps.Version, s.uid, s.knxTx
+	b, fw, uid := s.board, s.caps.Version, s.uid
 	s.mu.Unlock()
 	c := &s.conn
 	c.mu.Lock()
@@ -313,7 +313,6 @@ func (s *Server) connJSON() map[string]any {
 	return map[string]any{
 		"firmware":     fw,
 		"uid":          uid,
-		"knx_tx":       knxTx,
 		"ctl_quiet_ms": quiet,
 		"ctl_heard_ms": heard,
 		"hang":         c.hangJSONLocked(b),

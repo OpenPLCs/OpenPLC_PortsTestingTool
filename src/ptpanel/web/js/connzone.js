@@ -322,7 +322,7 @@ function ctlConnRow() {
   // the hover (user 2026-12-01: 「232口不用任何id」): the board's UID is shown only
   // beside the ST-Link in step 1 (decision 265). The firmware version on the hover.
   const txt = reg === "sim" ? T("line.set.sim") : reg;
-  const full = state.connected ? T("conn.ctl_fw", { fw: (state.firmware || "?") + (state.knxTx ? " " + knxTxWord(state.knxTx) : "") }) : "";
+  const full = state.connected ? T("conn.ctl_fw", { fw: state.firmware || "?" }) : "";
   d.vals.push({ text: txt, full: full || undefined, attrs: { "data-ctl": reg } });
   // Not connected: the one short exact word for why the station cannot reach the
   // board (占用 / 打不开 / 没应答 / 不是工装固件 / 空片), the specifics behind a "?"
@@ -690,8 +690,6 @@ async function pollConn() {
     // takes the new state then, not only on connect (decision 224).
     if ("connected" in connInfo && connInfo.connected !== !!state.connected) { await refreshState(); }
     else if (state.connected && connInfo.firmware && connInfo.firmware !== state.firmware) { await refreshState(); }
-    // The normal and the KNX TX test build of one version swapped by a flash.
-    else if (state.connected && "knx_tx" in connInfo && (connInfo.knx_tx || "") !== (state.knxTx || "")) { await refreshState(); }
     if (++connPortTick % 3 === 0 && !rdChecking) { await loadPorts(); }
     // A finished match may have bound RS485 on the server: take the state with it.
     const at = (connInfo.match || {}).at || 0;

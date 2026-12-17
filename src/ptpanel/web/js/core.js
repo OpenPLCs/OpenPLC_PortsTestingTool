@@ -221,7 +221,7 @@ $("#save").onclick = () => {
   const head = [
     "PortTool log  " + fixedDateTime(new Date()),
     "control port: " + (state.port || "(not connected)") +
-      "   firmware: " + (state.firmware || "?") + (state.knxTx ? " knx_tx=" + state.knxTx : ""),
+      "   firmware: " + (state.firmware || "?"),
     "lines: " + logBuf.length,
     "".padEnd(60, "-"),
   ].join("\r\n");

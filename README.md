@@ -50,7 +50,6 @@ checks the tools it needs before it starts and names any that are missing.
 | `start.sh find-tools` | finds this machine's tools, writes `tools/local.json` |
 | `start.sh tool [--os windows\|linux\|darwin\|darwin-arm64\|all]` | PortTool into `Output/bin/<platform>/`, with `plans/` beside it |
 | `start.sh fixture [--no-sim]` | the test firmware into `Output/fixture/` (and the simulated board, unless `--no-sim`) |
-| `start.sh fixture --define NAME=VALUE --out DIR` | a variant of it for hardware under test, e.g. `--define KNX_TX_IDLE_HIGH=1 --out Output/fixture-txhigh` (the KNX TX circuit with one more inverter); `Output/fixture/` is left alone, `DIR/VERSION` reads `0.19.3 txhigh`; a board running it answers `pt.id` with `knx_tx=idle_high` and the panel shows "TX inverted test build" after the board version |
 | `start.sh flash [--image DIR] [--force]` | writes `Output/fixture/` (or `DIR`) to the board over SWD; skips a board whose flash already equals that image |
 | `start.sh sim [--os ...]` | the simulated board beside PortTool, to use the panel without a board (port `sim`) |
 | `start.sh deliver` | the delivery folder `Output/delivery/` (Windows and Linux in one folder) |

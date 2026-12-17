@@ -59,14 +59,19 @@ func (s *Server) recheckBoard() {
 	}()
 }
 
+// idOf reads a pt.id reply: the UID and the fixture version.
+func idOf(lines []string) (uid, fw string) {
+	id, _ := ptproto.FindID(lines)
+	return id.UID, id.Version
+}
+
 // reidentify asks b who it is and, when that changed, takes the new board's word.
 func (s *Server) reidentify(b *ptboard.Board) {
 	lines, sent, err := b.TrySend("pt.id", ptboard.ExpectFor("pt.id"), ptboard.TimeoutFor("pt.id"))
 	if !sent || err != nil {
 		return
 	}
-	id, _ := ptproto.FindID(lines)
-	uid, fw := id.UID, id.Version
+	uid, fw := idOf(lines)
 	if uid == "" {
 		return
 	}
@@ -78,11 +83,9 @@ func (s *Server) reidentify(b *ptboard.Board) {
 		s.mu.Unlock()
 		return
 	}
-	oldUID, oldFW, oldKNX := s.uid, s.caps.Version, s.knxTx
+	oldUID, oldFW := s.uid, s.caps.Version
 	s.mu.Unlock()
-	// The KNX TX variant counts too: the normal and the test build of one
-	// version swapped by a flash keep the UID and the version number.
-	if strings.EqualFold(uid, oldUID) && (fw == "" || fw == oldFW) && id.KNXTx == oldKNX {
+	if strings.EqualFold(uid, oldUID) && (fw == "" || fw == oldFW) {
 		return
 	}
 	caps, cerr := b.Caps()
@@ -91,7 +94,7 @@ func (s *Server) reidentify(b *ptboard.Board) {
 		s.mu.Unlock()
 		return
 	}
-	s.uid, s.knxTx = uid, id.KNXTx
+	s.uid = uid
 	if cerr == nil {
 		s.caps = caps
 	}

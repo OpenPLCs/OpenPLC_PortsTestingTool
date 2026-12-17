@@ -67,7 +67,6 @@ type Server struct {
 	portNam string
 	baud    int    // the control port's, for reopening it under the same name (reconnect.go)
 	uid     string // the connected board's UID once /api/uid asked; "" until then
-	knxTx   string // the same pt.id's knx_tx= (ptproto.ID.KNXTx): "" released circuit, "idle_high" the test build
 	caps    ptproto.Caps
 	capsErr msg
 	// Why the control port stopped working while still connected: an
@@ -356,9 +355,6 @@ func (s *Server) stateJSON() map[string]any {
 			ports = append(ports, portJSON(p))
 		}
 		st["firmware"] = s.caps.Version
-		// A build for another KNX TX circuit has the same version number;
-		// the page shows the variant right after it (C.3.6 「顶栏」).
-		st["knxTx"] = s.knxTx
 		st["ports"] = ports
 	}
 	// The adapters chosen last time, sent with every state.
@@ -536,7 +532,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 	s.ctrlRW = port
 	s.portNam = body.Port
 	s.baud = body.Baud
-	s.uid, s.knxTx = "", ""
+	s.uid = ""
 	s.Ports.SetControl(body.Port)
 	s.caps = caps
 	s.capsErr = msg{}
@@ -686,7 +682,7 @@ func (s *Server) disconnect() {
 	s.ctrlRW = nil
 	s.echoStop = nil
 	s.portNam = ""
-	s.uid, s.knxTx = "", ""
+	s.uid = ""
 	s.caps = ptproto.Caps{}
 	s.capsErr = msg{}
 	s.linkErr = msg{}

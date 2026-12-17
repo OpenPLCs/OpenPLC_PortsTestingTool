@@ -5,9 +5,11 @@ package ptpanel
 // carried a literal U+0001 as a sentinel from 2026-10-22 until 2026-12-16
 // without anyone seeing it. Write it as an escape ("\u0001") instead.
 //
-// The whole repository is walked from here (the panel's web files are where it
-// happened, but nothing about it is panel-specific); Output/ and .git are not
-// sources.
+// This repository is walked, and nothing beyond it (the panel's web files are
+// where it happened, but nothing about it is panel-specific): the root is the
+// folder whose go.mod says "module PortTool", the walk never leaves it through
+// a link or junction, and a folder with its own .git or go.mod below it is
+// somebody else's tree and is skipped. Output/ and .git are not sources.
 
 import (
 	"io/fs"
@@ -24,19 +26,48 @@ var sourceTextExt = map[string]bool{
 	".yml": true, ".yaml": true, ".toml": true, ".cs": true, ".repl": true,
 }
 
-func TestSourcesHaveNoControlCharacters(t *testing.T) {
+// portToolRoot is this repository's root: two levels up from this package,
+// checked by its go.mod rather than assumed.
+func portToolRoot(t *testing.T) string {
+	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
+	mod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil || !strings.HasPrefix(strings.TrimSpace(string(mod)), "module PortTool") {
+		t.Fatalf("%s is not the PortTool repository (no go.mod with module PortTool): %v", root, err)
+	}
+	return root
+}
+
+// ownTree says whether dir (below root) is another tree: a repository or Go
+// module of its own.
+func ownTree(dir string) bool {
+	for _, n := range []string{".git", "go.mod"} {
+		if _, err := os.Lstat(filepath.Join(dir, n)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func TestSourcesHaveNoControlCharacters(t *testing.T) {
+	root := portToolRoot(t)
 	checked := 0
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if d.Type()&(fs.ModeSymlink|fs.ModeIrregular) != 0 {
+			return nil // a link or junction may point out of the repository
 		}
 		if d.IsDir() {
 			switch d.Name() {
 			case ".git", "Output", "node_modules", ".vs":
+				return filepath.SkipDir
+			}
+			if path != root && ownTree(path) {
 				return filepath.SkipDir
 			}
 			return nil

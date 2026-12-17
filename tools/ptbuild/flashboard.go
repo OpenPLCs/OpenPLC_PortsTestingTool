@@ -16,12 +16,10 @@ package main
 //   - nothing else touches the probe while ST's tool works: every src/stlink
 //     operation holds the probes itself (stlinkusb.Lock).
 //   - already the image: nothing is written unless --force. "The image" is the
-//     one being flashed, compared byte for byte with the chip, so a variant
-//     (--image Output/fixture-txhigh, same version number) is still written
-//     over the shipped build and the other way round.
-//   - --image DIR flashes another fixture build's folder (a variant from
-//     start.sh fixture --define ... --out DIR) the same way; default
-//     Output/fixture/.
+//     one being flashed, compared byte for byte with the chip, not by version
+//     number, so a rebuilt image of the same version is still written.
+//   - --image DIR flashes another fixture build's folder (say an older
+//     delivery's fixture/) the same way; default Output/fixture/.
 //   - after writing: the chip is read back and compared with the image, so
 //     "flashed" means the board really carries it.
 
@@ -84,11 +82,10 @@ func fixtureImage(dir string) (hexPath string, seg []byte, version string, err e
 	hexPath = filepath.Join(dir, "OpenPLC_BootLoader.hex")
 	data, err := os.ReadFile(hexPath)
 	if err != nil {
-		build := "start.sh fixture"
 		if !samePath(dir, fixtureDir()) {
-			build = "start.sh fixture --define NAME=VALUE --out " + dir
+			return "", nil, "", fmt.Errorf("no fixture image (%s) in that folder", hexPath)
 		}
-		return "", nil, "", fmt.Errorf("no fixture image (%s) - build it first: %s", hexPath, build)
+		return "", nil, "", fmt.Errorf("no fixture image (%s) - build it first: start.sh fixture", hexPath)
 	}
 	seg, err = stlinkusb.PrimarySegment(data, stlinkusb.FlashBase, stlinkusb.FlashSize)
 	if err != nil {

@@ -38,7 +38,6 @@ GOOS=windows GOARCH=amd64 go build -o PortTool.exe ./src/cmd/porttool
 | `start.sh find-tools` | 找本机工具，写 `tools/local.json` |
 | `start.sh tool [--os windows\|linux\|darwin\|darwin-arm64\|all]` | 编 PortTool，放进 `Output/bin/<平台>/`，旁边拷好 `plans/` |
 | `start.sh fixture [--no-sim]` | 编测试固件，放进 `Output/fixture/`（顺带编模拟板，`--no-sim` 不编） |
-| `start.sh fixture --define 名=值 --out 目录` | 给试验中的硬件编一个变体，如 `--define KNX_TX_IDLE_HIGH=1 --out Output/fixture-txhigh`（KNX 发送电路多一级反相）；`Output/fixture/` 不动，`目录/VERSION` 写 `0.19.3 txhigh`；板上跑它时 `pt.id` 带 `knx_tx=idle_high`，面板在板子版本后面显示「TX反相测试版」 |
 | `start.sh flash [--image 目录] [--force]` | 经 SWD 把 `Output/fixture/`（或那个目录）的固件烧进板子；板子上已经和这份镜像一样时不烧 |
 | `start.sh sim [--os ...]` | 编模拟板，放在 PortTool 旁边，没有板子也能用面板（端口选 `sim`） |
 | `start.sh deliver` | 打交付文件夹 `Output/delivery/`（Windows 和 Linux 在同一个文件夹） |
