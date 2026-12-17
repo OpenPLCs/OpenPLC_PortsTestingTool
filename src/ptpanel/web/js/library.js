@@ -305,7 +305,7 @@ function choiceLabel(k, v) {
 const LIB_SHOWN = { eth: ["ip", "mode", "conn", "link"], usb: ["state", "mode"] };
 
 // A criterion without its field name: the 预期 column (decision 113).
-function expectCN(port, c) { return checkCN(port, Object.assign({}, c, { field: "" })).replace("", "").trim(); }
+function expectCN(port, c) { return checkCN(port, Object.assign({}, c, { field: "\u0001" })).replace("\u0001", "").trim(); }
 
 // 项目 / 预期 / 结果, one row per criterion; 结果 stays empty until the item has
 // run. The board's other reported fields follow with an empty 预期 (decision 116).

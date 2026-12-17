@@ -15102,11 +15102,11 @@
    "de_of": "8b7ce2f4"
   },
   "rd.s2_hint": {
-   "zh": "ST-Link 看到板子有电后，在电脑的串口上找回答这块板子 UID 的工装固件；没插 ST-Link 就直接在 RS232 上找。找到哪个版本都先连上，版本旧或没有有效版本在顶部「使用说明」旁边处理。",
-   "en": "Once the ST-Link sees the board powered, this PC's serial ports are asked for a fixture answering with this board's UID; with no ST-Link, RS232 is searched at once. Any version found is connected; an old or unreadable version is handled at the top, beside the user guide.",
-   "en_of": "d19e8743",
-   "de": "Sobald der ST-Link die Platine mit Spannung sieht, werden die seriellen Anschlüsse nach einer Prüf-Firmware mit der UID dieser Platine gefragt; ohne ST-Link wird sofort auf RS232 gesucht. Jede gefundene Version wird verbunden; eine alte oder unlesbare Version wird oben neben der Anleitung behandelt.",
-   "de_of": "d19e8743"
+   "zh": "ST-Link 看到板子有电后，在电脑的串口上找回答这块板子 UID 的工装固件。找到哪个版本都先连上，版本旧或没有有效版本在顶部「使用说明」旁边处理。",
+   "en": "Once the ST-Link sees the board powered, this PC's serial ports are asked for a fixture answering with this board's UID. Any version found is connected; an old or unreadable version is handled at the top, beside the user guide.",
+   "en_of": "9c48717c",
+   "de": "Sobald der ST-Link die Platine mit Spannung sieht, werden die seriellen Anschlüsse nach einer Prüf-Firmware mit der UID dieser Platine gefragt. Jede gefundene Version wird verbunden; eine alte oder unlesbare Version wird oben neben der Anleitung behandelt.",
+   "de_of": "9c48717c"
   },
   "rd.s3": {
    "zh": "第三步：其余端口",

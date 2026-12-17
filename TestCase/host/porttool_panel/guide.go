@@ -40,7 +40,7 @@ func guideScenes() []scene {
 	card := `#itemcards .item[data-item="sdram.probe"]`
 	return []scene{
 		// Station 1's wiring registration opens from the connection column (C.3.6
-		// 「左 · 接线」; the column is now four gated steps, decision 219).
+		// 「左 · 接线」; the column is three gated steps, decision 225).
 		{name: "connect", setup: func(p *Page) {
 			p.L("#rdstep2 .step").First().Click()
 			p.WaitSel(`#lnbox button[data-gear="stlink"]`, 0)

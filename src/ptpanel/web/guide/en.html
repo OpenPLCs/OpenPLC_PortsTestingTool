@@ -15,8 +15,8 @@
 
 <ol class="toc">
   <li><a href="#overview">The panel at a glance</a></li>
-  <li><a href="#step1">Step 1: connect the control port</a></li>
-  <li><a href="#step2">Step 2: connect the other ports</a></li>
+  <li><a href="#step1">Steps 1 and 2: the ST-Link and the control port</a></li>
+  <li><a href="#step2">Step 3: connect the other ports</a></li>
   <li><a href="#card">R&amp;D test: run one card</a></li>
   <li><a href="#timed">Timed runs</a></li>
   <li><a href="#ask">When the panel asks you</a></li>
@@ -30,22 +30,22 @@
 <img src="shots/en/overview.png" alt="The whole panel">
 <ol>
   <li><b>User guide</b>: this page.</li>
-  <li><b>Step 1</b>: the control port; every reading comes over this cable. It connects by itself as station 1's wiring registration says.</li>
-  <li><b>Step 2</b>: connect the other ports; only what the ports you test need.</li>
+  <li><b>Steps 1 and 2</b>: the ST-Link wired to the board, and the RS232 control port (every reading comes over this cable). It connects by itself as station 1's wiring registration says.</li>
+  <li><b>Step 3</b>: connect the other ports; only what the ports you test need.</li>
   <li><b>Test type</b>: R&amp;D test, or back to the line screen for the fixture test.</li>
   <li><b>Port list</b>: click a port to see its test items on the right.</li>
   <li><b>Test item cards</b>: each card gives the goal, how to test and the peer; the measured values are on its right.</li>
   <li><b>Log</b>: every line between the board and the panel.</li>
 </ol>
 
-<h2 id="step1">2. Step 1: connect the control port</h2>
+<h2 id="step1">2. Steps 1 and 2: the ST-Link and the control port</h2>
 <img src="shots/en/connect.png" alt="Connecting the control port">
 <ol>
   <li>Click the “Wiring” column on the left to open station 1's wiring registration, and press “Change” on the “ST-Link” line.</li>
-  <li>Pick the ST-Link wired to the board: the panel finds the RS232 control port by the chip it reads and connects. The control port can also be picked on the “Control port RS232” line: usually the USB-to-serial adapter plugged into the PC, wired to terminals C05/C06; press “Find it” if you do not know which. Without a board, pick “Simulated board” here in the ST-Link list: the whole panel then runs on the simulated board, to try it out. Once picked, the panel connects by itself whenever the board is plugged in with the fixture firmware running; a board without the current fixture firmware gets “Flash” in “Boards this PC sees”.</li>
+  <li>Pick the ST-Link wired to the board: the panel finds the RS232 control port by the chip it reads and connects. The control port can also be picked on the “Control port RS232” line: usually the USB-to-serial adapter plugged into the PC, wired to terminals C05/C06; press “Find it” if you do not know which. Without a board, pick “Simulated board” here in the ST-Link list: the whole panel then runs on the simulated board, to try it out. Once picked, the panel connects by itself whenever the board is plugged in with the fixture firmware running; with no ST-Link picked, the ST-Link unplugged or the board unpowered, the control port and every other port stay disconnected. A board without this package's fixture firmware gets “Flash the latest fixture firmware” beside the board version in the top bar, flashed through the picked ST-Link.</li>
 </ol>
 
-<h2 id="step2">3. Step 2: connect the other ports</h2>
+<h2 id="step2">3. Step 3: connect the other ports</h2>
 <img src="shots/en/rows.png" alt="Connecting the other ports">
 <ol>
   <li>Each row is one far end: board USB, network, RS485 / CAN adapters, reference board, KNX USB interface, ST-Link. RS485 and CAN are recognised by themselves after the control port connects; pick them in the wiring registration only if that fails.</li>
@@ -55,7 +55,7 @@
 <p class="note">Ports you do not use can stay grey; everything else still runs.</p>
 
 <h2 id="card">4. R&amp;D test: run one card</h2>
-<p>In step 3 pick “R&amp;D test”, then click a port in the middle. The upper cards each have their own “Start”, which runs just that card.</p>
+<p>Pick “R&amp;D test” under “Test type” at the top left, then click a port in the middle. The upper cards each have their own “Start”, which runs just that card.</p>
 <img src="shots/en/card.png" alt="One test item card">
 <ol>
   <li><b>Start</b>: runs this card only; it turns into “Stop” while running.</li>
