@@ -121,6 +121,25 @@ func checkWorld(p *Page, exe string) {
 		p.Wait(400)
 		check(!p.Eval("() => document.getElementById('lnmodal').classList.contains('open')").B(), "W2 a click on the panel address opens nothing")
 	}
+	// The blank below the address opens nothing either; the wiring right above
+	// the address still opens the registration (user 2026-12-17).
+	modalOpen := func() bool { return p.Eval("() => document.getElementById('lnmodal').classList.contains('open')").B() }
+	clickAt := func(x, y float64) { p.MouseMove(x, y, 1, false); p.MouseDown(); p.MouseUp(); p.Wait(400) }
+	if p.L("#panaddr").Count() == 1 {
+		pt := p.Eval(`() => { const z = document.getElementById('connzone').getBoundingClientRect(),
+			a = document.getElementById('panaddr').getBoundingClientRect();
+			return { x: z.left + z.width / 2, below: Math.min(z.bottom - 5, a.bottom + 40), above: a.top - 6 }; }`)
+		clickAt(pt.K("x").N(), pt.K("below").N())
+		check(!modalOpen(), "W2 a click in the blank below the panel address opens nothing")
+		cur := p.Eval(`() => document.getElementById('connzone').style.cursor`).S()
+		check(cur == "default", "W2 and the pointer there is not a hand", cur)
+		clickAt(pt.K("x").N(), pt.K("above").N())
+		check(modalOpen(), "W2 a click on the wiring just above the address opens the registration")
+		if modalOpen() {
+			p.Eval("() => closeModal()")
+			p.Wait(300)
+		}
+	}
 	// Decision 231: an item card's 项目 / 预期 / 结果 table gives the result column its share.
 	p.L(lport("rs232")).Click()
 	p.Wait(500)

@@ -609,11 +609,21 @@ async function afterGear() {
   // The KNX row follows a change between the simulated board and a real one.
   if (typeof knxUsbLoad === "function") { knxUsbLoad(); }
 }
-$("#connzone").title = T("conn.zone_hint");
-$("#connzone").onclick = e => {
-  // The panel address at the bottom is text to read or copy, not a control (decision 231).
-  if (EMBED || e.target.closest("button, select, input, a, option, #leftgrip, #panaddr")) { return; }
-  gearModal(1, afterGear);
+// The wiring steps open the registration; the panel address at the bottom and
+// the blank below it do not: the address is text to read or copy (decision
+// 231) and the blank is not part of the wiring (user 2026-12-17). The steps'
+// height follows their content, so "below" is measured, not fixed.
+function connZoneOpens(e) {
+  if (EMBED || e.target.closest("button, select, input, a, option, #leftgrip, #panaddr")) { return false; }
+  const addr = $("#panaddr");
+  return !(addr && e.clientY >= addr.getBoundingClientRect().top);
+}
+$("#connzone").onclick = e => { if (connZoneOpens(e)) { gearModal(1, afterGear); } };
+// Only where a click opens it does the pointer say so.
+$("#connzone").onmousemove = e => {
+  const z = $("#connzone"), on = connZoneOpens(e) || !!e.target.closest("button, select, input, a, option");
+  z.style.cursor = on ? "" : "default";
+  z.title = connZoneOpens(e) ? T("conn.zone_hint") : "";
 };
 
 // The whole zone is one Preact window; a redraw only patches what changed, so an
